@@ -15,6 +15,7 @@ import {
   Globe,
   Maximize2,
   Minimize2,
+  UnfoldVertical,
   X,
   UserCheck,
   Link2,
@@ -35,10 +36,12 @@ import { alertDispatchEngine } from '../lib/alerts/alertDispatchEngine';
 import {
   parseSphinxEmbedParams,
   buildSphinxFullLaunchUrl,
+  computeEmbedLayout,
   PRESET_DEFAULT_TAB,
   SphinxEmbedConfig,
   SphinxEmbedMode,
   SphinxEmbedTab,
+  SphinxEmbedWindowMode,
 } from '../lib/embed/sphinxEmbedConfig';
 import { fetchAirQualityTelemetry, AirQualityTelemetry, classifyUsAqi } from '../lib/intelligence/airQualityEngine';
 import {
@@ -122,7 +125,26 @@ export function SphinxEmbedWidget() {
   );
   const [mode, setMode] = useState<SphinxEmbedMode>(embedCfg.mode);
   const [activeTab, setActiveTab] = useState<SphinxEmbedTab>(PRESET_DEFAULT_TAB[embedCfg.preset]);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [hostWindowMode, setHostWindowMode] = useState<SphinxEmbedWindowMode>('compact');
+  const hostChrome = useMemo(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hostChrome') === '1',
+    []
+  );
+  const [layoutMetrics, setLayoutMetrics] = useState<{ mapHeight: number; hasOverflow: boolean }>({
+    mapHeight: 220,
+    hasOverflow: false,
+  });
+
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLDivElement | null>(null);
+  const searchBarRef = useRef<HTMLDivElement | null>(null);
+  const profileDrawerRef = useRef<HTMLDivElement | null>(null);
+  const tabBarRef = useRef<HTMLDivElement | null>(null);
+  const footerRef = useRef<HTMLDivElement | null>(null);
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const tabBodyContentRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<any>(null);
+  const lastPostedHeightRef = useRef<number>(0);
 
   const [location, setLocation] = useState<ActiveLocation | null>(() => {
     if (embedCfg.lat !== null && embedCfg.lon !== null) {
@@ -279,11 +301,109 @@ export function SphinxEmbedWidget() {
         setActiveTab(PRESET_DEFAULT_TAB[d.preset as keyof typeof PRESET_DEFAULT_TAB]);
       } else if (d.type === 'sphinx:set-mode' && (d.mode === 'map' || d.mode === 'compact')) {
         setMode(d.mode);
+      } else if (
+        d.type === 'sphinx:window-mode' &&
+        (d.windowMode === 'compact' || d.windowMode === 'tall' || d.windowMode === 'fullscreen')
+      ) {
+        setHostWindowMode(d.windowMode);
       }
     };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
   }, [postToParent]);
+
+  // Dynamically measure chrome + tab content height so compact/tall modes fit without unnecessary scrolling
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let rafId = 0;
+
+    const recalc = () => {
+      const rootEl = rootRef.current;
+      if (!rootEl) return;
+      const containerHeight = rootEl.clientHeight || window.innerHeight || 0;
+      const fixedChromeHeight =
+        (headerRef.current?.offsetHeight || 0) +
+        (searchBarRef.current?.offsetHeight || 0) +
+        (profileDrawerRef.current?.offsetHeight || 0) +
+        (tabBarRef.current?.offsetHeight || 0) +
+        (footerRef.current?.offsetHeight || 0);
+      const tabContentHeight = tabBodyContentRef.current?.offsetHeight || 0;
+
+      const computed = computeEmbedLayout({
+        containerHeight,
+        fixedChromeHeight,
+        tabContentHeight,
+        hostWindowMode,
+      });
+
+      setLayoutMetrics((prev) => {
+        if (Math.abs(prev.mapHeight - computed.mapHeight) < 2 && prev.hasOverflow === computed.hasOverflow) {
+          return prev;
+        }
+        return { mapHeight: computed.mapHeight, hasOverflow: computed.hasOverflow };
+      });
+
+      if (Math.abs(lastPostedHeightRef.current - computed.preferredWindowHeight) >= 6) {
+        lastPostedHeightRef.current = computed.preferredWindowHeight;
+        postToParent('sphinx:content-height', {
+          preferredHeight: computed.preferredWindowHeight,
+          contentHeight: tabContentHeight,
+          hasOverflow: computed.hasOverflow,
+        });
+      }
+    };
+
+    const scheduleRecalc = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(recalc);
+    };
+
+    scheduleRecalc();
+
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleRecalc) : null;
+    if (ro) {
+      const nodes = [
+        rootRef.current,
+        headerRef.current,
+        searchBarRef.current,
+        profileDrawerRef.current,
+        tabBarRef.current,
+        footerRef.current,
+        tabBodyContentRef.current,
+      ];
+      for (const el of nodes) {
+        if (el) ro.observe(el);
+      }
+    }
+    window.addEventListener('resize', scheduleRecalc);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('resize', scheduleRecalc);
+    };
+  }, [
+    hostWindowMode,
+    activeTab,
+    mode,
+    showProfileDrawer,
+    location,
+    loading,
+    saveMessage,
+    nwsAlerts.length,
+    earthquakes.length,
+    postToParent,
+  ]);
+
+  // Keep MapLibre canvas synced whenever dynamic map height changes
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const raf = requestAnimationFrame(() => {
+      try {
+        mapRef.current?.resize?.();
+      } catch {}
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [layoutMetrics.mapHeight, hostWindowMode, mode]);
 
   const loadAllForLocation = useCallback(async (loc: ActiveLocation, force = false) => {
     const key = `${loc.lat.toFixed(3)}_${loc.lon.toFixed(3)}`;
@@ -631,11 +751,13 @@ export function SphinxEmbedWidget() {
 
   return (
     <div
+      ref={rootRef}
       data-testid="sphinx-embed-widget"
       className="h-dvh w-screen overflow-hidden bg-[#040914] text-slate-100 font-mono flex flex-col"
     >
       {/* Header */}
       <div
+        ref={headerRef}
         className="flex items-center justify-between gap-2 px-3 py-2 bg-black/70 border-b shrink-0"
         style={{ borderColor: `${accent}44` }}
       >
@@ -683,20 +805,49 @@ export function SphinxEmbedWidget() {
               <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
             </button>
           )}
-          {isFramed && (
+          {isFramed && !hostChrome && (
             <>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !isExpanded;
-                  setIsExpanded(next);
-                  postToParent('sphinx:toggle-expand', { expanded: next });
-                }}
-                className="p-1 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 cursor-pointer"
-                title="Expand / shrink embed window"
-              >
-                {isExpanded ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
-              </button>
+              <div className="flex items-center gap-0.5 bg-white/5 border border-white/10 rounded p-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHostWindowMode('compact');
+                    postToParent('sphinx:set-window-mode', { windowMode: 'compact' });
+                  }}
+                  className={`p-0.5 rounded cursor-pointer ${
+                    hostWindowMode === 'compact' ? 'bg-cyan-500/25 text-cyan-200' : 'text-gray-400 hover:text-white'
+                  }`}
+                  title="Compact (auto-fit)"
+                >
+                  <Minimize2 size={11} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHostWindowMode('tall');
+                    postToParent('sphinx:set-window-mode', { windowMode: 'tall' });
+                  }}
+                  className={`p-0.5 rounded cursor-pointer ${
+                    hostWindowMode === 'tall' ? 'bg-cyan-500/25 text-cyan-200' : 'text-gray-400 hover:text-white'
+                  }`}
+                  title="Full height drawer"
+                >
+                  <UnfoldVertical size={11} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHostWindowMode('fullscreen');
+                    postToParent('sphinx:set-window-mode', { windowMode: 'fullscreen' });
+                  }}
+                  className={`p-0.5 rounded cursor-pointer ${
+                    hostWindowMode === 'fullscreen' ? 'bg-cyan-500/25 text-cyan-200' : 'text-gray-400 hover:text-white'
+                  }`}
+                  title="Fullscreen"
+                >
+                  <Maximize2 size={11} />
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => postToParent('sphinx:close')}
@@ -712,7 +863,7 @@ export function SphinxEmbedWidget() {
 
       {/* Location Search + Save to Profile Bar */}
       {embedCfg.showSearch && (
-        <div className="px-2.5 py-2 bg-[#071022]/90 border-b border-white/10 flex flex-col gap-1.5 shrink-0 z-20">
+        <div ref={searchBarRef} className="px-2.5 py-2 bg-[#071022]/90 border-b border-white/10 flex flex-col gap-1.5 shrink-0 z-20">
           <div className="flex items-center gap-1.5">
             <div className="flex-1 min-w-0">
               <GeocodingSearch
@@ -766,7 +917,7 @@ export function SphinxEmbedWidget() {
 
       {/* Collapsible Alert Profile & Saved Locations Drawer */}
       {showProfileDrawer && (
-        <div className="px-3 py-2.5 bg-[#0a1326] border-b border-cyan-500/40 space-y-2 text-[10px] shrink-0 max-h-[210px] overflow-y-auto">
+        <div ref={profileDrawerRef} className="px-3 py-2.5 bg-[#0a1326] border-b border-cyan-500/40 space-y-2 text-[10px] shrink-0 max-h-[210px] overflow-y-auto">
           <div className="flex items-center justify-between">
             <span className="font-bold text-cyan-300 uppercase">My Alert Profile &amp; Saved Locations</span>
             <button type="button" onClick={() => setShowProfileDrawer(false)} className="text-gray-400 hover:text-white cursor-pointer">
@@ -871,8 +1022,13 @@ export function SphinxEmbedWidget() {
         <>
           {/* Compact Interactive Map */}
           {mode === 'map' && (
-            <div className="relative h-[42%] min-h-[190px] w-full shrink-0 border-b border-white/10">
+            <div
+              ref={mapContainerRef}
+              style={{ height: `${layoutMetrics.mapHeight}px` }}
+              className="relative w-full shrink-0 border-b border-white/10 transition-[height] duration-150"
+            >
               <Map
+                ref={mapRef}
                 key={`${location.lat.toFixed(2)}_${location.lon.toFixed(2)}`}
                 initialViewState={{
                   latitude: location.lat,
@@ -962,7 +1118,7 @@ export function SphinxEmbedWidget() {
           )}
 
           {/* 5-Tab Live Sector Brief */}
-          <div className="flex items-center gap-1 px-2 py-1.5 bg-black/60 border-b border-white/10 overflow-x-auto shrink-0 text-[10px]">
+          <div ref={tabBarRef} className="flex items-center gap-1 px-2 py-1.5 bg-black/60 border-b border-white/10 overflow-x-auto shrink-0 text-[10px]">
             {([
               { id: 'alerts', label: 'Alerts', icon: ShieldAlert },
               { id: 'weather', label: 'Weather', icon: Cloud },
@@ -994,7 +1150,12 @@ export function SphinxEmbedWidget() {
           </div>
 
           {/* Tab Content Body */}
-          <div className="flex-1 overflow-y-auto p-3 space-y-2 text-[11px]">
+          <div
+            data-testid="embed-tab-body"
+            data-has-overflow={layoutMetrics.hasOverflow ? 'true' : 'false'}
+            className={`flex-1 p-3 text-[11px] ${layoutMetrics.hasOverflow ? 'overflow-y-auto' : 'overflow-y-hidden'}`}
+          >
+            <div ref={tabBodyContentRef} className="space-y-2">
             {activeTab === 'alerts' && (
               <>
                 <div className="grid grid-cols-2 gap-2">
@@ -1265,13 +1426,14 @@ export function SphinxEmbedWidget() {
                 )}
               </>
             )}
+            </div>
           </div>
         </>
       )}
 
       {/* Footer Deep-Link CTA */}
       {embedCfg.showLaunchCta && (
-        <div className="px-3 py-2 bg-black/80 border-t border-white/10 flex items-center justify-between gap-2 shrink-0">
+        <div ref={footerRef} className="px-3 py-2 bg-black/80 border-t border-white/10 flex items-center justify-between gap-2 shrink-0">
           <span className="text-[9px] text-gray-400 truncate">Powered by SPHINX Tactical OS</span>
           <a
             href={fullLaunchUrl}

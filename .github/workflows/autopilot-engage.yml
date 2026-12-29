@@ -2,8 +2,8 @@ name: Autopilot Comment Responder & Optimizer
 
 on:
   schedule:
-    # Run 4x daily 30 minutes after publishing slots
-    - cron: '30 14,18,22,2 * * *'
+    # Run every 15 minutes for fast Direct Meta comment-to-DM replies
+    - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -32,9 +32,14 @@ jobs:
       - name: Install publisher dependencies
         run: npm install --prefix autopilot/publisher
 
-      - name: Scan Social Comments & Build Replies
+      - name: Scan Social Comments & Send Direct Meta Replies + DMs
         env:
           CI: 'true'
+          META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+          FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+          AUTOPILOT_LIBRARY_SUPABASE_URL: 'https://iutmwkcfbxtdxbsfnnio.supabase.co'
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
           UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
           INPUT_DRY_RUN: ${{ inputs.dry_run || 'false' }}
@@ -46,13 +51,15 @@ jobs:
           fi
 
       - name: Compute Attribution Optimization Weights
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.schedule, '0 ')
         env:
           CI: 'true'
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
           UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          AUTOPILOT_LIBRARY_SUPABASE_URL: 'https://iutmwkcfbxtdxbsfnnio.supabase.co'
+          NEXT_PUBLIC_SUPABASE_URL: 'https://iutmwkcfbxtdxbsfnnio.supabase.co'
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node autopilot/publisher/src/optimizer.mjs
+        run: node autopilot/publisher/src/optimizer.mjs || true

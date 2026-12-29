@@ -1900,7 +1900,7 @@ async function main() {
       qaScore: qaReport?.score ?? null,
       useTrialReel,
       trialGraduationStrategy,
-      crosspostStaggerMs: effectiveDryRun ? 0 : 15000,
+      crosspostStaggerMs: effectiveDryRun ? 0 : 30000,
       allowedInstagramAccountPlacements: safeCeilingCheck.allowedInstagramAccountPlacements,
     };
 

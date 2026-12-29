@@ -6,6 +6,7 @@ import {
   stripLinksForPlatform,
   buildFirstCommentText,
   getBrandCommentKeyword,
+  appendAutopilotCaptionDisclosure,
 } from './platform-growth-rules.mjs';
 
 export const HOOK_FRAMEWORKS = [
@@ -98,66 +99,89 @@ const BRAND_SHORT_EYEBROWS = {
 
 const BRAND_CONTRASTS = {
   fantasyquant: {
-    oldWay: 'Chasing consensus player projections with the crowd.',
-    newWay: 'Modeling ownership leverage and tournament math.',
+    oldWay: 'Most players chase consensus projections with the crowd.',
+    newWay: 'Model ownership leverage and win with tournament math.',
   },
   lightspeed: {
-    oldWay: 'Waiting for alerts after a zero-day hits prod.',
-    newWay: 'Autonomous runtime defense blocking exploits early.',
+    oldWay: 'Legacy teams wait for alerts after exploits hit prod.',
+    newWay: 'Autonomous runtime defense blocks exploits early.',
   },
   mindwave: {
-    oldWay: 'Generic background playlists that drift your focus.',
-    newWay: 'Synced audio-visual acoustics tuned for calm flow.',
+    oldWay: 'Generic background playlists drift your focus fast.',
+    newWay: 'Synced audio-visual soundscapes lock in calm flow.',
   },
   interstellar: {
-    oldWay: 'Heavy desktop installs just to test space tactics.',
-    newWay: 'Real-time 3D orbital strategy right in your browser.',
+    oldWay: 'Heavy desktop installs block quick space matches.',
+    newWay: 'Command 3D orbital strategy right inside your browser.',
   },
   legaleagle: {
-    oldWay: 'Manual clause redlines slowing every deal cycle.',
-    newWay: 'Instant clause-by-clause risk scans in seconds.',
+    oldWay: 'Manual clause redlines slow down every deal cycle.',
+    newWay: 'Instant clause-by-clause risk scans finish in seconds.',
   },
   icebreaker: {
-    oldWay: 'Endless swiping and cold feeds that never meet IRL.',
-    newWay: 'Authentic real-world discovery built for presence.',
+    oldWay: 'Endless swiping never creates real-world chemistry.',
+    newWay: 'Meet real people nearby with zero awkward cold opens.',
   },
   sphinx: {
-    oldWay: 'Static dashboards surfacing threats hours too late.',
-    newWay: 'Continuous risk telemetry with instant containment.',
+    oldWay: 'Static dashboards surface urgent threats too late.',
+    newWay: 'Live hazard radar flags emergencies before impact.',
   },
   elevate: {
-    oldWay: 'Floaty arcade snow games with zero survival tension.',
-    newWay: 'Alaskan spines, 400ft cliff drops & whiteout carving.',
+    oldWay: 'Floaty arcade snow games lack real survival stakes.',
+    newWay: 'Carve Alaskan spines with 400ft drops and whiteouts.',
   },
   maya: {
-    oldWay: 'Static text chatbots that lose visitor attention.',
-    newWay: 'Expressive 3D AI concierge guiding users live.',
+    oldWay: 'Static text chatbots lose high-intent visitors fast.',
+    newWay: 'Expressive 3D voice assistants guide visitors live.',
   },
   autopilot: {
-    oldWay: 'Generic templated posts disconnected from brand.',
-    newWay: 'Rule-governed editorial campaigns across channels.',
+    oldWay: 'Generic templated posts erode audience trust fast.',
+    newWay: 'Rule-governed editorial campaigns run every channel.',
   },
   liquid: {
-    oldWay: 'Lagging spreadsheets hiding liquidity exposure.',
-    newWay: 'Live multi-market execution telemetry on demand.',
+    oldWay: 'Lagging spreadsheets hide live liquidity exposure.',
+    newWay: 'Track multi-market cash flow and risk in real time.',
   },
   contangoquant: {
-    oldWay: 'Guessing roll yield from delayed commodity charts.',
-    newWay: 'Structured term-curve and volatility intelligence.',
+    oldWay: 'Delayed commodity charts force guesses on roll yield.',
+    newWay: 'Read futures curves and volatility regimes clearly.',
   },
   matrix: {
-    oldWay: 'Disconnected single-prompt scripts with no memory.',
-    newWay: 'Visual multi-agent workflows built to ship fast.',
+    oldWay: 'Single-prompt scripts forget context on every run.',
+    newWay: 'Orchestrate visual multi-agent coding flows together.',
   },
   pyramid: {
-    oldWay: 'Slow manual validation before testing new ideas.',
-    newWay: 'Autonomous opportunity discovery and launch loops.',
+    oldWay: 'Slow manual validation delays every product launch.',
+    newWay: 'Automate opportunity testing and venture launch loops.',
   },
   sentaient: {
-    oldWay: 'Stitching together bloated, unrelated AI tools.',
-    newWay: 'One unified ecosystem of focused AI web apps.',
+    oldWay: 'Teams stitch together bloated, unrelated AI tools.',
+    newWay: 'Run one focused suite of browser-native AI web apps.',
   },
 };
+
+function dedupeBodyAgainstLead(bodyText = '', leadTexts = []) {
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 36);
+  const leadKeys = new Set();
+  for (const lt of leadTexts) {
+    for (const part of String(lt || '').split(/(?<=[.!?])\s+|\n+/)) {
+      const k = norm(part);
+      if (k.length >= 16) leadKeys.add(k);
+    }
+  }
+  const sentences = (String(bodyText || '').match(/[^.!?]+[.!?]+/g) || [String(bodyText || '')])
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const seen = new Set(leadKeys);
+  const kept = [];
+  for (const s of sentences) {
+    const k = norm(s);
+    if (k.length >= 16 && seen.has(k)) continue;
+    if (k.length >= 16) seen.add(k);
+    kept.push(s);
+  }
+  return kept.join(' ').trim();
+}
 
 function stripMarkdownAndEllipsis(text) {
   return String(text || '')
@@ -574,10 +598,6 @@ export function buildDeterministicCreativePackage({
   const commentKw = getBrandCommentKeyword(brandId);
 
   const tags = (brandMeta?.hashtags || ['#SentAIent', '#AI']).slice(0, 5).join(' ');
-  const igBody = paragraphs.length >= 2
-    ? completeSentenceTrim(paragraphs.slice(0, 2).join(' '), 360, { requirePeriod: true })
-    : completeSentenceTrim(rawBody, 320, { requirePeriod: true });
-
   const igLeadMap = {
     pattern_interrupt: `${coverHeadline}.`,
     costly_mistake: `Most teams still get stuck here: ${slides[1].oldWay}`,
@@ -588,19 +608,31 @@ export function buildDeterministicCreativePackage({
   };
   const igLead = igLeadMap[hookStyle] || `${coverHeadline}.`;
 
-  const igCaption = stripLinksForPlatform(
-    [
-      igLead,
-      '',
-      subheadline,
-      '',
-      igBody,
-      '',
-      `Save this post and comment "${commentKw}" and we'll send the direct link — or tap the link in bio.`,
-      '',
-      tags,
-    ].join('\n'),
-    { platform: 'instagram', brandName, brandId }
+  const rawIgBody = paragraphs.length >= 2
+    ? completeSentenceTrim(paragraphs.slice(0, 2).join(' '), 360, { requirePeriod: true })
+    : completeSentenceTrim(rawBody, 320, { requirePeriod: true });
+  const igBody = dedupeBodyAgainstLead(rawIgBody, [coverHeadline, subheadline, igLead]);
+  const igBullets = (Array.isArray(brandDna?.featureBenefits) ? brandDna.featureBenefits : [])
+    .filter(Boolean)
+    .slice(0, 3)
+    .map((b) => `• ${String(b).replace(/\.+$/, '').trim()}`);
+
+  const igCaption = appendAutopilotCaptionDisclosure(
+    stripLinksForPlatform(
+      [
+        igLead,
+        '',
+        subheadline,
+        ...(igBody ? ['', igBody] : []),
+        ...(igBullets.length >= 2 ? ['', `What you get with ${brandName}:`, ...igBullets] : []),
+        '',
+        `Save this breakdown and comment "${commentKw}" — we'll DM you the direct link (or tap the link in bio).`,
+        '',
+        tags,
+      ].join('\n'),
+      { platform: 'instagram', brandName, brandId }
+    ),
+    { platform: 'instagram' }
   );
 
   // Rotate 4 distinct LinkedIn narrative formats deterministically so LinkedIn NEVER repeats "Old way / New way" boilerplate!
@@ -624,20 +656,20 @@ export function buildDeterministicCreativePackage({
       tags,
     ].join('\n');
   } else if (liStyle === 'story_hook') {
+    const liBodyDeduped = dedupeBodyAgainstLead(completeSentenceTrim(rawBody, 480, { requirePeriod: true }), [coverHeadline, subheadline]);
     liCaptionRaw = [
       `${subheadline}`,
-      '',
-      completeSentenceTrim(rawBody, 480, { requirePeriod: true }),
+      ...(liBodyDeduped ? ['', liBodyDeduped] : []),
       '',
       `How is your team handling ${benefitsList[0] ? benefitsList[0].toLowerCase() : 'this workflow'} today?`,
       '',
       tags,
     ].join('\n');
   } else if (liStyle === 'contrarian_take') {
+    const liBodyDeduped = dedupeBodyAgainstLead(completeSentenceTrim(rawBody, 460, { requirePeriod: true }), [coverHeadline, subheadline, slides[1].oldWay]);
     liCaptionRaw = [
       `Hot take: ${slides[1].oldWay}`,
-      '',
-      completeSentenceTrim(rawBody, 460, { requirePeriod: true }),
+      ...(liBodyDeduped ? ['', liBodyDeduped] : []),
       '',
       `Built inside ${brandName} — ${benefitsList[1] || subheadline}`,
       '',
@@ -646,6 +678,7 @@ export function buildDeterministicCreativePackage({
       tags,
     ].join('\n');
   } else {
+    const liBodyDeduped = dedupeBodyAgainstLead(completeSentenceTrim(rawBody, 380, { requirePeriod: true }), [coverHeadline, subheadline, slides[1].oldWay, slides[1].newWay]);
     liCaptionRaw = [
       `${coverHeadline}.`,
       '',
@@ -653,29 +686,34 @@ export function buildDeterministicCreativePackage({
       '',
       `Before: ${slides[1].oldWay}`,
       `With ${brandName}: ${slides[1].newWay}`,
+      ...(liBodyDeduped ? ['', liBodyDeduped] : []),
       '',
-      completeSentenceTrim(rawBody, 380, { requirePeriod: true }),
-      '',
-      `Would you switch your current workflow to this?`,
+      `Would you switch your current workflow over today?`,
       '',
       tags,
     ].join('\n');
   }
-  const liCaption = stripLinksForPlatform(liCaptionRaw, { platform: 'linkedin', brandName, brandId });
+  const liCaption = appendAutopilotCaptionDisclosure(
+    stripLinksForPlatform(liCaptionRaw, { platform: 'linkedin', brandName, brandId }),
+    { platform: 'linkedin' }
+  );
 
-  const fbCaption = stripLinksForPlatform(
-    [
-      coverHeadline,
-      '',
-      subheadline,
-      '',
-      completeSentenceTrim(rawBody, 280, { requirePeriod: true }),
-      '',
-      `What's your take — would you try ${brandName} for this?`,
-      '',
-      tags,
-    ].join('\n'),
-    { platform: 'facebook', brandName, brandId }
+  const fbBodyDeduped = dedupeBodyAgainstLead(completeSentenceTrim(rawBody, 280, { requirePeriod: true }), [coverHeadline, subheadline]);
+  const fbCaption = appendAutopilotCaptionDisclosure(
+    stripLinksForPlatform(
+      [
+        coverHeadline,
+        '',
+        subheadline,
+        ...(fbBodyDeduped ? ['', fbBodyDeduped] : []),
+        '',
+        `What's your take — would you run ${brandName} in your workflow?`,
+        '',
+        tags,
+      ].join('\n'),
+      { platform: 'facebook', brandName, brandId }
+    ),
+    { platform: 'facebook' }
   );
 
   const tgCaption = [
@@ -966,25 +1004,34 @@ export async function directCreativePackage({
     captions: {
       ...pkg.captions,
       instagram: trimHashtags(
-        stripLinksForPlatform(pkg.captions?.instagram, {
-          platform: 'instagram',
-          brandName: brandMeta?.name || 'SentAIent',
-          brandId: brandMeta?.id || 'sentaient',
-        })
+        appendAutopilotCaptionDisclosure(
+          stripLinksForPlatform(pkg.captions?.instagram, {
+            platform: 'instagram',
+            brandName: brandMeta?.name || 'SentAIent',
+            brandId: brandMeta?.id || 'sentaient',
+          }),
+          { platform: 'instagram' }
+        )
       ),
       linkedin: trimHashtags(
-        stripLinksForPlatform(pkg.captions?.linkedin, {
-          platform: 'linkedin',
-          brandName: brandMeta?.name || 'SentAIent',
-          brandId: brandMeta?.id || 'sentaient',
-        })
+        appendAutopilotCaptionDisclosure(
+          stripLinksForPlatform(pkg.captions?.linkedin, {
+            platform: 'linkedin',
+            brandName: brandMeta?.name || 'SentAIent',
+            brandId: brandMeta?.id || 'sentaient',
+          }),
+          { platform: 'linkedin' }
+        )
       ),
       facebook: trimHashtags(
-        stripLinksForPlatform(pkg.captions?.facebook, {
-          platform: 'facebook',
-          brandName: brandMeta?.name || 'SentAIent',
-          brandId: brandMeta?.id || 'sentaient',
-        })
+        appendAutopilotCaptionDisclosure(
+          stripLinksForPlatform(pkg.captions?.facebook, {
+            platform: 'facebook',
+            brandName: brandMeta?.name || 'SentAIent',
+            brandId: brandMeta?.id || 'sentaient',
+          }),
+          { platform: 'facebook' }
+        )
       ),
       x: trimHashtags(pkg.captions?.x),
     },
@@ -1080,6 +1127,7 @@ STRICT NON-NEGOTIABLE CHIEF MARKETING OFFICER (CMO) RULES:
 - "voiceoverScript": 32-44 spoken words for a 14-second Reel, plain English, ending cleanly with brand URL.
 - "captions": { "instagram": ZERO URLs allowed in the body — lead with conversational human value, include spacing, benefits, a save prompt, and end with Comment "${getBrandCommentKeyword(brandMeta?.id)}" for the direct link (or link in bio) + up to ${maxHashtags} hashtags; "linkedin": write in THIS EXACT narrative style (${chosenLiPromptStyle}), ZERO URLs in the main body (the tracked link goes in the first comment automatically), end with a sharp discussion question + "Link in the comments below." + up to ${maxHashtags} hashtags }.
 - NEVER use robotic template openers like "The costly mistake holding teams back: ignoring ...", "STOP scrolling if you care about ...", or "3-second playbook for ...".
+- AI-CONTENT COMPLIANCE: NEVER claim AI-assisted content is "100% human-made", "no AI used", a "real customer photo", "unedited live news footage", or certified legal/medical/financial advice / guaranteed returns.
 
 Return ONLY valid JSON matching this schema:
 {"eyebrow":"","coverHeadline":"","accentPhrase":"","subheadline":"","heroStat":{"value":"","label":""},"featureBenefits":["","",""],"slides":[{"kicker":"","headline":"","body":""},{"kicker":"","headline":"","oldWay":"","newWay":"","body":""},{"kicker":"","headline":"","body":"","takeaway":""}],"voiceoverScript":"","captions":{"instagram":"","linkedin":""}}`;

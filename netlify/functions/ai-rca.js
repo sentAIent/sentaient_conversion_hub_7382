@@ -67,19 +67,24 @@ Provide a JSON response with two keys:
 ERROR LOG:
 ${errorTraceback}`;
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json' },
-        }),
-      }
-    );
+    const models = ['gemini-3.5-flash-lite', 'gemini-flash-latest'];
+    let response = null;
+    for (const model of models) {
+      response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json' },
+          }),
+        }
+      );
+      if (response.ok) break;
+    }
 
-    if (!response.ok) {
+    if (!response || !response.ok) {
       return { statusCode: 502, headers, body: JSON.stringify({ error: 'Upstream AI Service Error' }) };
     }
 

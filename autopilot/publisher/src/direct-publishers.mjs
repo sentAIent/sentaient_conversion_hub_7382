@@ -11,6 +11,11 @@ import {
   buildFirstCommentText,
   buildDifferentiatedInstagramCaption,
   resolveNonCannibalizingIgPlacements,
+  resolveMultiAccountIgPlacements,
+  buildAiProvenanceXmp,
+  buildLinkedinPlainDomainCta,
+  replaceLinkedinCommentPromiseWithDomain,
+  appendAutopilotCaptionDisclosure,
 } from './platform-growth-rules.mjs';
 
 const PLACEHOLDER_RE = /^(your[_-]|placeholder|dummy|xxx|test[_-]|replace[_-]|changeme|null$|undefined$)/i;
@@ -417,39 +422,160 @@ export async function resolveLinkedinAuthorUrns(token, env = process.env, routin
   return resolved.length > 0 ? resolved : [await resolveLinkedinAuthorUrn(token, env)];
 }
 
+const LINKEDIN_COMMENT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+function getLinkedinCommentCachePath(env = process.env) {
+  if (env.LINKEDIN_COMMENT_CACHE_PATH) {
+    return String(env.LINKEDIN_COMMENT_CACHE_PATH).trim();
+  }
+  if (process.env.NODE_TEST_CONTEXT) {
+    return null;
+  }
+  return path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..',
+    'logs',
+    'linkedin-comment-capability.json'
+  );
+}
+
+function readLinkedinCommentCapabilityCache(env = process.env) {
+  const cachePath = getLinkedinCommentCachePath(env);
+  if (!cachePath || !fs.existsSync(cachePath)) return {};
+  try {
+    const parsed = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLinkedinCommentCapabilityCache(accountType, entry, env = process.env) {
+  const cachePath = getLinkedinCommentCachePath(env);
+  if (!cachePath) return;
+  try {
+    const current = readLinkedinCommentCapabilityCache(env);
+    const next = { ...current, [accountType]: entry };
+    fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+    fs.writeFileSync(cachePath, JSON.stringify(next, null, 2));
+  } catch {
+    // Non-fatal cache write failure
+  }
+}
+
+function resolveLinkedinAllowFirstComment(accountType, env = process.env) {
+  const explicit = String(env.LINKEDIN_FIRST_COMMENT_ENABLED || '').trim().toLowerCase();
+  if (explicit === 'false') return false;
+  if (explicit === 'true') return true;
+  const cache = readLinkedinCommentCapabilityCache(env);
+  const rec = cache[accountType];
+  if (!rec || !rec.checkedAt) return true;
+  const ageMs = Date.now() - Date.parse(rec.checkedAt);
+  if (!Number.isFinite(ageMs) || ageMs > LINKEDIN_COMMENT_CACHE_TTL_MS) return true;
+  return rec.canComment !== false;
+}
+
 /**
  * Generates a distinct founder-voice LinkedIn variant for personal profile cross-posting
  * so Company Page and Personal Profile never publish identical duplicate copy simultaneously.
  */
-export function buildPersonalLinkedInVariant(baseCommentary, { brand, copy } = {}) {
+export function buildPersonalLinkedInVariant(baseCommentary, { brand, copy, allowFirstComment = true } = {}) {
+  const brandName = brand?.name || 'SentAIent';
+  const brandId = brand?.id || 'sentaient';
+  const primaryWebUrl = copy?.primaryWebUrl || brand?.webUrl || '';
   const base = stripLinksForPlatform(String(baseCommentary || '').trim(), {
     platform: 'linkedin',
-    brandName: brand?.name || 'SentAIent',
-    brandId: brand?.id || 'sentaient',
+    brandName,
+    brandId,
+    allowFirstComment,
+    primaryWebUrl,
   });
-  const brandName = brand?.name || 'SentAIent';
   if (!base) return '';
 
-  const lines = base.split(/\r?\n/);
-  const hashtagLines = lines.filter((l) => /^(#[A-Za-z0-9_]+\s*)+$/.test(l.trim()));
-  const bodyLines = lines
-    .map((l) => l.trim())
-    .filter((l) => l && !/^(#[A-Za-z0-9_]+\s*)+$/.test(l) && !/^link in the comments/i.test(l) && !/^https?:\/\/\S+$/i.test(l));
+  const tags = [];
+  const addTag = (tag) => {
+    const t = String(tag || '').trim();
+    if (t && !tags.some((x) => x.toLowerCase() === t.toLowerCase())) {
+      tags.push(t);
+    }
+  };
+
+  const bodyLines = [];
+  for (const rawLine of base.split(/\r?\n/)) {
+    let line = rawLine.trim();
+    if (!line) continue;
+
+    // Collect standalone hashtag-only lines
+    if (/^(#[A-Za-z0-9_]+\s*)+$/.test(line)) {
+      line.match(/#[A-Za-z0-9_]+/g)?.forEach(addTag);
+      continue;
+    }
+
+    // Extract trailing inline hashtags from the end of a body line
+    const trailingTags = line.match(/(?:\s+#[A-Za-z0-9_]+)+\s*$/);
+    if (trailingTags) {
+      trailingTags[0].match(/#[A-Za-z0-9_]+/g)?.forEach(addTag);
+      line = line.slice(0, trailingTags.index).trim();
+    }
+
+    // Strip inline disclosure, comment-promise, plain-domain CTA, and bare URLs
+    line = line
+      .replace(/\s*produced by autopilot ai\.?\s*/gi, ' ')
+      .replace(/\s*link in the (?:first )?comments?(?: below)?\.?\s*/gi, ' ')
+      .replace(/\s*explore .+ live in your browser:\s*\S+\s*/gi, ' ')
+      .replace(/\s*https?:\/\/\S+\s*/gi, ' ')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+
+    if (line) bodyLines.push(line);
+  }
 
   const hookLine = copy?.hook ? String(copy.hook).replace(/[.!?]+$/, '').trim() : '';
   const lead = hookLine
     ? `Sharing what we just shipped at ${brandName} — ${hookLine}.`
     : `Quick founder note on what we're building inside ${brandName}:`;
 
-  const remaining = bodyLines.filter(
+  let remaining = bodyLines.filter(
     (l) => !hookLine || l.toLowerCase().replace(/[.!?]+$/, '') !== hookLine.toLowerCase()
   );
-  const core = remaining.slice(0, 4).join('\n\n');
-  const footerParts = ['Link in the comments below.'];
-  if (hashtagLines.length > 0) {
-    footerParts.push(hashtagLines[hashtagLines.length - 1]);
+
+  // Deduplicate an inline leading hook prefix on the first remaining line
+  if (hookLine && remaining.length > 0) {
+    const escapedHook = hookLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const prefixRe = new RegExp(`^${escapedHook}[.!?:—–-]*\\s*`, 'i');
+    if (prefixRe.test(remaining[0])) {
+      const stripped = remaining[0].replace(prefixRe, '').trim();
+      if (stripped) {
+        remaining[0] = stripped;
+      } else {
+        remaining = remaining.slice(1);
+      }
+    }
   }
-  const combined = [lead, core, ...footerParts].filter(Boolean).join('\n\n').trim();
+
+  const keptLines = remaining.slice(0, 6);
+  let core = '';
+  const isBullet = (l) => /^[•\-*]\s/.test(l);
+  for (let i = 0; i < keptLines.length; i += 1) {
+    if (i === 0) {
+      core = keptLines[i];
+    } else if (isBullet(keptLines[i]) && isBullet(keptLines[i - 1])) {
+      core += `\n${keptLines[i]}`;
+    } else {
+      core += `\n\n${keptLines[i]}`;
+    }
+  }
+
+  const ctaLine = allowFirstComment
+    ? 'Link in the comments below.'
+    : buildLinkedinPlainDomainCta({ brandName, brandId, primaryWebUrl });
+  const withDisclosure = appendAutopilotCaptionDisclosure(
+    [lead, core, ctaLine].filter(Boolean).join('\n\n').trim(),
+    { platform: 'linkedin' }
+  );
+  const combined = tags.length > 0
+    ? `${withDisclosure}\n\n${tags.join(' ')}`
+    : withDisclosure;
   return combined.slice(0, 2900);
 }
 
@@ -501,15 +627,25 @@ export async function publishDirectLinkedIn({ brand, copy, media, env = process.
         'LinkedIn-Version': getLinkedinApiVersion(env),
         'X-Restli-Protocol-Version': '2.0.0',
       };
+      const accountType = isPerson ? 'person' : 'organization';
+      const allowFirstComment = resolveLinkedinAllowFirstComment(accountType, env);
+      const brandName = brand?.name || 'SentAIent';
+      const brandId = brand?.id || 'sentaient';
+      const primaryWebUrl = copy?.primaryWebUrl || brand?.webUrl || '';
       const rawCommentary =
         authors.length > 1 && isPerson
-          ? buildPersonalLinkedInVariant(baseCommentary, { brand, copy })
+          ? buildPersonalLinkedInVariant(baseCommentary, { brand, copy, allowFirstComment })
           : baseCommentary;
-      const commentary = stripLinksForPlatform(rawCommentary, {
-        platform: 'linkedin',
-        brandName: brand?.name || 'SentAIent',
-        brandId: brand?.id || 'sentaient',
-      });
+      const commentary = appendAutopilotCaptionDisclosure(
+        stripLinksForPlatform(rawCommentary, {
+          platform: 'linkedin',
+          brandName,
+          brandId,
+          allowFirstComment,
+          primaryWebUrl,
+        }),
+        { platform: 'linkedin' }
+      );
 
       let mediaUrn = null;
       if (imageBytes && imageMime) {
@@ -589,17 +725,25 @@ export async function publishDirectLinkedIn({ brand, copy, media, env = process.
       const postId = res.headers.get('x-restli-id') || null;
       const postUrl = postId ? `https://www.linkedin.com/feed/update/${encodeURIComponent(postId)}/` : null;
 
-      // Auto-post tracked UTM link as the first comment to avoid LinkedIn outbound-link reach throttling
+      // Auto-post tracked UTM link as the first comment to avoid LinkedIn outbound-link reach throttling.
+      // If LinkedIn denies comment permission (HTTP 403/401), cache it for 24h and immediately self-heal
+      // the live post commentary via PARTIAL_UPDATE so it never leaves a broken "Link in the comments below." promise.
       let firstCommentPosted = false;
       let firstCommentStatus = null;
+      let commentFallbackApplied = false;
+      let partialUpdateStatus = null;
+      let firstCommentSkippedReason = null;
       const liCommentText =
         copy?.firstComments?.linkedin ||
         buildFirstCommentText({
-          brandName: brand?.name || 'SentAIent',
-          trackingUrl: copy?.trackingUrls?.linkedin || copy?.primaryWebUrl || '',
+          brandName,
+          trackingUrl: copy?.trackingUrls?.linkedin || primaryWebUrl || '',
           platform: 'linkedin',
         });
-      if (postId && liCommentText) {
+      if (!allowFirstComment) {
+        firstCommentSkippedReason = 'cached_or_disabled_using_plain_domain';
+        commentFallbackApplied = true;
+      } else if (postId && liCommentText) {
         try {
           const cRes = await fetch(
             `https://api.linkedin.com/rest/socialActions/${encodeURIComponent(postId)}/comments`,
@@ -608,12 +752,49 @@ export async function publishDirectLinkedIn({ brand, copy, media, env = process.
               headers: liHeaders,
               body: JSON.stringify({
                 actor: author,
+                object: postId,
                 message: { text: liCommentText },
               }),
             }
           );
           firstCommentStatus = cRes.status;
           firstCommentPosted = cRes.ok;
+          if (cRes.ok) {
+            writeLinkedinCommentCapabilityCache(
+              accountType,
+              { canComment: true, status: cRes.status, checkedAt: new Date().toISOString() },
+              env
+            );
+          } else {
+            if (cRes.status === 401 || cRes.status === 403) {
+              writeLinkedinCommentCapabilityCache(
+                accountType,
+                { canComment: false, status: cRes.status, checkedAt: new Date().toISOString() },
+                env
+              );
+            }
+            const fallbackCommentary = replaceLinkedinCommentPromiseWithDomain(commentary, {
+              brandName,
+              brandId,
+              primaryWebUrl,
+            });
+            try {
+              const patchRes = await fetch(
+                `https://api.linkedin.com/rest/posts/${encodeURIComponent(postId)}`,
+                {
+                  method: 'POST',
+                  headers: { ...liHeaders, 'X-RestLi-Method': 'PARTIAL_UPDATE' },
+                  body: JSON.stringify({
+                    patch: { $set: { commentary: fallbackCommentary } },
+                  }),
+                }
+              );
+              partialUpdateStatus = patchRes.status;
+              commentFallbackApplied = patchRes.ok;
+            } catch {
+              commentFallbackApplied = false;
+            }
+          }
         } catch {
           firstCommentPosted = false;
         }
@@ -621,13 +802,16 @@ export async function publishDirectLinkedIn({ brand, copy, media, env = process.
 
       accountResults.push({
         accountId: author,
-        accountType: isPerson ? 'person' : 'organization',
+        accountType,
         success: true,
         postId,
         postUrl,
         mediaAttached: Boolean(mediaUrn),
         firstCommentPosted,
         firstCommentStatus,
+        commentFallbackApplied,
+        partialUpdateStatus,
+        firstCommentSkippedReason,
         status: res.status,
       });
     }
@@ -998,8 +1182,38 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
     let hostedStoryVideo = null;
     let tempStoryJpg = null;
 
+    // Order hub account first when present so hub gets primary Reel discovery and app account gets distinct 4:5 Post/Carousel
+    const HUB_IG_SET = new Set(['17841467094169108', '17841466889608731']);
+    const allowMapPre = media?.allowedInstagramAccountPlacements && typeof media.allowedInstagramAccountPlacements === 'object'
+      ? media.allowedInstagramAccountPlacements
+      : null;
+    const eligibleIgIds = igIds
+      .filter((id) => !allowMapPre || (Array.isArray(allowMapPre[id]) && allowMapPre[id].length > 0))
+      .sort((a, b) => (HUB_IG_SET.has(a) ? -1 : 0) - (HUB_IG_SET.has(b) ? -1 : 0));
+
+    const multiAccountPlan = resolveMultiAccountIgPlacements({
+      accountIds: eligibleIgIds,
+      requestedPlacements: requestedPlacementsOrdered,
+      formatId: media?.formatId,
+      hasCarousel: carouselFiles.length >= 2,
+      hasCard: hasCardFile,
+      hasVideo: hasVideoFile,
+      hasStory: hasStoryFile,
+      allowSimultaneousPostAndReel: Boolean(media?.allowSimultaneousPostAndReel),
+      allowIdenticalPixelCrosspost: Boolean(media?.allowIdenticalPixelCrosspost),
+    });
+    // Intersect each account's plan with safe-ceiling allowances
+    if (allowMapPre) {
+      for (const id of eligibleIgIds) {
+        multiAccountPlan[id] = (multiAccountPlan[id] || []).filter((p) => allowMapPre[id].includes(p));
+      }
+    }
+    const needPostUpload = Object.values(multiAccountPlan).some((arr) => arr.includes('post'));
+    const needReelUpload = Object.values(multiAccountPlan).some((arr) => arr.includes('reel'));
+    const needStoryUpload = Object.values(multiAccountPlan).some((arr) => arr.includes('story'));
+
     try {
-      if (hasPost) {
+      if (needPostUpload) {
         if (carouselFiles.length >= 2) {
           for (let i = 0; i < carouselFiles.length; i += 1) {
             const up = await uploadMediaToPublicUrl({ filePath: carouselFiles[i], runId: `${runId || 'ig'}_s${i + 1}`, env });
@@ -1012,7 +1226,7 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
         }
       }
 
-      if (hasReel && hasVideoFile) {
+      if (needReelUpload && hasVideoFile) {
         const up = await uploadMediaToPublicUrl({ filePath: media.videoPath, runId: `${runId || 'ig'}_reel`, env });
         if (up.ok && up.url) hostedReelVideo = up;
         if (hasCardFile) {
@@ -1021,7 +1235,7 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
         }
       }
 
-      if (hasStory) {
+      if (needStoryUpload) {
         if (wantVideoStory && hasVideoFile) {
           hostedStoryVideo =
             hostedReelVideo ||
@@ -1035,6 +1249,7 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
             tempStoryJpg = path.join(os.tmpdir(), `ig_story_${runId || Date.now()}.jpg`);
             await sharp(storyFileToUpload)
               .resize(1080, 1920, { fit: 'cover', position: 'center' })
+              .withXmp(buildAiProvenanceXmp({ brandName: brand?.name || 'SentAIent' }))
               .jpeg({ quality: 92, mozjpeg: true })
               .toFile(tempStoryJpg);
             storyFileToUpload = tempStoryJpg;
@@ -1046,27 +1261,9 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
         }
       }
 
-      for (let accountIndex = 0; accountIndex < igIds.length; accountIndex += 1) {
-        const igId = igIds[accountIndex];
-        const allowMap = media?.allowedInstagramAccountPlacements && typeof media.allowedInstagramAccountPlacements === 'object'
-          ? media.allowedInstagramAccountPlacements
-          : null;
-        if (allowMap) {
-          const allowedForThis = allowMap[igId];
-          if (!Array.isArray(allowedForThis) || allowedForThis.length === 0) {
-            continue;
-          }
-        }
-        const rawPlacementsForAccount = allowMap
-          ? requestedPlacementsOrdered.filter((p) => allowMap[igId].includes(p))
-          : requestedPlacementsOrdered;
-        const placementsForAccount = resolveNonCannibalizingIgPlacements({
-          requestedPlacements: rawPlacementsForAccount,
-          formatId: media?.formatId,
-          hasCarousel: hostedFeedCarousel.length >= 2,
-          hasVideo: Boolean(hostedReelVideo?.url),
-          allowSimultaneousPostAndReel: Boolean(media?.allowSimultaneousPostAndReel),
-        });
+      for (let accountIndex = 0; accountIndex < eligibleIgIds.length; accountIndex += 1) {
+        const igId = eligibleIgIds[accountIndex];
+        const placementsForAccount = multiAccountPlan[igId] || [];
         if (placementsForAccount.length === 0) continue;
 
         // Stagger multi-account publishes to avoid simultaneous duplicate bursts under one Business Manager
@@ -1074,7 +1271,7 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
           await new Promise((r) => setTimeout(r, Math.min(60000, Number(media.crosspostStaggerMs))));
         }
 
-        const isHubAccount = igId === '17841467094169108' || igId === '17841466889608731';
+        const isHubAccount = HUB_IG_SET.has(igId);
         const accountCaption = buildDifferentiatedInstagramCaption({
           baseCaption: caption,
           brand,
@@ -1783,7 +1980,7 @@ export async function publishDirectYouTube({ brand, copy, media, env = process.e
           description: String(copy?.videoCaption || copy?.shortPost || '').slice(0, 4800),
           categoryId: '28',
         },
-        status: { privacyStatus: 'public', selfDeclaredMadeForKids: false },
+        status: { privacyStatus: 'public', selfDeclaredMadeForKids: false, containsSyntheticMedia: true },
       }),
     });
 
@@ -2395,6 +2592,7 @@ export async function publishDirectTikTok({ brand, copy, media, runId = `tt_${Da
                 disable_duet: false,
                 disable_comment: false,
                 disable_stitch: false,
+                is_aigc: true,
               },
             }),
         source_info: {
@@ -2474,7 +2672,10 @@ export async function publishDirectTikTok({ brand, copy, media, runId = `tt_${Da
     if (path.extname(cardPath).toLowerCase() === '.png') {
       const { default: sharp } = await import('sharp');
       tempJpgPath = path.join(path.dirname(cardPath), `${path.basename(cardPath, '.png')}_tiktok.jpg`);
-      await sharp(cardPath).jpeg({ quality: 92 }).toFile(tempJpgPath);
+      await sharp(cardPath)
+        .withXmp(buildAiProvenanceXmp({ brandName: brand?.name || 'SentAIent' }))
+        .jpeg({ quality: 92 })
+        .toFile(tempJpgPath);
       uploadFilePath = tempJpgPath;
     }
 
@@ -2497,6 +2698,7 @@ export async function publishDirectTikTok({ brand, copy, media, runId = `tt_${Da
         privacy_level: privacyLevel,
         disable_comment: false,
         auto_add_music: true,
+        is_aigc: true,
       },
       source_info: {
         source: 'PULL_FROM_URL',

@@ -387,6 +387,66 @@
       "actions": {
         "promptInstruction": "Tailor each cross-posted hub caption as a suite spotlight distinct from the app-specific caption."
       }
+    },
+    {
+      "id": "rule_ai_provenance_metadata",
+      "name": "AI Provenance: IPTC XMP, EXIF & MP4 Metadata",
+      "description": "Embeds IPTC DigitalSourceType (compositeWithTrainedAlgorithmicMedia), CreatorTool, and SentAIent AutoPilot attribution inside every rendered PNG, JPEG, and MP4.",
+      "category": "hard_block",
+      "severity": "critical",
+      "enabled": true,
+      "priority": 99,
+      "conditions": [
+        { "variable": "content_source", "operator": "in", "value": ["ai_generated", "library_archive", "manual"] }
+      ],
+      "actions": {
+        "promptInstruction": "Every exported image and video must preserve IPTC XMP and container AI provenance tags."
+      }
+    },
+    {
+      "id": "rule_ai_platform_disclosure_flags",
+      "name": "AI Platform Flags (YouTube & TikTok)",
+      "description": "Sets YouTube status.containsSyntheticMedia=true and TikTok post_info.is_aigc=true on direct API uploads.",
+      "category": "channel_boundary",
+      "severity": "critical",
+      "enabled": true,
+      "priority": 99,
+      "conditions": [
+        { "variable": "platform", "operator": "in", "value": ["youtube", "tiktok"] }
+      ],
+      "actions": {
+        "promptInstruction": "Always attach official platform synthetic/AI-generated media flags during upload initialization."
+      }
+    },
+    {
+      "id": "rule_ai_autopilot_credit_stamp",
+      "name": "Visible Peripheral 'Produced by AutoPilot • AI' Credit",
+      "description": "Places a muted peripheral AutoPilot logo and 'PRODUCED BY AUTOPILOT • AI' colophon away from the featured brand logo and main content, plus 'Produced by AutoPilot AI.' in IG/FB/LI captions.",
+      "category": "channel_boundary",
+      "severity": "medium",
+      "enabled": true,
+      "priority": 92,
+      "conditions": [
+        { "variable": "content_source", "operator": "in", "value": ["ai_generated", "library_archive", "manual"] }
+      ],
+      "actions": {
+        "promptInstruction": "Keep the AutoPilot credit visually subordinate and strictly separated from the featured app logo and headline."
+      }
+    },
+    {
+      "id": "rule_ai_no_deceptive_synthetic_claims",
+      "name": "AI Content: Block Deceptive Origin & Credential Claims",
+      "description": "Blocks claims like '100% human-made', 'no AI used', 'real customer photo', 'unedited live footage', 'verified licensed attorney', or 'guaranteed returns'.",
+      "category": "hard_block",
+      "severity": "critical",
+      "enabled": true,
+      "priority": 100,
+      "conditions": [
+        { "variable": "content_source", "operator": "in", "value": ["ai_generated", "library_archive", "manual"] }
+      ],
+      "actions": {
+        "promptInstruction": "Never claim AI-assisted content is unedited real footage, a real customer photo, licensed advice, or guaranteed profit."
+      }
     }
   ],
   "suggestionTemplates": [

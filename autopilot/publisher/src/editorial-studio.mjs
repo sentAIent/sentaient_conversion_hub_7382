@@ -9,6 +9,160 @@ import { REPO_ROOT } from './env.mjs';
 import { findChromeExecutable } from './avatar-3d-renderer.mjs';
 import { synthesizeSpeechSegment } from './maya-voice.mjs';
 import { getBrandDemoVideoPath, selectBestBackgroundForSlide } from './app-media-selector.mjs';
+import {
+  buildAiProvenanceXmp,
+  AI_PROVENANCE_DIGITAL_SOURCE_TYPE,
+} from './platform-growth-rules.mjs';
+
+export const AUTOPILOT_LOGO_PUBLIC_URL = '/public/autopilot_logo.png';
+
+/**
+ * Compact, low-visual-weight peripheral colophon pill placed strictly away from
+ * BOTH the top-left featured brand logo and the main headline/CTA content.
+ */
+export function renderAutopilotCreditStamp({
+  isLightBg = false,
+  isVerticalReel = false,
+  isStory = false,
+  brandId = '',
+} = {}) {
+  const isAutopilotBrand = String(brandId || '').trim().toLowerCase() === 'autopilot';
+  const posStyle = isStory
+    ? 'position:absolute;bottom:162px;left:50%;transform:translateX(-50%);z-index:30;height:34px;'
+    : isVerticalReel
+    ? 'position:absolute;bottom:126px;right:70px;z-index:30;height:32px;'
+    : 'position:absolute;bottom:18px;right:66px;z-index:30;height:32px;';
+  const themeStyle = isLightBg
+    ? 'background:rgba(11,14,20,0.08);border:1px solid rgba(11,14,20,0.18);color:rgba(15,23,42,0.78);'
+    : 'background:rgba(4,9,20,0.82);border:1px solid rgba(255,255,255,0.22);color:rgba(241,245,249,0.88);';
+  const iconHtml = isAutopilotBrand
+    ? ''
+    : `<img src="${AUTOPILOT_LOGO_PUBLIC_URL}" style="height:18px;width:auto;object-fit:contain;display:block;flex-shrink:0;" alt="" />`;
+  const label = isAutopilotBrand
+    ? 'AI-ASSISTED • PRODUCED BY AUTOPILOT'
+    : 'PRODUCED BY AUTOPILOT • AI';
+  return `<div data-autopilot-credit="true" style="${posStyle}${themeStyle}display:inline-flex;align-items:center;gap:8px;padding:0 12px;border-radius:999px;pointer-events:none;white-space:nowrap;">${iconHtml}<span class="mono" style="font-size:11px;line-height:1;font-weight:700;letter-spacing:0.11em;text-transform:uppercase;">${label}</span></div>`;
+}
+
+/**
+ * Embeds IPTC XMP DigitalSourceType (compositeWithTrainedAlgorithmicMedia) and
+ * CreatorTool/EXIF provenance metadata into a rendered PNG or JPEG file.
+ * Non-fatal fallback ensures media rendering never breaks if metadata writing fails.
+ */
+export async function embedAiProvenanceImageMetadata(filePath, { brandName = 'SentAIent' } = {}) {
+  if (!filePath || !fs.existsSync(filePath)) return false;
+  try {
+    const ext = path.extname(filePath).toLowerCase();
+    const inputBuf = fs.readFileSync(filePath);
+    const xmpStr = buildAiProvenanceXmp({ brandName });
+    let pipe = sharp(inputBuf)
+      .withXmp(xmpStr)
+      .withExif({
+        IFD0: {
+          Software: 'SentAIent AutoPilot AI',
+          Artist: 'SentAIent AutoPilot',
+          ImageDescription: `AI-assisted creative for ${brandName} produced by SentAIent AutoPilot`,
+        },
+      });
+    if (ext === '.jpg' || ext === '.jpeg') {
+      pipe = pipe.jpeg({ quality: 92, mozjpeg: true });
+    } else if (ext === '.png') {
+      pipe = pipe.png();
+    } else {
+      return false;
+    }
+    const outBuf = await pipe.toBuffer();
+    fs.writeFileSync(filePath, outBuf);
+    return true;
+  } catch (err) {
+    console.warn(`[AiProvenance] Metadata embed skipped for ${filePath}:`, err?.message || err);
+    return false;
+  }
+}
+
+/**
+ * Detects Chromium headless compositor wrap artifacts where rows from the top
+ * of the viewport (y=0..47) repeat near the bottom edge (e.g. y=1263..1349).
+ */
+export async function detectCompositorWrapArtifact(filePath) {
+  if (!filePath || !fs.existsSync(filePath)) return { corrupted: false };
+  const { data: raw, info } = await sharp(filePath).raw().toBuffer({ resolveWithObject: true });
+  const { width, height, channels } = info;
+  if (!width || !height || height < 600 || channels < 3) {
+    return { corrupted: false };
+  }
+
+  const stride = width * channels;
+  const bandHeight = 48;
+  const dySamples = [0, 8, 16, 28, 40];
+  const xMin = Math.min(40, Math.floor(width * 0.05));
+  const xMax = Math.max(width - 40, Math.ceil(width * 0.95));
+  const xCount = 24;
+  const xs = Array.from({ length: xCount }, (_, i) =>
+    Math.round(xMin + ((xMax - xMin) * i) / (xCount - 1))
+  );
+
+  let minR = 255;
+  let maxR = 0;
+  let minG = 255;
+  let maxG = 0;
+  let minB = 255;
+  let maxB = 0;
+  for (const dy of dySamples) {
+    for (const x of xs) {
+      const idx = dy * stride + x * channels;
+      const r = raw[idx];
+      const g = raw[idx + 1];
+      const b = raw[idx + 2];
+      if (r < minR) minR = r;
+      if (r > maxR) maxR = r;
+      if (g < minG) minG = g;
+      if (g > maxG) maxG = g;
+      if (b < minB) minB = b;
+      if (b > maxB) maxB = b;
+    }
+  }
+  const span = (maxR - minR) + (maxG - minG) + (maxB - minB);
+  if (span < 120) {
+    return { corrupted: false };
+  }
+
+  const coarseXs = [0, 4, 9, 14, 19, 23].map((idx) => xs[idx]);
+  const yStart = Math.max(height - 240, 200);
+  const yEnd = height - bandHeight;
+  for (let y0 = yStart; y0 <= yEnd; y0 += 1) {
+    let coarseDiff = 0;
+    for (const x of coarseXs) {
+      const iT = x * channels;
+      const iB = y0 * stride + x * channels;
+      coarseDiff +=
+        Math.abs(raw[iT] - raw[iB]) +
+        Math.abs(raw[iT + 1] - raw[iB + 1]) +
+        Math.abs(raw[iT + 2] - raw[iB + 2]);
+    }
+    if (coarseDiff / coarseXs.length >= 3.0) continue;
+
+    let fullDiff = 0;
+    let sampleCount = 0;
+    for (const dy of dySamples) {
+      for (const x of xs) {
+        const iT = dy * stride + x * channels;
+        const iB = (y0 + dy) * stride + x * channels;
+        fullDiff +=
+          Math.abs(raw[iT] - raw[iB]) +
+          Math.abs(raw[iT + 1] - raw[iB + 1]) +
+          Math.abs(raw[iT + 2] - raw[iB + 2]);
+        sampleCount += 1;
+      }
+    }
+    const avgDiff = fullDiff / sampleCount;
+    if (avgDiff < 1.8) {
+      return { corrupted: true, seamY: y0, avgDiff: Number(avgDiff.toFixed(3)) };
+    }
+  }
+
+  return { corrupted: false };
+}
 
 const execFileAsync = promisify(execFile);
 
@@ -835,7 +989,12 @@ export function buildEditorialCoverHtml({
   const isVerticalReel = height / width >= 1.5;
   const padX = isVerticalReel ? 70 : 66;
   const safeTop = isVerticalReel ? 148 : 62;
-  const safeBottom = isVerticalReel ? 168 : 60;
+  const safeBottom = isVerticalReel ? 186 : 86;
+  const isLightCoverBg =
+    archetypeId === 'editorial_ivory_magazine' ||
+    archetypeId === 'split_editorial_diptych' ||
+    archetypeId === 'bold_manifesto_quote' ||
+    archetypeId === 'comparison_vs_card';
 
   let bodyHtml = '';
 
@@ -1052,7 +1211,7 @@ export function buildEditorialCoverHtml({
           </div>
           <div style="position:absolute;bottom:0;left:0;right:0;height:10px;background:${palette.floodBg};"></div>
         </div>
-        <div style="position:relative;height:${panelH}px;padding:34px ${padX}px ${isVerticalReel ? 124 : 44}px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="position:relative;height:${panelH}px;padding:30px ${padX}px ${isVerticalReel ? 186 : 86}px;display:flex;flex-direction:column;justify-content:space-between;">
           ${renderBrandHeroLockup({
             logoUrl,
             brandName,
@@ -1308,7 +1467,10 @@ ${getBaseFontHead()}
 <style>${getSharedStyles(width, height)}</style>
 </head>
 <body>
+<div style="position:relative;width:${width}px;height:${height}px;overflow:hidden;">
 ${bodyHtml}
+${renderAutopilotCreditStamp({ isLightBg: isLightCoverBg, isVerticalReel, brandId: brandMeta?.id })}
+</div>
 </body>
 </html>`;
 }
@@ -1421,7 +1583,7 @@ export function buildCarouselSlideHtml({
     : 'rgba(255,255,255,0.22)';
   const padX = isVerticalReel ? 76 : 78;
   const safeTop = isVerticalReel ? 168 : 78;
-  const safeBottom = isVerticalReel ? 186 : 74;
+  const safeBottom = isVerticalReel ? 186 : 82;
   const brandName = escapeHtml(brandMeta?.name || 'SentAIent');
   const shortDomain = escapeHtml(creative?.shortDomain || 'sentaient.com');
 
@@ -1546,6 +1708,11 @@ ${getBaseFontHead()}
       ${(isLightTheme || isColorTheme) && slideKind !== 'endcard' ? '<div class="grain"></div>' : ''}
       ${inner}
     </div>
+    ${renderAutopilotCreditStamp({
+      isLightBg: isLightTheme && !isFullBleedPhotoSlide && slideKind !== 'endcard',
+      isVerticalReel,
+      brandId: brandMeta?.id,
+    })}
   </div>
 </body>
 </html>`;
@@ -1605,6 +1772,8 @@ async function launchEditorialBrowser() {
     '--disable-gpu',
     '--hide-scrollbars',
     '--mute-audio',
+    '--window-size=1440,2400',
+    '--force-device-scale-factor=1',
   ];
 
   // Prefer playwright-core with system Chrome (fast & reliable on macOS and Linux CI)
@@ -1674,41 +1843,84 @@ async function renderHtmlPagesWithChrome(jobs = [], dynamicHeroPaths = []) {
       const job = jobs[i];
       fs.mkdirSync(path.dirname(job.outPath), { recursive: true });
       const url = `http://127.0.0.1:${port}/page_${i}.html`;
-      const page = await browser.newPage();
-      try {
-        if (launched.kind === 'playwright') {
-          await page.setViewportSize({ width: job.width, height: job.height });
-        } else {
-          await page.setViewport({ width: job.width, height: job.height, deviceScaleFactor: 1 });
+      const captureJob = async ({ useFullPageCrop = false } = {}) => {
+        let context = null;
+        let page = null;
+        try {
+          if (launched.kind === 'playwright') {
+            context = await browser.newContext({
+              viewport: { width: job.width, height: job.height },
+              deviceScaleFactor: 1,
+            });
+            page = await context.newPage();
+          } else {
+            page = await browser.newPage();
+            await page.setViewport({ width: job.width, height: job.height, deviceScaleFactor: 1 });
+          }
+          await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
+          // Give Google Fonts / images up to 2s to settle, then commit two animation frames
+          await page.evaluate(async () => {
+            const waitFonts = Promise.race([
+              document.fonts ? document.fonts.ready : Promise.resolve(),
+              new Promise((r) => setTimeout(r, 2000)),
+            ]);
+            const waitImgs = Promise.all(
+              Array.from(document.images || []).map((img) =>
+                img.complete
+                  ? Promise.resolve()
+                  : new Promise((r) => {
+                      img.addEventListener('load', r, { once: true });
+                      img.addEventListener('error', r, { once: true });
+                      setTimeout(r, 3000);
+                    })
+              )
+            );
+            await Promise.all([waitFonts, waitImgs]);
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          });
+
+          if (useFullPageCrop) {
+            const rawBuf = await page.screenshot({ type: 'png', fullPage: true });
+            await sharp(rawBuf)
+              .extract({ left: 0, top: 0, width: job.width, height: job.height })
+              .png()
+              .toFile(job.outPath);
+          } else {
+            await page.screenshot({
+              path: job.outPath,
+              type: 'png',
+              clip: { x: 0, y: 0, width: job.width, height: job.height },
+            });
+          }
+        } finally {
+          if (page) await page.close().catch(() => {});
+          if (context) await context.close().catch(() => {});
         }
-        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
-        // Give Google Fonts / images up to 2s to settle, never hang if offline
-        await page.evaluate(async () => {
-          const waitFonts = Promise.race([
-            document.fonts ? document.fonts.ready : Promise.resolve(),
-            new Promise((r) => setTimeout(r, 2000)),
-          ]);
-          const waitImgs = Promise.all(
-            Array.from(document.images || []).map((img) =>
-              img.complete
-                ? Promise.resolve()
-                : new Promise((r) => {
-                    img.addEventListener('load', r, { once: true });
-                    img.addEventListener('error', r, { once: true });
-                    setTimeout(r, 3000);
-                  })
-            )
-          );
-          await Promise.all([waitFonts, waitImgs]);
-        });
-        await page.screenshot({ path: job.outPath, type: 'png' });
-      } finally {
-        await page.close().catch(() => {});
-      }
+      };
+
+      await captureJob({ useFullPageCrop: false });
 
       if (!fs.existsSync(job.outPath) || fs.statSync(job.outPath).size < 10000) {
         throw new Error(`Headless browser failed to produce valid PNG: ${job.outPath}`);
       }
+
+      let wrapCheck = await detectCompositorWrapArtifact(job.outPath);
+      if (wrapCheck.corrupted) {
+        console.warn(
+          `[EditorialStudio] Compositor wrap artifact detected at y=${wrapCheck.seamY} (avgDiff=${wrapCheck.avgDiff}) for ${job.outPath}; retrying cleanly with fullPage crop.`
+        );
+        await captureJob({ useFullPageCrop: true });
+        if (!fs.existsSync(job.outPath) || fs.statSync(job.outPath).size < 10000) {
+          throw new Error(`Headless browser retry failed to produce valid PNG: ${job.outPath}`);
+        }
+        wrapCheck = await detectCompositorWrapArtifact(job.outPath);
+        if (wrapCheck.corrupted) {
+          throw new Error(
+            `Compositor wrap artifact persisted after retry at y=${wrapCheck.seamY} (avgDiff=${wrapCheck.avgDiff}) for ${job.outPath}`
+          );
+        }
+      }
+      await embedAiProvenanceImageMetadata(job.outPath, { brandName: job.brandName || 'SentAIent' });
     }
   } finally {
     if (browser) await browser.close().catch(() => {});
@@ -1748,7 +1960,7 @@ export async function renderEditorialCover({
     recentBackgroundPaths,
     onSelectHero: (p) => { backgroundAsset = p; },
   });
-  await renderHtmlPagesWithChrome([{ html, width, height, outPath }], dynamicHeroPaths);
+  await renderHtmlPagesWithChrome([{ html, width, height, outPath, brandName: brandMeta?.name || 'SentAIent' }], dynamicHeroPaths);
   return { outPath, backgroundAsset };
 }
 
@@ -1890,12 +2102,13 @@ export async function renderEditorialCarousel({
     },
   ];
 
-  const selectedJobs =
+  const selectedJobs = (
     targetCount === 3
       ? [jobs[0], jobs[1], jobs[4]]
       : targetCount === 4
       ? [jobs[0], jobs[1], jobs[2], jobs[4]]
-      : jobs;
+      : jobs
+  ).map((j) => ({ ...j, brandName: brandMeta?.name || 'SentAIent' }));
   const selectedSlidePaths = selectedJobs.map((j) => j.outPath);
 
   await renderHtmlPagesWithChrome(selectedJobs, dynamicHeroPaths);
@@ -2030,9 +2243,13 @@ export async function renderEditorialMotionReel({
     },
   ];
 
-  await renderHtmlPagesWithChrome(jobs, dynamicHeroPaths);
+  await renderHtmlPagesWithChrome(
+    jobs.map((j) => ({ ...j, brandName: brandMeta?.name || 'SentAIent' })),
+    dynamicHeroPaths
+  );
 
   let audioPath = null;
+  let voiceProvider = null;
   let totalDur = 14.0;
   if (includeVoiceover && creative?.voiceoverScript) {
     try {
@@ -2042,7 +2259,15 @@ export async function renderEditorialMotionReel({
         outBasePath: path.join(outDir, 'reel_voiceover'),
         lang: 'en',
       });
-      if (vo?.audioPath && fs.existsSync(vo.audioPath) && vo.durationSec >= 4) {
+      voiceProvider = vo?.provider || null;
+      if (
+        vo?.audioPath &&
+        fs.existsSync(vo.audioPath) &&
+        vo.durationSec >= 4 &&
+        !vo.usedFallbackAudio &&
+        !vo.isRoboticFallback &&
+        vo.provider !== 'google_tts'
+      ) {
         audioPath = vo.audioPath;
         totalDur = Math.max(11, Math.min(20, vo.durationSec + 1.2));
       }
@@ -2096,6 +2321,9 @@ export async function renderEditorialMotionReel({
       '-b:a', '128k',
       '-movflags', '+faststart',
       '-shortest',
+      '-metadata', 'software=SentAIent AutoPilot AI',
+      '-metadata', 'artist=SentAIent AutoPilot',
+      '-metadata', `comment=AI-assisted synthetic media produced by SentAIent AutoPilot (${AI_PROVENANCE_DIGITAL_SOURCE_TYPE})`,
       videoPath,
     ];
     try {
@@ -2146,6 +2374,9 @@ export async function renderEditorialMotionReel({
       '-b:a', '128k',
       '-movflags', '+faststart',
       '-shortest',
+      '-metadata', 'software=SentAIent AutoPilot AI',
+      '-metadata', 'artist=SentAIent AutoPilot',
+      '-metadata', `comment=AI-assisted synthetic media produced by SentAIent AutoPilot (${AI_PROVENANCE_DIGITAL_SOURCE_TYPE})`,
       videoPath,
     ];
     try {
@@ -2183,6 +2414,7 @@ export async function renderEditorialMotionReel({
     storyBeatPngPath: framePaths[0],
     durationSec: totalDur,
     hasVoiceover: Boolean(audioPath),
+    voiceProvider,
     usedAppDemoVideo,
     backgroundAsset,
   };
@@ -2283,9 +2515,13 @@ export async function renderProductDemoReel({
       }),
     },
   ];
-  await renderHtmlPagesWithChrome(jobs, dynamicHeroPaths);
+  await renderHtmlPagesWithChrome(
+    jobs.map((j) => ({ ...j, brandName: brandMeta?.name || 'SentAIent' })),
+    dynamicHeroPaths
+  );
 
   let audioPath = null;
+  let voiceProvider = null;
   if (includeVoiceover && creative?.voiceoverScript) {
     try {
       const vo = await synthesizeSpeechSegment({
@@ -2294,7 +2530,15 @@ export async function renderProductDemoReel({
         outBasePath: path.join(outDir, 'demo_reel_voiceover'),
         lang: 'en',
       });
-      if (vo?.audioPath && fs.existsSync(vo.audioPath) && vo.durationSec >= 4) {
+      voiceProvider = vo?.provider || null;
+      if (
+        vo?.audioPath &&
+        fs.existsSync(vo.audioPath) &&
+        vo.durationSec >= 4 &&
+        !vo.usedFallbackAudio &&
+        !vo.isRoboticFallback &&
+        vo.provider !== 'google_tts'
+      ) {
         audioPath = vo.audioPath;
       }
     } catch {
@@ -2343,6 +2587,9 @@ export async function renderProductDemoReel({
     '-b:a', '128k',
     '-movflags', '+faststart',
     '-shortest',
+    '-metadata', 'software=SentAIent AutoPilot AI',
+    '-metadata', 'artist=SentAIent AutoPilot',
+    '-metadata', `comment=AI-assisted synthetic media produced by SentAIent AutoPilot (${AI_PROVENANCE_DIGITAL_SOURCE_TYPE})`,
     videoPath,
   ];
   try {
@@ -2381,6 +2628,7 @@ export async function renderProductDemoReel({
     storyBeatPngPath: hookPngPath,
     durationSec: totalDur,
     hasVoiceover: Boolean(audioPath),
+    voiceProvider,
     usedAppDemoVideo: true,
     backgroundAsset,
   };
@@ -2548,7 +2796,10 @@ ${getBaseFontHead()}
 <style>${getSharedStyles(width, height)}</style>
 </head>
 <body>
+<div style="position:relative;width:${width}px;height:${height}px;overflow:hidden;">
 ${bodyHtml}
+${renderAutopilotCreditStamp({ isLightBg: chosenLayout === 'story_vs_split', isStory: true, brandId: brandMeta?.id })}
+</div>
 </body>
 </html>`,
   };
@@ -2603,6 +2854,7 @@ export async function renderEditorialStory({
       .resize(1080, 1920, { fit: 'cover', position: 'center' })
       .jpeg({ quality: 92, mozjpeg: true })
       .toFile(storyPath);
+    await embedAiProvenanceImageMetadata(storyPath, { brandName: brandMeta?.name || 'SentAIent' });
   } finally {
     try {
       if (fs.existsSync(tmpPngPath)) fs.unlinkSync(tmpPngPath);

@@ -2434,12 +2434,12 @@ test('publishDirectInstagram publishes Story-only, Story+Reel, and All-3 (Post+S
       SUPABASE_SECRET_KEY: 'sb_secret_real_test_key_123456',
     };
 
-    // 1) Story-only: zero caption parameter allowed on STORIES
+    // 1) Story-only: zero caption parameter allowed on STORIES (explicit allowIdenticalPixelCrosspost=true for 2-account test)
     calls.length = 0;
     const storyOnly = await publishDirectInstagram({
       brand: { id: 'sentaient', name: 'SentAIent' },
       copy: { shortPost: 'Caption should NOT appear on stories' },
-      media: { cardPath, storyPath, instagramPlacements: ['story'] },
+      media: { cardPath, storyPath, instagramPlacements: ['story'], allowIdenticalPixelCrosspost: true },
       runId: 'story_only_test',
       env: baseEnv,
     });
@@ -2452,28 +2452,33 @@ test('publishDirectInstagram publishes Story-only, Story+Reel, and All-3 (Post+S
       assert.equal(sc.body.includes('caption='), false, 'STORIES container must omit caption param');
     }
 
-    // 2) Non-cannibalizing default: ['post', 'story', 'reel'] with video drops duplicate Feed image post -> Reel owns Feed (share_to_feed=true) + Story
+    // 2) Anti-identical-pixel default: 2 linked accounts get STRICTLY different media types (Hub -> Reel+Story, App -> 4:5 Post)
     calls.length = 0;
-    const nonCannibal = await publishDirectInstagram({
+    const splitMedia = await publishDirectInstagram({
       brand: { id: 'sentaient', name: 'SentAIent' },
-      copy: { shortPost: 'All 3 placement test', videoCaption: 'All 3 video caption' },
+      copy: { shortPost: 'Split placement test', videoCaption: 'Split video caption' },
       media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'] },
       runId: 'all3_default_noncannibal',
       env: baseEnv,
     });
-    assert.equal(nonCannibal.success, true);
-    assert.deepEqual(nonCannibal.placementsPublished.sort(), ['reel', 'story']);
-    assert.equal(nonCannibal.accountResults.length, 4);
+    assert.equal(splitMedia.success, true);
+    assert.equal(splitMedia.accountResults.length, 3);
+    const acctsByPlacement = splitMedia.accountResults.map((r) => `${r.accountId}:${r.placement}`);
+    assert.equal(new Set(acctsByPlacement).size, 3);
+    const acct0Placements = splitMedia.accountResults.filter((r) => r.accountId === splitMedia.accountResults[0].accountId).map((r) => r.placement).sort();
+    const acct1Placements = splitMedia.accountResults.filter((r) => r.accountId !== splitMedia.accountResults[0].accountId).map((r) => r.placement).sort();
+    assert.deepEqual(acct0Placements, ['reel', 'story']);
+    assert.deepEqual(acct1Placements, ['post']);
     const soloReels = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=REELS'));
-    assert.equal(soloReels.length, 2);
-    assert.ok(soloReels.every((r) => r.body.includes('share_to_feed=true')));
+    assert.equal(soloReels.length, 1);
+    assert.ok(soloReels[0].body.includes('share_to_feed=true'));
 
-    // 2b) Explicit allowSimultaneousPostAndReel=true still sends all 3 (6 publishes); Reel sets share_to_feed=false
+    // 2b) Explicit allowSimultaneousPostAndReel=true + allowIdenticalPixelCrosspost=true still sends all 3 across both (6 publishes); Reel sets share_to_feed=false
     calls.length = 0;
     const allThree = await publishDirectInstagram({
       brand: { id: 'sentaient', name: 'SentAIent' },
       copy: { shortPost: 'All 3 placement test', videoCaption: 'All 3 video caption' },
-      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'], allowSimultaneousPostAndReel: true },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'], allowSimultaneousPostAndReel: true, allowIdenticalPixelCrosspost: true },
       runId: 'all3_test',
       env: baseEnv,
     });
@@ -4685,4 +4690,553 @@ test('fetchDirectLinkedInOrgMetrics parses live LinkedIn share statistics and fo
   assert.equal(m.likes, 6);
   assert.equal(m.engagements, 37);
   assert.equal(m.engagementRate, 12.17);
+});
+
+test('editorial cover, carousel slide, and native story render peripheral AutoPilot credit stamp without duplicating AutoPilot icon', async () => {
+  const { buildEditorialCoverHtml, buildCarouselSlideHtml, buildNativeStoryHtml } = await import('../src/editorial-studio.mjs');
+  const creative = {
+    coverHeadline: 'Plain-English Red Flags',
+    subheadline: 'Spot risky clauses in seconds.',
+    shortDomain: 'sentaient.com/legaleagle',
+    eyebrow: 'LEGAL TECH',
+  };
+  const coverHtml = buildEditorialCoverHtml({
+    archetypeId: 'cinematic_action_poster',
+    creative,
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle' },
+  });
+  assert.ok(coverHtml.includes('data-autopilot-credit="true"'));
+  assert.ok(coverHtml.includes('/public/autopilot_logo.png'));
+  assert.ok(coverHtml.includes('PRODUCED BY AUTOPILOT • AI'));
+
+  const slideHtml = buildCarouselSlideHtml({
+    archetypeId: 'editorial_ivory_magazine',
+    slideKind: 'shift',
+    slideData: { kicker: 'THE SHIFT', headline: 'Why deals slow down', body: 'Manual redlines take hours.' },
+    slideNumber: 2,
+    totalSlides: 5,
+    creative,
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle' },
+  });
+  assert.ok(slideHtml.includes('data-autopilot-credit="true"'));
+  assert.ok(slideHtml.includes('/public/autopilot_logo.png'));
+
+  const storyBuilt = buildNativeStoryHtml({
+    creative,
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle' },
+    storyLayout: 'story_vs_split',
+  });
+  assert.ok(storyBuilt.html.includes('data-autopilot-credit="true"'));
+  assert.ok(storyBuilt.html.includes('/public/autopilot_logo.png'));
+
+  const autopilotCover = buildEditorialCoverHtml({
+    archetypeId: 'editorial_ivory_magazine',
+    creative: { ...creative, shortDomain: 'sentaient.com/autopilot' },
+    brandMeta: { id: 'autopilot', name: 'AutoPilot', webUrl: 'https://sentaient.com/autopilot' },
+  });
+  assert.ok(autopilotCover.includes('AI-ASSISTED • PRODUCED BY AUTOPILOT'));
+  const creditIdx = autopilotCover.indexOf('data-autopilot-credit="true"');
+  assert.ok(creditIdx > 0);
+  const creditSnippet = autopilotCover.slice(creditIdx, creditIdx + 600);
+  assert.equal(creditSnippet.includes('/public/autopilot_logo.png'), false, 'AutoPilot own posts must omit duplicate icon in credit stamp');
+});
+
+test('embedAiProvenanceImageMetadata writes readable IPTC XMP DigitalSourceType and EXIF onto PNG and JPEG', async () => {
+  const { embedAiProvenanceImageMetadata } = await import('../src/editorial-studio.mjs');
+  const { AI_PROVENANCE_DIGITAL_SOURCE_TYPE } = await import('../src/platform-growth-rules.mjs');
+  const { default: sharp } = await import('sharp');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_xmp_test_'));
+  const pngPath = path.join(tmpDir, 'sample.png');
+  const jpgPath = path.join(tmpDir, 'sample.jpg');
+  try {
+    await sharp({ create: { width: 64, height: 64, channels: 4, background: { r: 16, g: 24, b: 40, alpha: 1 } } }).png().toFile(pngPath);
+    await sharp({ create: { width: 64, height: 64, channels: 3, background: { r: 16, g: 24, b: 40 } } }).jpeg().toFile(jpgPath);
+
+    assert.equal(await embedAiProvenanceImageMetadata(pngPath, { brandName: 'Legal Eagle' }), true);
+    assert.equal(await embedAiProvenanceImageMetadata(jpgPath, { brandName: 'Legal Eagle' }), true);
+
+    const pngMeta = await sharp(pngPath).metadata();
+    const jpgMeta = await sharp(jpgPath).metadata();
+    assert.ok(pngMeta.xmp && pngMeta.xmp.toString('utf8').includes(AI_PROVENANCE_DIGITAL_SOURCE_TYPE), 'PNG must embed IPTC DigitalSourceType XMP');
+    assert.ok(jpgMeta.xmp && jpgMeta.xmp.toString('utf8').includes(AI_PROVENANCE_DIGITAL_SOURCE_TYPE), 'JPEG must embed IPTC DigitalSourceType XMP');
+    assert.ok(jpgMeta.exif && jpgMeta.exif.toString('latin1').includes('SentAIent AutoPilot AI'), 'JPEG must embed CreatorTool/Software EXIF');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('publishDirectYouTube sends containsSyntheticMedia and publishDirectTikTok sends is_aigc on video and photo', async () => {
+  const { publishDirectYouTube, publishDirectTikTok } = await import('../src/direct-publishers.mjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_ai_flags_'));
+  const videoPath = path.join(tmpDir, 'clip.mp4');
+  const cardPath = path.join(tmpDir, 'card.jpg');
+  fs.writeFileSync(videoPath, Buffer.alloc(1024, 1));
+  const { default: sharp } = await import('sharp');
+  await sharp({ create: { width: 64, height: 64, channels: 3, background: { r: 10, g: 20, b: 30 } } }).jpeg().toFile(cardPath);
+
+  const prevFetch = globalThis.fetch;
+  const captured = [];
+  globalThis.fetch = async (url, opts) => {
+    captured.push({ url: String(url), method: opts?.method || 'GET', body: opts?.body });
+    if (String(url).includes('oauth2.googleapis.com/token')) {
+      return { ok: true, status: 200, json: async () => ({ access_token: 'yt_tok' }) };
+    }
+    if (String(url).includes('upload/youtube/v3/videos')) {
+      return { ok: true, status: 200, headers: { get: (k) => (k.toLowerCase() === 'location' ? 'https://yt.upload.test/res' : null) }, json: async () => ({}) };
+    }
+    if (String(url) === 'https://yt.upload.test/res') {
+      return { ok: true, status: 200, json: async () => ({ id: 'yt_vid_123' }) };
+    }
+    if (String(url).includes('open.tiktokapis.com/v2/post/publish/video/init/')) {
+      return { ok: true, status: 200, json: async () => ({ data: { upload_url: 'https://tt.upload.test/vid', publish_id: 'tt_vid_1' }, error: { code: 'ok' } }) };
+    }
+    if (String(url) === 'https://tt.upload.test/vid') {
+      return { ok: true, status: 201 };
+    }
+    if (String(url).includes('open.tiktokapis.com/v2/post/publish/content/init/')) {
+      return { ok: true, status: 200, json: async () => ({ data: { publish_id: 'tt_img_1' }, error: { code: 'ok' } }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  try {
+    const yt = await publishDirectYouTube({
+      brand: { id: 'legaleagle', name: 'Legal Eagle' },
+      copy: { youtubeTitle: 'Review Deals Faster #shorts', videoCaption: 'Legal Eagle demo.' },
+      media: { videoPath },
+      env: { YOUTUBE_CLIENT_ID: 'cid_123456', YOUTUBE_CLIENT_SECRET: 'sec_123456', YOUTUBE_REFRESH_TOKEN: 'ref_123456' },
+    });
+    assert.equal(yt.success, true);
+    const ytInit = captured.find((c) => c.url.includes('upload/youtube/v3/videos'));
+    assert.equal(JSON.parse(ytInit.body).status.containsSyntheticMedia, true);
+
+    const ttVid = await publishDirectTikTok({
+      brand: { id: 'legaleagle', name: 'Legal Eagle' },
+      copy: { videoCaption: 'TikTok AI video test' },
+      media: { videoPath },
+      env: { TIKTOK_ACCESS_TOKEN: 'tt_valid_tok_123456', TIKTOK_POST_MODE: 'direct' },
+    });
+    assert.equal(ttVid.success, true);
+    const ttVidInit = captured.find((c) => c.url.includes('/video/init/'));
+    assert.equal(JSON.parse(ttVidInit.body).post_info.is_aigc, true);
+
+    const ttPhoto = await publishDirectTikTok({
+      brand: { id: 'legaleagle', name: 'Legal Eagle' },
+      copy: { hook: 'Legal Eagle', videoCaption: 'TikTok AI photo test' },
+      media: { cardPath },
+      env: {
+        TIKTOK_ACCESS_TOKEN: 'tt_valid_tok_123456',
+        TIKTOK_POST_MODE: 'direct',
+        AUTOPILOT_PUBLIC_MEDIA_BASE_URL: 'https://cdn.example.com/ap',
+      },
+    });
+    assert.equal(ttPhoto.success, true);
+    const ttPhotoInit = captured.find((c) => c.url.includes('/content/init/'));
+    assert.equal(JSON.parse(ttPhotoInit.body).post_info.is_aigc, true);
+  } finally {
+    globalThis.fetch = prevFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('auditPlatformGrowthCompliance blocks deceptive synthetic claims and directCreativePackage appends Produced by AutoPilot AI disclosure', async () => {
+  const { auditPlatformGrowthCompliance } = await import('../src/platform-growth-rules.mjs');
+  const bad = auditPlatformGrowthCompliance({
+    captions: {
+      instagram: 'This is a real customer photo and 100% human-made.',
+      linkedin: 'Earn guaranteed returns with our tool.',
+    },
+    creative: {
+      coverHeadline: 'Unedited Live Footage Today',
+    },
+  });
+  assert.equal(bad.passed, false);
+  assert.ok(bad.violations.some((v) => /real customer photo/i.test(v)));
+  assert.ok(bad.violations.some((v) => /100% human|origin claim/i.test(v)));
+  assert.ok(bad.violations.some((v) => /guarantee/i.test(v)));
+  assert.ok(bad.violations.some((v) => /unedited live footage/i.test(v)));
+
+  const pkg = await directCreativePackage({
+    candidate: { libraryId: 'disc1', title: 'Review contracts in seconds', bodyText: 'Spot risky clauses cleanly inside your browser without slow manual passes.' },
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle', tagline: 'Fast contract risk review.', hashtags: ['#LegalEagle', '#LegalTech', '#AI'] },
+    skipLlm: true,
+  });
+  for (const plat of ['instagram', 'facebook', 'linkedin']) {
+    assert.ok(pkg.captions[plat].includes('Produced by AutoPilot AI.'), `${plat} caption missing Produced by AutoPilot AI. disclosure`);
+    assert.equal(/https?:\/\//i.test(pkg.captions[plat]), false, `${plat} caption must remain URL-free`);
+  }
+});
+
+test('direct Meta comment-responder matches all 15 brand keywords, sends IG Private Reply DM + clean public reply, and replies on FB', async () => {
+  const { detectTriggeredBrandKeyword, classifyCommentIntent, runDirectMetaCommentResponder } = await import('../src/comment-responder.mjs');
+  const { BRAND_COMMENT_KEYWORDS } = await import('../src/platform-growth-rules.mjs');
+
+  for (const [brandId, kw] of Object.entries(BRAND_COMMENT_KEYWORDS)) {
+    const hit = detectTriggeredBrandKeyword(kw);
+    assert.ok(hit && hit.brandId === brandId, `Keyword ${kw} must map to ${brandId}`);
+    assert.equal(classifyCommentIntent(kw), 'keyword_trigger');
+  }
+  assert.equal(detectTriggeredBrandKeyword('whatsapp crypto promo https://spam.invalid'), null);
+
+  const calls = [];
+  const fakeFetch = async (url, opts) => {
+    const u = String(url);
+    calls.push({ url: u, method: opts?.method || 'GET', body: opts?.body ? String(opts.body) : '' });
+    if (u.includes('/17841467094169108/media')) {
+      return { ok: true, status: 200, json: async () => ({ data: [{ id: 'ig_m1', caption: 'Contract review playbook' }] }) };
+    }
+    if (u.includes('/ig_m1/comments')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            { id: 'c_legal', text: 'LEGAL', username: 'founder_jane', replies: { data: [] } },
+            { id: 'c_self', text: 'LEGAL', username: 'sentaient.ai', replies: { data: [] } },
+          ],
+        }),
+      };
+    }
+    if (u.includes('/17841467094169108/messages')) {
+      return { ok: true, status: 200, json: async () => ({ recipient_id: 'founder_jane', message_id: 'dm_1' }) };
+    }
+    if (u.includes('/c_legal/replies')) {
+      return { ok: true, status: 200, json: async () => ({ id: 'rep_1' }) };
+    }
+    if (u.includes('fields=access_token')) {
+      return { ok: true, status: 200, json: async () => ({ access_token: 'fb_page_tok' }) };
+    }
+    if (u.includes('/215095011697482/posts')) {
+      return { ok: true, status: 200, json: async () => ({ data: [{ id: 'fb_p1', message: 'Legal Eagle demo' }] }) };
+    }
+    if (u.includes('/fb_p1/comments')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            { id: 'fbc_own', message: 'Explore Legal Eagle live in your browser: https://sentaient.com/legaleagle', from: { id: '215095011697482' } },
+            { id: 'fbc_user', message: 'How do I try this? CALM', from: { id: '999888' } },
+          ],
+        }),
+      };
+    }
+    if (u.includes('/fbc_user/comments')) {
+      return { ok: true, status: 200, json: async () => ({ id: 'fbc_rep_1' }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+
+  const res = await runDirectMetaCommentResponder({
+    dryRun: false,
+    env: { META_PAGE_ACCESS_TOKEN: 'meta_tok_test_123456' },
+    fetchImpl: fakeFetch,
+    repliedIdsOverride: new Set(),
+    accountsOverride: {
+      igAccounts: [{ igId: '17841467094169108', handle: 'sentaient.ai', brandId: 'sentaient', isHub: true }],
+      fbPageId: '215095011697482',
+    },
+  });
+  assert.equal(res.mode, 'direct_meta_graph');
+  assert.equal(res.dmSentCount, 1);
+  assert.equal(res.repliedCount, 2);
+  const dmCall = calls.find((c) => c.url.includes('/17841467094169108/messages'));
+  assert.ok(dmCall && dmCall.body.includes('sentaient.com/legaleagle'), 'DM must route LEGAL keyword to Legal Eagle URL');
+  const igRepCall = calls.find((c) => c.url.includes('/c_legal/replies'));
+  assert.ok(igRepCall && !/https?:\/\//i.test(decodeURIComponent(igRepCall.body)), 'IG public reply must remain URL-free');
+});
+
+test('all 15 brand deterministic creative packages have zero duplicate consecutive sentences and pass CMO audit with bulleted IG playbooks', async () => {
+  const { auditCmoCreativePackage } = await import('../src/cmo-guardrails.mjs');
+  const { loadBrandCreativeDna } = await import('../src/editorial-studio.mjs');
+  const { auditPlatformGrowthCompliance } = await import('../src/platform-growth-rules.mjs');
+  const brands = ['sentaient', 'legaleagle', 'mindwave', 'icebreaker', 'maya', 'autopilot', 'sphinx', 'interstellar', 'elevate', 'lightspeed', 'fantasyquant', 'contangoquant', 'liquid', 'matrix', 'pyramid'];
+  for (const id of brands) {
+    const bodyText = 'Your next decision moves faster when you replace slow manual guesswork. Open directly in your browser with zero installs required.';
+    const pkg = buildDeterministicCreativePackage({
+      candidate: { libraryId: `dup_${id}`, title: `Upgrade ${id} workflow speed`, bodyText },
+      brandMeta: { id, name: id.toUpperCase(), webUrl: `https://sentaient.com/${id}`, category: 'AI Web App', tagline: 'Built for instant browser access.', hashtags: ['#SentAIent', '#AI', `#${id}`] },
+    });
+    const growth = auditPlatformGrowthCompliance({ captions: pkg.captions, creative: pkg });
+    assert.equal(growth.passed, true, `${id} failed growth compliance: ${growth.violations.join(' | ')}`);
+    const cmo = auditCmoCreativePackage({ brandId: id, brandName: id.toUpperCase(), creative: pkg, dna: loadBrandCreativeDna(id) });
+    assert.equal(cmo.passed, true, `${id} failed CMO audit: ${cmo.violations.join(' | ')}`);
+    assert.ok(pkg.captions.instagram.includes('• '), `${id} IG caption should include bulleted value playbook`);
+  }
+});
+
+test('detectCompositorWrapArtifact detects top-to-bottom viewport wrap seams without false-positiving on solid headers', async () => {
+  const { detectCompositorWrapArtifact } = await import('../src/editorial-studio.mjs');
+  const { default: sharp } = await import('sharp');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_wrap_check_'));
+  const width = 1080;
+  const height = 1350;
+  const channels = 3;
+  try {
+    // 1. Clean image with varied top band (simulating logo + text header)
+    const cleanBuf = Buffer.alloc(width * height * channels);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const i = (y * width + x) * channels;
+        if (y < 90) {
+          cleanBuf[i] = (x * 7 + y * 3) % 256;
+          cleanBuf[i + 1] = (x * 3 + y * 11) % 256;
+          cleanBuf[i + 2] = (x * 5 + y * 13) % 256;
+        } else {
+          cleanBuf[i] = 18;
+          cleanBuf[i + 1] = 22;
+          cleanBuf[i + 2] = 34;
+        }
+      }
+    }
+    const cleanPath = path.join(tmpDir, 'clean.png');
+    await sharp(cleanBuf, { raw: { width, height, channels } }).png().toFile(cleanPath);
+    const cleanRes = await detectCompositorWrapArtifact(cleanPath);
+    assert.equal(cleanRes.corrupted, false, 'Clean varied-header image must not trigger wrap detector');
+
+    // 2. Corrupted image reproducing exact Maya cover wrap (rows 0..86 copied to y=1263..1349)
+    const wrappedBuf = Buffer.from(cleanBuf);
+    const stride = width * channels;
+    wrappedBuf.copy(wrappedBuf, 1263 * stride, 0, 87 * stride);
+    const wrappedPath = path.join(tmpDir, 'wrapped.png');
+    await sharp(wrappedBuf, { raw: { width, height, channels } }).png().toFile(wrappedPath);
+    const wrappedRes = await detectCompositorWrapArtifact(wrappedPath);
+    assert.equal(wrappedRes.corrupted, true, 'Wrapped viewport image must be detected');
+    assert.equal(wrappedRes.seamY, 1263, 'Seam Y must pinpoint exact wrap start row');
+
+    // 3. Solid uniform color image must NOT false-positive
+    const solidPath = path.join(tmpDir, 'solid.png');
+    await sharp({
+      create: { width, height, channels: 3, background: { r: 20, g: 24, b: 36 } },
+    }).png().toFile(solidPath);
+    const solidRes = await detectCompositorWrapArtifact(solidPath);
+    assert.equal(solidRes.corrupted, false, 'Solid uniform image must never false-positive');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('publishDirectLinkedIn self-heals comment HTTP 403 via PARTIAL_UPDATE and caches capability for 24h', async () => {
+  const { publishDirectLinkedIn, buildPersonalLinkedInVariant } = await import('../src/direct-publishers.mjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_li_403_'));
+  const tmpCard = path.join(tmpDir, 'card.png');
+  const cachePath = path.join(tmpDir, 'li-comment-cache.json');
+  fs.writeFileSync(tmpCard, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]));
+  const prevFetch = globalThis.fetch;
+
+  const env = {
+    LINKEDIN_ORG_ACCESS_TOKEN: 'org_tok_123456',
+    LINKEDIN_ORG_ID: '103042291',
+    LINKEDIN_COMMENT_CACHE_PATH: cachePath,
+  };
+  const brand = { id: 'maya', name: 'Maya', webUrl: 'https://sentaient.com/maya' };
+  const copy = {
+    hook: 'Meet your expressive 3D AI concierge',
+    primaryWebUrl: 'https://sentaient.com/maya',
+    linkedinPost: 'Meet your expressive 3D AI concierge.\n\nNatural voice replies with lifelike 3D facial expression.\n\nLink in the comments below.\n\nProduced by AutoPilot AI.\n\n#MayaAI #SentAIent',
+    firstComments: {
+      linkedin: 'Try Maya live in your browser: https://sentaient.com/maya?utm_source=linkedin',
+    },
+  };
+
+  try {
+    // Verify personal variant preserves Produced by AutoPilot AI. and respects allowFirstComment=false
+    const personalPlain = buildPersonalLinkedInVariant(copy.linkedinPost, {
+      brand,
+      copy,
+      allowFirstComment: false,
+    });
+    assert.ok(personalPlain.includes('Produced by AutoPilot AI.'), 'Personal variant must retain AutoPilot disclosure');
+    assert.ok(personalPlain.includes('Explore Maya live in your browser: sentaient.com/maya'), 'Personal variant must use plain domain when comments disabled');
+    assert.equal(/link in the comments/i.test(personalPlain), false, 'Personal variant must not promise unavailable comments');
+    assert.equal(/https?:\/\//i.test(personalPlain), false, 'Personal variant must not include raw https URL');
+
+    // Run 1: Comment returns HTTP 403 -> PARTIAL_UPDATE self-heals immediately
+    const calls1 = [];
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      calls1.push({ url: u, method: opts.method || 'GET', headers: opts.headers || {}, body: opts.body });
+      if (u.includes('rest/images?action=initializeUpload')) {
+        return { ok: true, status: 200, json: async () => ({ value: { uploadUrl: 'https://li.upload.test/img', image: 'urn:li:image:1' } }) };
+      }
+      if (u === 'https://li.upload.test/img') {
+        return { ok: true, status: 201 };
+      }
+      if (u === 'https://api.linkedin.com/rest/posts') {
+        return { ok: true, status: 201, headers: { get: (k) => (k.toLowerCase() === 'x-restli-id' ? 'urn:li:share:maya403' : null) }, text: async () => '' };
+      }
+      if (u.includes('/socialActions/') && u.endsWith('/comments')) {
+        return { ok: false, status: 403, text: async () => '{"code":"ACCESS_DENIED"}' };
+      }
+      if (u.includes('/rest/posts/urn%3Ali%3Ashare%3Amaya403') && opts.headers?.['X-RestLi-Method'] === 'PARTIAL_UPDATE') {
+        return { ok: true, status: 204, text: async () => '' };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    };
+
+    const res1 = await publishDirectLinkedIn({ brand, copy, media: { cardPath: tmpCard }, env });
+    assert.equal(res1.success, true);
+    assert.equal(res1.accountResults[0].firstCommentPosted, false);
+    assert.equal(res1.accountResults[0].firstCommentStatus, 403);
+    assert.equal(res1.accountResults[0].commentFallbackApplied, true);
+    assert.equal(res1.accountResults[0].partialUpdateStatus, 204);
+
+    const commentReq = calls1.find((c) => c.url.includes('/socialActions/') && c.url.endsWith('/comments'));
+    assert.ok(commentReq, 'First run should attempt comment creation once');
+    const commentBody = JSON.parse(commentReq.body);
+    assert.equal(commentBody.object, 'urn:li:share:maya403', 'Comment payload must include object URN');
+
+    const patchReq = calls1.find((c) => c.headers?.['X-RestLi-Method'] === 'PARTIAL_UPDATE');
+    assert.ok(patchReq, 'HTTP 403 on comment must trigger PARTIAL_UPDATE self-heal');
+    const patchCommentary = JSON.parse(patchReq.body).patch.$set.commentary;
+    assert.equal(/link in the comments/i.test(patchCommentary), false, 'Self-healed commentary must drop broken comment promise');
+    assert.ok(patchCommentary.includes('Explore Maya live in your browser: sentaient.com/maya'), 'Self-healed commentary must use clean plain-domain CTA');
+    assert.equal(/https?:\/\//i.test(patchCommentary), false, 'Self-healed commentary must not add raw https:// URL');
+
+    // Run 2: Cached 403 -> skips wasted comment API call and publishes plain domain upfront
+    const calls2 = [];
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      calls2.push({ url: u, method: opts.method || 'GET', headers: opts.headers || {}, body: opts.body });
+      if (u.includes('rest/images?action=initializeUpload')) {
+        return { ok: true, status: 200, json: async () => ({ value: { uploadUrl: 'https://li.upload.test/img', image: 'urn:li:image:2' } }) };
+      }
+      if (u === 'https://li.upload.test/img') {
+        return { ok: true, status: 201 };
+      }
+      if (u === 'https://api.linkedin.com/rest/posts') {
+        return { ok: true, status: 201, headers: { get: (k) => (k.toLowerCase() === 'x-restli-id' ? 'urn:li:share:maya_cached' : null) }, text: async () => '' };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    };
+
+    const res2 = await publishDirectLinkedIn({ brand, copy, media: { cardPath: tmpCard }, env });
+    assert.equal(res2.success, true);
+    assert.equal(res2.accountResults[0].firstCommentSkippedReason, 'cached_or_disabled_using_plain_domain');
+    assert.equal(res2.accountResults[0].commentFallbackApplied, true);
+    assert.equal(calls2.some((c) => c.url.includes('/socialActions/')), false, 'Cached 403 must skip wasted comment call');
+    const postReq2 = calls2.find((c) => c.url === 'https://api.linkedin.com/rest/posts');
+    const postCommentary2 = JSON.parse(postReq2.body).commentary;
+    assert.equal(/link in the comments/i.test(postCommentary2), false, 'Cached-403 post must never promise unavailable comments');
+    assert.ok(postCommentary2.includes('Explore Maya live in your browser: sentaient.com/maya'));
+    assert.ok(postCommentary2.includes('Produced by AutoPilot AI.'));
+  } finally {
+    globalThis.fetch = prevFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('buildPersonalLinkedInVariant deduplicates inline hook, compacts bullets, and enforces canonical footer order', async () => {
+  const { buildPersonalLinkedInVariant } = await import('../src/direct-publishers.mjs');
+  const inlineMaya =
+    'Meet your expressive 3D AI concierge. Natural voice replies with lifelike 3D facial expression. What stands out in Maya:\n' +
+    '• Natural voice replies with lifelike 3D facial expression\n' +
+    '• Guides visitors, answers questions & explains apps live\n' +
+    '• Works directly inside your web browser in seconds Which step slows your team down most right now? Link in the comments below. Produced by AutoPilot AI. #MayaAI #3DAvatar #SentAIent';
+
+  const result = buildPersonalLinkedInVariant(inlineMaya, {
+    brand: { id: 'maya', name: 'Maya', webUrl: 'https://sentaient.com/maya' },
+    copy: { hook: 'Meet your expressive 3D AI concierge', primaryWebUrl: 'https://sentaient.com/maya' },
+    allowFirstComment: false,
+  });
+
+  const hookMatches = result.match(/Meet your expressive 3D AI concierge/gi) || [];
+  assert.equal(hookMatches.length, 1, 'Hook must appear only once in founder lead');
+  assert.equal(/link in the comments/i.test(result), false, 'Must strip comment promise when comments disabled');
+  assert.equal(/https?:\/\//i.test(result), false, 'Must not include raw https URL');
+  assert.ok(
+    result.includes('• Natural voice replies with lifelike 3D facial expression\n• Guides visitors, answers questions & explains apps live\n• Works directly inside your web browser in seconds'),
+    'Consecutive bullets must be joined with single newline'
+  );
+
+  const ctaIdx = result.indexOf('Explore Maya live in your browser: sentaient.com/maya');
+  const discIdx = result.indexOf('Produced by AutoPilot AI.');
+  const tagIdx = result.indexOf('#MayaAI #3DAvatar #SentAIent');
+  assert.ok(ctaIdx > 0 && discIdx > 0 && tagIdx > 0, 'CTA, disclosure, and hashtags must all be present');
+  assert.ok(ctaIdx < discIdx && discIdx < tagIdx, 'Order must be strictly: plain-domain CTA -> Produced by AutoPilot AI. -> hashtags');
+});
+
+test('applyPronunciationRules pronounces SentAIent and all brand URLs cleanly without hyphenated Contango or raw slashes', async () => {
+  const cq = applyPronunciationRules('Read futures curves and volatility regimes. Try Contango Quant live at sentaient.com/contangoquant.');
+  assert.equal(/con-tang-go/i.test(cq), false, 'Must not hyphenate Contango');
+  assert.equal(cq.includes('/'), false, 'Must not leave raw slash in spoken URL');
+  assert.ok(cq.includes('Contango Quant'), 'Must pronounce Contango Quant cleanly');
+  assert.ok(cq.includes('sentient dot com, slash Contango Quant'), `Unexpected spoken output: ${cq}`);
+
+  const camel = applyPronunciationRules('Explore ContangoQuant at sentAIent.com/legaleagle and sentAIent.com/fantasyquant.');
+  assert.ok(camel.includes('Contango Quant'));
+  assert.ok(camel.includes('sentient dot com, slash Legal Eagle'));
+  assert.ok(camel.includes('sentient dot com, slash Fantasy Quant'));
+  assert.equal(camel.includes('/'), false);
+
+  const unknownSlug = applyPronunciationRules('Visit sentaient.com/new-tool today.');
+  assert.ok(unknownSlug.includes('sentient dot com, slash new tool'));
+  assert.equal(unknownSlug.includes('/'), false);
+});
+
+test('synthesizeSpeechSegment tries gemini-3.8-flash-tts first and never falls back to robotic google_tts by default', async () => {
+  const { synthesizeSpeechSegment, GEMINI_TTS_MODELS, buildWavFromPcm } = await import('../src/maya-voice.mjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_tts_test_'));
+  const prevFetch = globalThis.fetch;
+
+  try {
+    assert.equal(GEMINI_TTS_MODELS[0], 'gemini-3.8-flash-tts', 'Fastest neural TTS model must be tried first');
+
+    // Case A: First model succeeds -> returns gemini_tts:gemini-3.8-flash-tts with pronunciation hints
+    const seenUrls = [];
+    const seenPrompts = [];
+    const fakePcm = Buffer.alloc(4800, 0);
+    globalThis.fetch = async (url, opts = {}) => {
+      seenUrls.push(String(url));
+      seenPrompts.push(String(opts.body || ''));
+      if (String(url).includes('gemini-3.8-flash-tts')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            candidates: [{
+              content: {
+                parts: [{ inlineData: { mimeType: 'audio/L16;rate=24000', data: buildWavFromPcm(fakePcm).toString('base64') } }],
+              },
+            }],
+          }),
+        };
+      }
+      return { ok: false, status: 500, json: async () => ({}) };
+    };
+
+    const hit = await synthesizeSpeechSegment({
+      text: 'Try Contango Quant live at sentaient.com/contangoquant.',
+      voiceName: 'Aoede',
+      outBasePath: path.join(tmpDir, 'ok_vo'),
+      geminiApiKey: 'fake_test_key_123456',
+      openAiApiKey: '',
+    });
+    assert.equal(hit.provider, 'gemini_tts:gemini-3.8-flash-tts:Aoede');
+    assert.equal(hit.usedFallbackAudio, false);
+    assert.equal(seenUrls.length, 1);
+    assert.ok(seenPrompts[0].includes('SEN-shunt'), 'Director prompt must include sentient pronunciation hint');
+    assert.ok(seenPrompts[0].includes('con-TANG-go kwahnt'), 'Director prompt must include Contango Quant pronunciation hint');
+
+    // Case B: All Gemini models fail & no OpenAI key -> refuses google_tts and returns silent_aac fallback
+    const failUrls = [];
+    globalThis.fetch = async (url) => {
+      failUrls.push(String(url));
+      return { ok: false, status: 503, json: async () => ({}) };
+    };
+
+    const fallback = await synthesizeSpeechSegment({
+      text: 'Test fallback safety.',
+      voiceName: 'Aoede',
+      outBasePath: path.join(tmpDir, 'fail_vo'),
+      geminiApiKey: 'fake_test_key_123456',
+      openAiApiKey: '',
+      fallbackDurationSec: 4,
+    });
+    assert.equal(failUrls.some((u) => u.includes('translate.google.com')), false, 'Must NEVER call robotic Google Translate TTS by default');
+    assert.equal(fallback.provider, 'silent_aac');
+    assert.equal(fallback.usedFallbackAudio, true);
+  } finally {
+    globalThis.fetch = prevFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
