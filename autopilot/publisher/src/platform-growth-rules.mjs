@@ -466,20 +466,22 @@ export function buildDifferentiatedInstagramCaption({
 
   if (effectiveHub) {
     const label = hubHandle || (String(accountId) === '17841467094169108' ? '@sentaient.ai' : '@sentaient.sai');
-    const hubLead = `Spotlight from ${label} — inside ${brandName}:`;
-    const bodyRest = filteredCore.slice(0, 4).join('\n\n');
-    const hubCta = `Would you run this workflow inside ${brandName}? Drop "${kw}" below for the direct link in your DMs (or check the bio).`;
+    const substantiveLines = filteredCore.length > 0 ? filteredCore : coreLines;
+    const hookLine = substantiveLines[0] || '';
+    const bodyRest = substantiveLines.slice(1, 7).join('\n\n');
+    const hubCta = `Inside the ${label} ecosystem — save this breakdown and comment "${kw}" for the direct link to ${brandName}.`;
     const rotatedTags = Array.from(new Set(['#SentAIent', '#AIApps', ...existingTags.slice(0, 2)])).slice(0, 4);
-    const out = [hubLead, bodyRest, hubCta, rotatedTags.join(' ')].filter(Boolean).join('\n\n');
+    const out = [hookLine, bodyRest, hubCta, rotatedTags.join(' ')].filter(Boolean).join('\n\n');
     return out.replace(URL_RE, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2200);
   }
 
-  // Secondary app account variation
-  const altLead = `From the ${brandName} team — worth bookmarking this:`;
-  const bodyRest = filteredCore.slice(1).join('\n\n') || filteredCore.join('\n\n');
-  const altCta = `Save this for later and comment "${kw}" if you want us to send the link.`;
+  // Secondary app account variation — preserve value-first hook and full body
+  const substantiveLines = filteredCore.length > 0 ? filteredCore : coreLines;
+  const hookLine = substantiveLines[0] || '';
+  const bodyRest = substantiveLines.slice(1, 7).join('\n\n');
+  const altCta = `Bookmark this ${brandName} playbook and comment "${kw}" for the direct link.`;
   const rotatedTags = Array.from(new Set([...existingTags.slice(1), '#SentAIent'])).slice(0, 4);
-  const out = [altLead, bodyRest, altCta, rotatedTags.join(' ')].filter(Boolean).join('\n\n');
+  const out = [hookLine, bodyRest, altCta, rotatedTags.join(' ')].filter(Boolean).join('\n\n');
   return out.replace(URL_RE, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2200);
 }
 

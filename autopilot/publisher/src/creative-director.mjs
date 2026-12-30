@@ -1,6 +1,11 @@
 import { sanitizeLibraryCopy } from './library-publisher.mjs';
 import { loadBrandCreativeDna } from './editorial-studio.mjs';
-import { enforceCmoGuardrails, auditCompleteThought } from './cmo-guardrails.mjs';
+import {
+  enforceCmoGuardrails,
+  auditCompleteThought,
+  AI_SLOP_CLICHE_PATTERNS,
+  scoreContentValueDensity,
+} from './cmo-guardrails.mjs';
 import { buildTrackingUrl } from './utm.mjs';
 import {
   stripLinksForPlatform,
@@ -19,9 +24,9 @@ export const HOOK_FRAMEWORKS = [
 ];
 
 export const GEMINI_CREATIVE_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.8-flash',
+  'gemini-3-flash-preview',
   'gemini-flash-latest',
+  'gemini-3.5-flash-lite',
 ];
 
 function selectHookFramework({ seed = 0, optimizationPolicy = null, forceExplore = false } = {}) {
@@ -398,7 +403,7 @@ export function buildCleanVoiceoverScript({
   benefitLine = '',
   brandName = 'SentAIent',
   shortDomain = 'sentaient.com',
-  maxChars = 240,
+  maxChars = 310,
 } = {}) {
   const cleanBrand = String(brandName || 'SentAIent').trim();
   const cleanDomain = String(shortDomain || 'sentaient.com').replace(/^https?:\/\//, '').replace(/\/+$/, '').trim();
@@ -606,7 +611,7 @@ export function buildDeterministicCreativePackage({
     benefitLine: slides[1]?.newWay || '',
     brandName,
     shortDomain,
-    maxChars: 240,
+    maxChars: 310,
   });
 
   const hookSeed = [...`${brandId}:${rawTitle}:${runId || ''}`].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
@@ -880,16 +885,19 @@ function validateAndMergeLlmPackage(llmObj, fallback, brandMeta) {
   ];
 
   const rawLlmVo = sanitizeCreativeText(llmObj.voiceoverScript || '');
+  const voWordCount = rawLlmVo.split(/\s+/).filter(Boolean).length;
   const brandMentionRe = new RegExp(
     brandMeta?.id === 'sentaient' ? '\\bsentai?ent\\b' : brandName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
     'i'
   );
+  const hasSlopInVo = AI_SLOP_CLICHE_PATTERNS.some((re) => re.test(rawLlmVo));
   const llmVoWithPunct = rawLlmVo ? ensureTerminalPunctuation(rawLlmVo) : '';
   const llmVoValid =
-    rawLlmVo.length >= 24 &&
-    rawLlmVo.length <= 260 &&
+    voWordCount >= 18 &&
+    rawLlmVo.length <= 340 &&
     !hasBadEllipsis(llmObj.voiceoverScript) &&
     !LEAKED_STAGE_DIRECTION_RE.test(rawLlmVo) &&
+    !hasSlopInVo &&
     brandMentionRe.test(rawLlmVo) &&
     auditCompleteThought(llmVoWithPunct, { requireTerminalPunctuation: true }).valid;
   const voiceoverScript = llmVoValid ? llmVoWithPunct : fallback.voiceoverScript;
@@ -1193,18 +1201,25 @@ STRICT NON-NEGOTIABLE CHIEF MARKETING OFFICER (CMO) RULES:
   - Slide 0: { kicker: "WHAT YOU GET", headline (<=32 chars, no period), body (1-2 complete plain-English sentences, <=130 chars) }
   - Slide 1: { kicker: "OLD VS NEW", headline (<=32 chars, no period), oldWay (<=58 chars complete sentence), newWay (<=58 chars complete sentence), body (<=88 chars complete sentence) }
   - Slide 2: { kicker: "WHY IT WINS", headline (<=32 chars, no period), body (<=125 chars complete sentence), takeaway (<=70 chars crisp closer) }
-- "voiceoverScript": 32-44 spoken words for a 14-second Reel, plain English, ending cleanly with brand URL.
-- "captions": { "instagram": ZERO URLs allowed in the body — lead with conversational human value, include spacing, benefits, a save prompt, and end with Comment "${getBrandCommentKeyword(brandMeta?.id)}" for the direct link (or link in bio) + up to ${maxHashtags} hashtags; "linkedin": write in THIS EXACT narrative style (${chosenLiPromptStyle}), ZERO URLs in the main body (the tracked link goes in the first comment automatically), end with a sharp discussion question + "Link in the comments below." + up to ${maxHashtags} hashtags }.
+- "voiceoverScript": 30 to 48 spoken words for a high-value 3-beat Reel (12-16s): Beat 1 = sharp costly mistake or counterintuitive hook; Beat 2 = 2-3 concrete, specific, save-worthy facts/clauses/steps/numbers; Beat 3 = how ${brandMeta?.name || 'SentAIent'} solves it + clean closing CTA "Explore ${brandMeta?.name || 'SentAIent'} at ${(brandMeta?.webUrl || 'https://sentaient.com').replace(/^https?:\/\//, '').replace(/\/+$/, '')}." NEVER mention, teach, or spell out how to pronounce "SentAIent" or any brand name!
+- "captions": { "instagram": ZERO URLs allowed in the body — lead with concrete teachable value in line 1 (NEVER "Spotlight from..."), use clean spacing + 3 crisp bullet takeaways, include a save prompt, and end with Comment "${getBrandCommentKeyword(brandMeta?.id)}" for the direct link (or link in bio) + up to ${maxHashtags} hashtags; "linkedin": write in THIS EXACT narrative style (${chosenLiPromptStyle}), ZERO URLs in the main body (the tracked link goes in the first comment automatically), end with a sharp discussion question + "Link in the comments below." + up to ${maxHashtags} hashtags }.
+- ZERO AI-SLOP CLICHÉS: NEVER use "dusty textbook exercise", "before the ink dries", "pivot from reactive", "shatters your bottom line", "game-changer", "unlock your potential", "seamless experience", "in today's fast-paced world", or "would you run this workflow". Every sentence must deliver concrete, teachable value viewers hit Save for.
+- NEVER explain, joke about, or educate viewers on how to pronounce "SentAIent".
 - NEVER use robotic template openers like "The costly mistake holding teams back: ignoring ...", "STOP scrolling if you care about ...", or "3-second playbook for ...".
 - AI-CONTENT COMPLIANCE: NEVER claim AI-assisted content is "100% human-made", "no AI used", a "real customer photo", "unedited live news footage", or certified legal/medical/financial advice / guaranteed returns.
 
 Return ONLY valid JSON matching this schema:
 {"eyebrow":"","coverHeadline":"","accentPhrase":"","subheadline":"","heroStat":{"value":"","label":""},"featureBenefits":["","",""],"slides":[{"kicker":"","headline":"","body":""},{"kicker":"","headline":"","oldWay":"","newWay":"","body":""},{"kicker":"","headline":"","body":"","takeaway":""}],"voiceoverScript":"","captions":{"instagram":"","linkedin":""}}`;
 
-  for (const model of GEMINI_CREATIVE_MODELS) {
+  const callCreativeModel = async (model, userPrompt) => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort('creative_director_timeout'), 22000);
+    const timer = setTimeout(() => controller.abort('creative_director_timeout'), 24000);
     try {
+      const genConfig = {
+        responseMimeType: 'application/json',
+        temperature,
+        ...(!/lite/i.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      };
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -1212,26 +1227,44 @@ Return ONLY valid JSON matching this schema:
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
           body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              temperature,
-            },
+            contents: [{ parts: [{ text: userPrompt }] }],
+            generationConfig: genConfig,
           }),
         }
       );
-      if (!res.ok) continue;
+      if (!res.ok) return null;
       const data = await res.json().catch(() => null);
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) continue;
-      const parsed = JSON.parse(rawText);
-      const merged = applyCaptionPrefs(validateAndMergeLlmPackage(parsed, fallback, brandMeta));
-      return attachTrace(merged, merged.source || model);
+      if (!rawText) return null;
+      return JSON.parse(rawText);
     } catch {
-      // Try next model or fall back cleanly
+      return null;
     } finally {
       clearTimeout(timer);
     }
+  };
+
+  for (const model of GEMINI_CREATIVE_MODELS) {
+    const parsed = await callCreativeModel(model, prompt);
+    if (!parsed) continue;
+    let bestMerged = applyCaptionPrefs(validateAndMergeLlmPackage(parsed, fallback, brandMeta));
+    let valueCheck = scoreContentValueDensity({ creative: bestMerged, brandMeta });
+
+    // 2-Pass Senior Editor Escalation: rewrite once if value density < 75 or AI-slop detected
+    if (!valueCheck.passed) {
+      const rewritePrompt = `${prompt}\n\nSENIOR EDITOR REJECTION — FIX EVERY ISSUE BELOW AND REWRITE WITH CONCRETE, SAVE-WORTHY SPECIFICS:\n- ${valueCheck.issues.join('\n- ')}\nPREVIOUS DRAFT:\n${JSON.stringify(parsed)}`;
+      const rewritten = await callCreativeModel(model, rewritePrompt);
+      if (rewritten) {
+        const candidateMerged = applyCaptionPrefs(validateAndMergeLlmPackage(rewritten, fallback, brandMeta));
+        const candidateCheck = scoreContentValueDensity({ creative: candidateMerged, brandMeta });
+        if (candidateCheck.score > valueCheck.score) {
+          bestMerged = candidateMerged;
+          valueCheck = candidateCheck;
+        }
+      }
+    }
+
+    return attachTrace({ ...bestMerged, valueDensity: valueCheck }, bestMerged.source || model);
   }
 
   return attachTrace(fallback, 'deterministic_fallback');

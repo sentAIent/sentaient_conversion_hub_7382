@@ -2148,9 +2148,117 @@ export function computeReelTiming({
   return { totalDur, clipDur, fade, offset1, offset2, offset3 };
 }
 
+function formatAssTimestamp(sec) {
+  const clamped = Math.max(0, Number(sec) || 0);
+  const hours = Math.floor(clamped / 3600);
+  const mins = Math.floor((clamped % 3600) / 60);
+  const wholeSecs = Math.floor(clamped % 60);
+  const centis = Math.min(99, Math.round((clamped - Math.floor(clamped)) * 100));
+  return `${hours}:${String(mins).padStart(2, '0')}:${String(wholeSecs).padStart(2, '0')}.${String(centis).padStart(2, '0')}`;
+}
+
+function escapeAssText(str) {
+  return String(str || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\{/g, '\\{')
+    .replace(/\}/g, '\\}')
+    .replace(/\r?\n/g, ' ')
+    .trim();
+}
+
+function escapeFfmpegFilterPath(filePath) {
+  return String(filePath || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/:/g, '\\:')
+    .replace(/'/g, "\\'");
+}
+
+/**
+ * Generates crisp 9:16 burned-in kinetic ASS captions chunked into punchy
+ * 3-5 word phrases aligned proportionally across the spoken voiceover duration.
+ */
+export function buildReelCaptionsAss({
+  script,
+  durationSec = 12,
+  width = 1080,
+  height = 1920,
+} = {}) {
+  const cleanScript = String(script || '').replace(/\s+/g, ' ').trim();
+  const safeDur = Math.max(2.0, Number(durationSec) || 12);
+  const startWindow = 0.15;
+  const endWindow = Math.max(startWindow + 1.0, safeDur - 0.15);
+  const totalSpan = endWindow - startWindow;
+
+  const words = cleanScript.split(/\s+/).filter(Boolean);
+  const chunks = [];
+  let cur = [];
+  for (let i = 0; i < words.length; i += 1) {
+    const w = words[i];
+    cur.push(w);
+    const hasPunctBreak = /[.!?;:—–,]$/.test(w);
+    const remaining = words.length - i - 1;
+    if ((cur.length >= 3 && hasPunctBreak) || cur.length >= 5 || (cur.length >= 4 && remaining !== 1)) {
+      chunks.push(cur);
+      cur = [];
+    }
+  }
+  if (cur.length > 0) {
+    if (cur.length === 1 && chunks.length > 0 && chunks[chunks.length - 1].length <= 4) {
+      chunks[chunks.length - 1].push(cur[0]);
+    } else {
+      chunks.push(cur);
+    }
+  }
+  // Prevent any trailing 1-word orphan chunk anywhere
+  for (let i = chunks.length - 1; i > 0; i -= 1) {
+    if (chunks[i].length === 1) {
+      chunks[i - 1].push(chunks[i][0]);
+      chunks.splice(i, 1);
+    }
+  }
+
+  const weights = chunks.map((c) => {
+    const text = c.join(' ');
+    const punctBonus = /[.!?]$/.test(text) ? 4 : /[,;:]$/.test(text) ? 2 : 0;
+    return Math.max(4, text.length + punctBonus);
+  });
+  const totalWeight = weights.reduce((a, b) => a + b, 0) || 1;
+
+  let cursor = startWindow;
+  const dialogueLines = chunks.map((c, idx) => {
+    const span = idx === chunks.length - 1
+      ? Math.max(0.25, endWindow - cursor)
+      : Math.max(0.25, (weights[idx] / totalWeight) * totalSpan);
+    const startSec = cursor;
+    const endSec = idx === chunks.length - 1 ? endWindow : Math.min(endWindow, cursor + span);
+    cursor = endSec;
+    const displayText = escapeAssText(c.join(' ').toUpperCase());
+    return `Dialogue: 0,${formatAssTimestamp(startSec)},${formatAssTimestamp(endSec)},Default,,0,0,0,,{\\fad(80,60)}${displayText}`;
+  });
+
+  return [
+    '[Script Info]',
+    'Title: SentAIent AutoPilot Reel Captions',
+    'ScriptType: v4.00+',
+    `PlayResX: ${width}`,
+    `PlayResY: ${height}`,
+    'ScaledBorderAndShadow: yes',
+    'WrapStyle: 2',
+    '',
+    '[V4+ Styles]',
+    'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+    'Style: Default,DejaVu Sans,56,&H00FFFFFF,&H0000D4FF,&H000A0E17,&H900A0E17,1,0,0,0,100,100,1,0,1,4,2,2,85,85,340,1',
+    '',
+    '[Events]',
+    'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+    ...dialogueLines,
+    '',
+  ].join('\n');
+}
+
 /**
  * Renders a 9:16 kinetic editorial motion Reel (12-16s H.264/AAC MP4 with subtle Ken Burns
- * motion + smooth xfade transitions + optional neural voiceover) AND a bespoke 4:5 grid cover.
+ * motion + smooth xfade transitions + optional neural voiceover + burned-in kinetic captions) AND a bespoke 4:5 grid cover.
  */
 export async function renderEditorialMotionReel({
   archetypeId = 'swiss_color_flood',
@@ -2163,6 +2271,8 @@ export async function renderEditorialMotionReel({
   outDir,
   includeVoiceover = true,
   voiceName = 'Aoede',
+  preferredTtsModel = null,
+  burnCaptions = true,
 }) {
   fs.mkdirSync(outDir, { recursive: true });
   const slides = creative?.slides || [];
@@ -2291,6 +2401,7 @@ export async function renderEditorialMotionReel({
         voiceName: String(voiceName || 'Aoede'),
         outBasePath: path.join(outDir, 'reel_voiceover'),
         lang: 'en',
+        preferredModel: preferredTtsModel,
       });
       voiceProvider = vo?.provider || null;
       if (
@@ -2322,8 +2433,23 @@ export async function renderEditorialMotionReel({
   const hasDemoVideo = Boolean(demoVideoPath && fs.existsSync(demoVideoPath) && fs.statSync(demoVideoPath).size > 30000);
   const audioPadFilter = audioPath ? `;[4:a:0]apad=whole_dur=${totalDur}[aout]` : '';
   const audioMapTarget = audioPath ? '[aout]' : '4:a:0';
+  let captionsAssPath = null;
+  let captionsBurned = false;
+  if (burnCaptions && audioPath && creative?.voiceoverScript && voDurationSec > 1) {
+    try {
+      captionsAssPath = path.join(outDir, 'reel_captions.ass');
+      fs.writeFileSync(
+        captionsAssPath,
+        buildReelCaptionsAss({ script: creative.voiceoverScript, durationSec: voDurationSec, width: 1080, height: 1920 }),
+        'utf-8'
+      );
+    } catch {
+      captionsAssPath = null;
+    }
+  }
+  const buildAssSuffix = (useAss) => (useAss && captionsAssPath ? `,ass='${escapeFfmpegFilterPath(captionsAssPath)}'` : '');
 
-  const encodeWithDemo = async () => {
+  const encodeWithDemo = async (useAss = Boolean(captionsAssPath)) => {
     const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
     const filterParts = [
       `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
@@ -2332,7 +2458,7 @@ export async function renderEditorialMotionReel({
       `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
       `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
       `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2}[x2]`,
-      `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p[vout]`,
+      `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p${buildAssSuffix(useAss)}[vout]`,
     ].join(';') + audioPadFilter;
 
     const baseInputs = [
@@ -2363,7 +2489,12 @@ export async function renderEditorialMotionReel({
     ];
     try {
       await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', filterParts, ...commonOut], { timeout: 180000 });
+      if (useAss && captionsAssPath) captionsBurned = true;
     } catch (xfadeErr) {
+      if (useAss && captionsAssPath) {
+        console.warn(`[EditorialReel] ASS captions failed in demo xfade for ${brandMeta?.id}; retrying without captions.`);
+        return encodeWithDemo(false);
+      }
       console.warn(`[EditorialReel] Demo xfade failed for ${brandMeta?.id}; retrying with concat fallback:`, xfadeErr?.message || xfadeErr);
       const concatFilter = [
         `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
@@ -2376,7 +2507,7 @@ export async function renderEditorialMotionReel({
     }
   };
 
-  const encodeStaticKenBurns = async () => {
+  const encodeStaticKenBurns = async (useAss = Boolean(captionsAssPath)) => {
     const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
     const filterParts = [
       `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
@@ -2385,7 +2516,7 @@ export async function renderEditorialMotionReel({
       `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
       `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
       `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2}[x2]`,
-      `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p[vout]`,
+      `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p${buildAssSuffix(useAss)}[vout]`,
     ].join(';') + audioPadFilter;
 
     const baseInputs = [
@@ -2416,7 +2547,12 @@ export async function renderEditorialMotionReel({
     ];
     try {
       await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', filterParts, ...commonOut], { timeout: 180000 });
+      if (useAss && captionsAssPath) captionsBurned = true;
     } catch (xfadeErr) {
+      if (useAss && captionsAssPath) {
+        console.warn(`[EditorialReel] ASS captions failed in static xfade for ${brandMeta?.id}; retrying without captions.`);
+        return encodeStaticKenBurns(false);
+      }
       console.warn(`[EditorialReel] Static xfade failed for ${brandMeta?.id}; retrying with concat fallback:`, xfadeErr?.message || xfadeErr);
       const concatFilter = [
         `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
@@ -2448,7 +2584,9 @@ export async function renderEditorialMotionReel({
     framePaths,
     storyBeatPngPath: framePaths[0],
     durationSec: totalDur,
+    voiceoverDurationSec: voDurationSec,
     hasVoiceover: Boolean(audioPath),
+    captionsBurned,
     voiceProvider,
     usedAppDemoVideo,
     backgroundAsset,
@@ -2470,6 +2608,8 @@ export async function renderProductDemoReel({
   outDir,
   includeVoiceover = true,
   voiceName = 'Aoede',
+  preferredTtsModel = null,
+  burnCaptions = true,
 }) {
   const demoVideoPath = getBrandDemoVideoPath(brandMeta?.id);
   const hasDemoVideo = Boolean(demoVideoPath && fs.existsSync(demoVideoPath) && fs.statSync(demoVideoPath).size > 30000);
@@ -2485,6 +2625,8 @@ export async function renderProductDemoReel({
       outDir,
       includeVoiceover,
       voiceName,
+      preferredTtsModel,
+      burnCaptions,
     });
   }
 
@@ -2565,6 +2707,7 @@ export async function renderProductDemoReel({
         voiceName: String(voiceName || 'Aoede'),
         outBasePath: path.join(outDir, 'demo_reel_voiceover'),
         lang: 'en',
+        preferredModel: preferredTtsModel,
       });
       voiceProvider = vo?.provider || null;
       if (
@@ -2593,17 +2736,24 @@ export async function renderProductDemoReel({
   const endFrames = Math.round(endDur * fps);
   const audioPadFilter = audioPath ? `;[3:a:0]apad=whole_dur=${totalDur}[aout]` : '';
   const audioMapTarget = audioPath ? '[aout]' : '3:a:0';
+  let captionsAssPath = null;
+  let captionsBurned = false;
+  if (burnCaptions && audioPath && creative?.voiceoverScript && voDurationSec > 1) {
+    try {
+      captionsAssPath = path.join(outDir, 'demo_reel_captions.ass');
+      fs.writeFileSync(
+        captionsAssPath,
+        buildReelCaptionsAss({ script: creative.voiceoverScript, durationSec: voDurationSec, width: 1080, height: 1920 }),
+        'utf-8'
+      );
+    } catch {
+      captionsAssPath = null;
+    }
+  }
+  const buildAssSuffix = (useAss) => (useAss && captionsAssPath ? `,ass='${escapeFfmpegFilterPath(captionsAssPath)}'` : '');
 
   const videoPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_product_demo_reel.mp4`);
   const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
-  const filterParts = [
-    `[0:v]${streamPrep},trim=duration=${hookDur},setpts=PTS-STARTPTS[v0]`,
-    `[1:v]${streamPrep},trim=duration=${demoDur},setpts=PTS-STARTPTS[v1]`,
-    `[2:v]${streamPrep},trim=duration=${endDur},setpts=PTS-STARTPTS[v2]`,
-    `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
-    `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2},format=yuv420p[vout]`,
-  ].join(';') + audioPadFilter;
-
   const baseInputs = [
     '-y',
     '-loop', '1', '-t', String(hookDur), '-i', hookPngPath,
@@ -2629,10 +2779,22 @@ export async function renderProductDemoReel({
     '-metadata', `comment=AI-assisted synthetic media produced by SentAIent AutoPilot (${AI_PROVENANCE_DIGITAL_SOURCE_TYPE})`,
     videoPath,
   ];
-  try {
+  const encodeDemo = async (useAss = Boolean(captionsAssPath)) => {
+    const filterParts = [
+      `[0:v]${streamPrep},trim=duration=${hookDur},setpts=PTS-STARTPTS[v0]`,
+      `[1:v]${streamPrep},trim=duration=${demoDur},setpts=PTS-STARTPTS[v1]`,
+      `[2:v]${streamPrep},trim=duration=${endDur},setpts=PTS-STARTPTS[v2]`,
+      `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
+      `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2},format=yuv420p${buildAssSuffix(useAss)}[vout]`,
+    ].join(';') + audioPadFilter;
     try {
       await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', filterParts, ...commonOut], { timeout: 180000 });
+      if (useAss && captionsAssPath) captionsBurned = true;
     } catch (xfadeErr) {
+      if (useAss && captionsAssPath) {
+        console.warn(`[ProductDemoReel] ASS captions failed for ${brandMeta?.id}; retrying without captions.`);
+        return encodeDemo(false);
+      }
       console.warn(`[ProductDemoReel] xfade failed for ${brandMeta?.id}; retrying with concat fallback:`, xfadeErr?.message || xfadeErr);
       const concatFilter = [
         `[0:v]${streamPrep},trim=duration=${hookDur},setpts=PTS-STARTPTS[v0]`,
@@ -2642,6 +2804,9 @@ export async function renderProductDemoReel({
       ].join(';') + audioPadFilter;
       await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', concatFilter, ...commonOut], { timeout: 180000 });
     }
+  };
+  try {
+    await encodeDemo();
   } catch (err) {
     console.warn(`[ProductDemoReel] Demo splice failed for ${brandMeta?.id}, falling back to editorial motion reel:`, err?.message || err);
     return renderEditorialMotionReel({
@@ -2655,6 +2820,8 @@ export async function renderProductDemoReel({
       outDir,
       includeVoiceover,
       voiceName,
+      preferredTtsModel,
+      burnCaptions,
     });
   }
 
@@ -2664,7 +2831,9 @@ export async function renderProductDemoReel({
     framePaths: [hookPngPath, endcardPngPath],
     storyBeatPngPath: hookPngPath,
     durationSec: totalDur,
+    voiceoverDurationSec: voDurationSec,
     hasVoiceover: Boolean(audioPath),
+    captionsBurned,
     voiceProvider,
     usedAppDemoVideo: true,
     backgroundAsset,

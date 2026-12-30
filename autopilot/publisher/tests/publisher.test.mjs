@@ -5474,3 +5474,119 @@ test('personal LinkedIn posting is hard-paused and per-app LinkedIn company page
   assert.equal(wfSrc.includes("LINKEDIN_POST_BOTH: 'true'"), false, 'Workflow must not set LINKEDIN_POST_BOTH to true');
   assert.ok(wfSrc.includes("LINKEDIN_PAUSE_PERSONAL: 'true'"), 'Workflow must set LINKEDIN_PAUSE_PERSONAL to true');
 });
+
+test('auditTranscriptCompleteness and runAudioQualityGate block leaked prompts, garbles, repetitions, and cut-off endings', async () => {
+  const { auditTranscriptCompleteness, runAudioQualityGate } = await import('../src/audio-qa.mjs');
+  const expected = 'Uncapped indemnity clauses can wipe out a startup after one dispute. Always cap liability at 12 months of fees and check 60-day auto-renewal windows. Legal Eagle flags both in seconds. Explore Legal Eagle at sentaient.com/legaleagle.';
+
+  // Clean full transcript passes
+  const ok = auditTranscriptCompleteness({
+    transcript: 'Uncapped indemnity clauses can wipe out a startup after one dispute. Always cap liability at 12 months of fees and check 60-day auto-renewal windows. Legal Eagle flags both in seconds. Explore Legal Eagle at sentient.com/legaleagle.',
+    expectedScript: expected,
+  });
+  assert.equal(ok.passed, true, `Clean transcript falsely failed: ${ok.issues.join(' | ')}`);
+
+  // Leaked TTS instruction fails
+  const leaked = auditTranscriptCompleteness({
+    transcript: "Pronounce 'sentient' smoothly, like the standard English word. Deliver this with warm, grounded, human conversational prosody.",
+    expectedScript: expected,
+  });
+  assert.equal(leaked.passed, false);
+  assert.ok(leaked.issues.some((i) => /leaked/i.test(i)));
+
+  // Pronunciation education fails
+  const pronEdu = auditTranscriptCompleteness({
+    transcript: 'Here is how to pronounce sentient before we start. ' + expected,
+    expectedScript: expected,
+  });
+  assert.equal(pronEdu.passed, false);
+
+  // 1-word garble fails
+  const garble = auditTranscriptCompleteness({ transcript: 'sentsient', expectedScript: expected });
+  assert.equal(garble.passed, false);
+  assert.ok(garble.issues.some((i) => /truncated|garbled/i.test(i)));
+
+  // Cut-off ending fails
+  const cutoff = auditTranscriptCompleteness({
+    transcript: 'Uncapped indemnity clauses can wipe out a startup after one dispute. Always cap liability at 12 months of fees and check',
+    expectedScript: expected,
+  });
+  assert.equal(cutoff.passed, false);
+  assert.ok(cutoff.issues.some((i) => /cut off|truncated/i.test(i)));
+
+  // 2x repeated audio fails
+  const repeated = auditTranscriptCompleteness({
+    transcript: `${expected} ${expected}`,
+    expectedScript: expected,
+  });
+  assert.equal(repeated.passed, false);
+  assert.ok(repeated.issues.some((i) => /repeated/i.test(i)));
+
+  // Missing file fails runAudioQualityGate
+  const missing = await runAudioQualityGate({ videoPath: '/tmp/nonexistent_reel_qa.mp4', expectedScript: expected, skipLlm: true });
+  assert.equal(missing.passed, false);
+});
+
+test('buildReelCaptionsAss creates safe-zone 9:16 kinetic captions with zero 1-word orphans', async () => {
+  const { buildReelCaptionsAss } = await import('../src/editorial-studio.mjs');
+  const script = 'Uncapped indemnity can drain a startup fast. Always cap liability at 12 months of fees, and check 60-day auto-renewal notice. Explore Legal Eagle at sentaient.com/legaleagle.';
+  const ass = buildReelCaptionsAss({ script, durationSec: 14.5, width: 1080, height: 1920 });
+
+  assert.ok(ass.includes('PlayResX: 1080') && ass.includes('PlayResY: 1920'));
+  assert.ok(ass.includes(',85,85,340,1'), 'Must position captions in 9:16 safe zone MarginV=340');
+  const dialogues = ass.split('\n').filter((l) => l.startsWith('Dialogue:'));
+  assert.ok(dialogues.length >= 4, `Expected >=4 caption chunks, got ${dialogues.length}`);
+  for (const line of dialogues) {
+    const textPart = line.split(',{\\fad(80,60)}')[1] || '';
+    const words = textPart.trim().split(/\s+/).filter(Boolean);
+    assert.ok(words.length >= 2 && words.length <= 5, `Unexpected caption chunk length (${words.length}): ${textPart}`);
+  }
+  assert.ok(ass.toUpperCase().includes('LEGALEAGLE'));
+});
+
+test('scoreContentValueDensity blocks AI-slop clichés and pronunciation commentary while rewarding specific value', async () => {
+  const { scoreContentValueDensity } = await import('../src/cmo-guardrails.mjs');
+
+  const sloppy = scoreContentValueDensity({
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle' },
+    creative: {
+      coverHeadline: 'Founders face contract issues',
+      subheadline: 'Contracts are a dusty textbook exercise before the ink dries.',
+      voiceoverScript: 'Pivot from reactive contract review and learn how to pronounce SentAIent today. This game-changer unlocks your potential.',
+      captions: { instagram: 'Would you run this workflow? It is a seamless experience.' },
+    },
+  });
+  assert.equal(sloppy.passed, false);
+  assert.ok(sloppy.slopMatches.length >= 4, `Expected >=4 slop matches, got ${sloppy.slopMatches.length}`);
+
+  const highValue = scoreContentValueDensity({
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle' },
+    creative: {
+      coverHeadline: '3 Clauses That Drain Founders',
+      subheadline: 'Spot uncapped indemnity and 60-day auto-renewal traps before signing.',
+      voiceoverScript: 'Uncapped indemnity, 60-day auto-renewal traps, and broad IP assignment silently drain startup equity. Check those three clauses before every signature. Legal Eagle flags all three in 10 seconds inside your browser. Explore Legal Eagle at sentaient.com/legaleagle.',
+      captions: {
+        instagram: 'Before signing any commercial deal, check these 3 clauses:\n\n• Cap mutual indemnity at 12 months of fees\n• Flag 60-day auto-renewal notice windows\n• Confirm your team retains background IP rights\n\nSave this checklist before your next contract review.\nComment "LEGAL" for the direct link.',
+      },
+      slides: [],
+    },
+  });
+  assert.equal(highValue.passed, true, `High-value copy failed: ${highValue.issues.join(' | ')}`);
+  assert.ok(highValue.score >= 85, `Expected high value score >=85, got ${highValue.score}`);
+});
+
+test('buildDifferentiatedInstagramCaption leads with value-first hook instead of robotic Spotlight prefix', async () => {
+  const { buildDifferentiatedInstagramCaption } = await import('../src/platform-growth-rules.mjs');
+  const base = '3 contract traps founders miss before signing:\n\n• Uncapped indemnity\n• 60-day auto-renewal\n• Broad IP carve-outs\n\nSave this checklist.\nComment "LEGAL" for the link.\n\n#LegalEagle #Founders #Contracts';
+  const hubOut = buildDifferentiatedInstagramCaption({
+    baseCaption: base,
+    brand: { id: 'legaleagle', name: 'Legal Eagle' },
+    accountId: '17841467094169108',
+    isHub: true,
+    hubHandle: '@sentaient.ai',
+  });
+  assert.equal(/^spotlight from/i.test(hubOut), false, 'Must NOT prepend robotic "Spotlight from" line');
+  assert.ok(hubOut.startsWith('3 contract traps founders miss before signing:'), `Expected value-first hook on line 1, got: ${hubOut}`);
+  assert.ok(hubOut.includes('• Uncapped indemnity'), 'Must preserve full bulleted body');
+  assert.ok(hubOut.includes('@sentaient.ai'), 'Must retain ecosystem attribution cleanly at the bottom');
+});

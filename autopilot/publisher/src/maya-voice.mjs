@@ -7,6 +7,7 @@ import ffprobeStatic from 'ffprobe-static';
 import * as googleTTS from 'google-tts-api';
 import { applyPronunciationRules } from './maya-avatars.mjs';
 import { resolveLanguage } from './localization.mjs';
+import { LEAKED_AUDIO_INSTRUCTION_RE } from './audio-qa.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -119,13 +120,16 @@ export function isPlausibleSpeechDuration({ spokenText, durationSec }) {
   return dur >= 0.6 && dur <= 10.0;
 }
 
-async function tryGeminiNeuralTts({ spokenText, voiceName, outWavPath, apiKey }) {
+async function tryGeminiNeuralTts({ spokenText, voiceName, outWavPath, apiKey, preferredModel = null }) {
   if (!apiKey) return null;
   const cleanSpoken = String(spokenText || '').trim();
   if (!cleanSpoken) return null;
   const wordCount = cleanSpoken.split(/\s+/).filter(Boolean).length;
+  const modelOrder = preferredModel && GEMINI_TTS_MODELS.includes(preferredModel)
+    ? [preferredModel, ...GEMINI_TTS_MODELS.filter((m) => m !== preferredModel)]
+    : GEMINI_TTS_MODELS;
 
-  for (const model of GEMINI_TTS_MODELS) {
+  for (const model of modelOrder) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort('gemini_tts_timeout'), 30000);
     try {
@@ -294,9 +298,16 @@ export async function synthesizeSpeechSegment({
   openAiApiKey = process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY,
   fallbackDurationSec = 12,
   allowRoboticFallback = false,
+  preferredModel = null,
 }) {
   const language = typeof lang === 'string' ? resolveLanguage(lang) : resolveLanguage(lang?.code);
-  const spokenText = applyPronunciationRules(String(text || '').replace(/\[[^\]]+\]/g, ' ').replace(/\s+/g, ' ').trim());
+  const rawNormalized = String(text || '').replace(/\[[^\]]+\]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (LEAKED_AUDIO_INSTRUCTION_RE.test(rawNormalized)) {
+    const match = rawNormalized.match(LEAKED_AUDIO_INSTRUCTION_RE);
+    console.error(`[MayaVoice] BLOCKED leaked instruction/pronunciation commentary in TTS input ("${match?.[0] || 'instruction'}").`);
+    return buildSilentFallback({ outM4aPath: `${outBasePath}.m4a`, durationSec: fallbackDurationSec });
+  }
+  const spokenText = applyPronunciationRules(rawNormalized);
 
   const finalizeSynth = async (hit) => {
     if (!hit || hit.usedFallbackAudio) return hit;
@@ -319,6 +330,7 @@ export async function synthesizeSpeechSegment({
     language,
     outWavPath: `${outBasePath}.wav`,
     apiKey: geminiApiKey,
+    preferredModel,
   });
   if (geminiHit) return finalizeSynth(geminiHit);
 
