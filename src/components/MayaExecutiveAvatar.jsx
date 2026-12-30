@@ -5,6 +5,7 @@ import {
   collectAndSyncTelemetry,
   runFallbackEcosystemOrchestration,
 } from '../services/pyramidAnalyticsBridge';
+import { speakNeuralVoice, stopNeuralVoice } from '../services/neuralVoicePlayer';
 
 export default function MayaExecutiveAvatar({
   treasuryBalance = 14890.5,
@@ -17,7 +18,7 @@ export default function MayaExecutiveAvatar({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
-  const [speechSupported, setSpeechSupported] = useState(false);
+  const [speechSupported] = useState(true);
   const [activeTab, setActiveTab] = useState('chat'); // 'chat' | 'briefing' | 'commands'
   const [input, setInput] = useState('');
   const [isBusy, setIsBusy] = useState(false);
@@ -34,9 +35,9 @@ export default function MayaExecutiveAvatar({
   const feedEndRef = useRef(null);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      setSpeechSupported(true);
-    }
+    return () => {
+      stopNeuralVoice();
+    };
   }, []);
 
   useEffect(() => {
@@ -45,36 +46,25 @@ export default function MayaExecutiveAvatar({
 
   const speakBriefing = (text) => {
     if (!speechSupported || !text) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 1.05;
-    utterance.pitch = 1.08;
-    const voices = window.speechSynthesis.getVoices();
-    const naturalVoice =
-      voices.find(
-        (v) =>
-          v.lang.includes('en') &&
-          (v.name.includes('Samantha') || v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Siri'))
-      ) || voices[0];
-    if (naturalVoice) utterance.voice = naturalVoice;
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-    window.speechSynthesis.speak(utterance);
+    speakNeuralVoice(text, {
+      voiceName: 'Aoede',
+      stylePrompt: 'Speak with crisp, warm executive clarity.',
+      onStart: () => setIsSpeaking(true),
+      onEnd: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    });
   };
 
   const handleVocalBriefing = () => {
     const bal = typeof treasuryBalance === 'number' ? Math.round(treasuryBalance).toLocaleString() : '14,890';
     const mp = typeof marginPct === 'number' ? marginPct : 99.7;
-    const briefingText = `Executive update: SentAient Pyramid operating at ${mp}% margin. Treasury holds ${bal} dollars. All ${activeAppsCount} portfolio apps and business APIs are standing by.`;
+    const briefingText = `Executive update: SentAIent Pyramid operating at ${mp}% margin. Treasury holds ${bal} dollars. All ${activeAppsCount} portfolio apps and business APIs are standing by.`;
     speakBriefing(briefingText);
   };
 
   const handleStopSpeaking = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      setIsSpeaking(false);
-    }
+    stopNeuralVoice();
+    setIsSpeaking(false);
   };
 
   const startVoiceInput = () => {

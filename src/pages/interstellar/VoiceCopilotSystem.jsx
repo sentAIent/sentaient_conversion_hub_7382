@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { notifyInterstellar } from '../../utils/interstellarToast';
+import { speakNeuralVoice, stopNeuralVoice } from '../../services/neuralVoicePlayer';
 
 export const VoiceCopilotSystem = ({ isOpen, onClose, iframeRef, generateText, isAIReady }) => {
   const [isListening, setIsListening] = useState(false);
@@ -11,27 +12,20 @@ export const VoiceCopilotSystem = ({ isOpen, onClose, iframeRef, generateText, i
   const recognitionRef = useRef(null);
   const canvasRef = useRef(null);
 
-  // Warm Human Speech Synthesizer
+  useEffect(() => {
+    if (!isOpen) stopNeuralVoice();
+    return () => {
+      stopNeuralVoice();
+    };
+  }, [isOpen]);
+
+  // Neural Voice Copilot (via /api/maya-speech)
   const speakHuman = (text) => {
-    try {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 1.02; // Natural conversational tempo
-        utterance.pitch = 1.0; // Natural human pitch
-        utterance.volume = voiceVolume / 100;
-
-        const voices = window.speechSynthesis.getVoices();
-        // Priority filter for natural human neural voice models
-        const humanVoice = voices.find(v => 
-          (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Karen') || v.name.includes('Daniel') || v.name.includes('Victoria')) &&
-          !v.name.toLowerCase().includes('robot')
-        ) || voices.find(v => v.lang.startsWith('en'));
-
-        if (humanVoice) utterance.voice = humanVoice;
-        window.speechSynthesis.speak(utterance);
-      }
-    } catch (e) {}
+    speakNeuralVoice(text, {
+      voiceName: 'Kore',
+      volume: voiceVolume / 100,
+      stylePrompt: 'Speak concisely and warmly like an elite spacecraft voice copilot.',
+    });
   };
 
   // Simulated Voice Waveform Animation

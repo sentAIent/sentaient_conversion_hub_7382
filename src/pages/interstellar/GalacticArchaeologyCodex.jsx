@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { notifyInterstellar } from '../../utils/interstellarToast';
+import { speakNeuralVoice, stopNeuralVoice } from '../../services/neuralVoicePlayer';
 
 export const CODEX_LOGS = [
   {
@@ -54,38 +55,29 @@ export const GalacticArchaeologyCodex = ({ isOpen, onClose, iframeRef, onCredits
     notifyInterstellar(`Codex reward claimed: +${log.reward} Compute Credits!`, 'success');
   };
 
-  // Warm Human Voice Narrator
-  const playHumanAudioLog = (text) => {
-    try {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        setIsPlayingAudio(true);
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 0.98; // Natural measured storytelling tempo
-        utterance.pitch = 1.0; // Warm human voice tone
-
-        const voices = window.speechSynthesis.getVoices();
-        const humanVoice = voices.find(v => 
-          (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Daniel') || v.name.includes('Victoria')) &&
-          !v.name.toLowerCase().includes('robot')
-        ) || voices.find(v => v.lang.startsWith('en'));
-
-        if (humanVoice) utterance.voice = humanVoice;
-
-        utterance.onend = () => setIsPlayingAudio(false);
-        utterance.onerror = () => setIsPlayingAudio(false);
-
-        window.speechSynthesis.speak(utterance);
-      }
-    } catch (e) {
+  useEffect(() => {
+    if (!isOpen) {
+      stopNeuralVoice();
       setIsPlayingAudio(false);
     }
+    return () => {
+      stopNeuralVoice();
+    };
+  }, [isOpen]);
+
+  // Neural Voice Narrator (via /api/maya-speech)
+  const playHumanAudioLog = (text) => {
+    speakNeuralVoice(text, {
+      voiceName: 'Despina',
+      stylePrompt: 'Speak with warm, measured storytelling cadence like a documentary narrator.',
+      onStart: () => setIsPlayingAudio(true),
+      onEnd: () => setIsPlayingAudio(false),
+      onError: () => setIsPlayingAudio(false),
+    });
   };
 
   const stopAudio = () => {
-    try {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    } catch (e) {}
+    stopNeuralVoice();
     setIsPlayingAudio(false);
   };
 
