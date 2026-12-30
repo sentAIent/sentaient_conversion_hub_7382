@@ -347,9 +347,18 @@ export async function uploadMediaToPublicUrl({ filePath, runId = `ap_${Date.now(
   };
 }
 
+function isLinkedinPersonalTarget(raw) {
+  const s = String(raw || '').trim();
+  return /^(personal|me|self)$/i.test(s) || /^urn:li:person:/i.test(s);
+}
+
 async function resolveLinkedinAuthorUrn(token, env) {
+  const pausePersonal = String(env.LINKEDIN_PAUSE_PERSONAL || '').trim().toLowerCase() === 'true';
   const explicit = normalizeLinkedinUrn(env.LINKEDIN_AUTHOR_URN) || normalizeLinkedinUrn(env.LINKEDIN_ORG_ID);
-  if (explicit) return explicit;
+  if (explicit && !(pausePersonal && isLinkedinPersonalTarget(explicit))) return explicit;
+  if (pausePersonal) {
+    return normalizeLinkedinUrn(env.LINKEDIN_ORG_ID) || DEFAULT_LINKEDIN_ORG_URN;
+  }
   if (String(env.LINKEDIN_USE_PERSONAL || '').toLowerCase() === 'true') {
     const res = await fetch('https://api.linkedin.com/v2/userinfo', {
       headers: { Authorization: `Bearer ${token}` },
@@ -365,11 +374,13 @@ async function resolveLinkedinAuthorUrn(token, env) {
 /**
  * Resolves one or more LinkedIn author URNs (organization and/or personal profile)
  * supporting dual-account fan-out when LINKEDIN_POST_BOTH=true or brand-accounts.json
- * specifies both an organization URN and "personal".
+ * specifies both an organization URN and "personal". Honors LINKEDIN_PAUSE_PERSONAL=true
+ * as a hard block against personal profile posting.
  */
 export async function resolveLinkedinAuthorUrns(token, env = process.env, routing = null) {
+  const pausePersonal = String(env.LINKEDIN_PAUSE_PERSONAL || '').trim().toLowerCase() === 'true';
   const rawTargets = Array.isArray(routing?.targets) ? [...routing.targets] : [];
-  const postBoth = String(env.LINKEDIN_POST_BOTH || '').toLowerCase() === 'true';
+  const postBoth = !pausePersonal && String(env.LINKEDIN_POST_BOTH || '').toLowerCase() === 'true';
   if (postBoth) {
     const orgDefault =
       normalizeLinkedinUrn(env.LINKEDIN_ORG_ID) ||
@@ -378,7 +389,7 @@ export async function resolveLinkedinAuthorUrns(token, env = process.env, routin
     if (!rawTargets.some((t) => /^urn:li:organization:/i.test(String(t)) || /^\d+$/.test(String(t)))) {
       rawTargets.unshift(orgDefault);
     }
-    if (!rawTargets.some((t) => /^(personal|me|self)$/i.test(String(t)) || /^urn:li:person:/i.test(String(t)))) {
+    if (!rawTargets.some((t) => isLinkedinPersonalTarget(t))) {
       rawTargets.push('personal');
     }
   }
@@ -408,10 +419,13 @@ export async function resolveLinkedinAuthorUrns(token, env = process.env, routin
   for (const raw of effectiveTargets) {
     const tokenStr = String(raw || '').trim();
     if (!tokenStr) continue;
-    if (/^(personal|me|self)$/i.test(tokenStr)) {
-      const personUrn = await resolvePersonal();
-      if (personUrn && !resolved.includes(personUrn)) resolved.push(personUrn);
-      continue;
+    if (isLinkedinPersonalTarget(tokenStr)) {
+      if (pausePersonal) continue;
+      if (/^(personal|me|self)$/i.test(tokenStr)) {
+        const personUrn = await resolvePersonal();
+        if (personUrn && !resolved.includes(personUrn)) resolved.push(personUrn);
+        continue;
+      }
     }
     const normalized = normalizeLinkedinUrn(tokenStr);
     if (normalized && !resolved.includes(normalized)) {

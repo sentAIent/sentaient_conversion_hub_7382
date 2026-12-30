@@ -98,8 +98,9 @@ jobs:
           LINKEDIN_PERSONAL_ACCESS_TOKEN: ${{ secrets.LINKEDIN_PERSONAL_ACCESS_TOKEN }}
           LINKEDIN_AUTHOR_URN: ${{ secrets.LINKEDIN_AUTHOR_URN }}
           LINKEDIN_ORG_ID: ${{ secrets.LINKEDIN_ORG_ID || '103042291' }}
-          LINKEDIN_POST_BOTH: 'true'
-          LINKEDIN_USE_PERSONAL: ${{ secrets.LINKEDIN_USE_PERSONAL }}
+          LINKEDIN_POST_BOTH: 'false'
+          LINKEDIN_USE_PERSONAL: 'false'
+          LINKEDIN_PAUSE_PERSONAL: 'true'
           META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
           FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
           INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}
@@ -175,7 +176,8 @@ jobs:
           LINKEDIN_ORG_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ORG_ACCESS_TOKEN }}
           LINKEDIN_PERSONAL_ACCESS_TOKEN: ${{ secrets.LINKEDIN_PERSONAL_ACCESS_TOKEN }}
           LINKEDIN_ORG_ID: ${{ secrets.LINKEDIN_ORG_ID || '103042291' }}
-          LINKEDIN_POST_BOTH: 'true'
+          LINKEDIN_POST_BOTH: 'false'
+          LINKEDIN_PAUSE_PERSONAL: 'true'
           META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
           FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
           INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}

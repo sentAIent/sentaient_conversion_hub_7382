@@ -5335,3 +5335,142 @@ test('Netlify TTS functions send only clean spoken text to Gemini TTS without in
   assert.equal(translateSrc.includes('Speak fluently in ${languageName}'), false, 'autopilot-translate.js must not prepend language instruction to Gemini TTS');
   assert.equal(translateSrc.includes('isPlausibleSpeechDuration'), true, 'autopilot-translate.js must validate TTS duration');
 });
+
+test('personal LinkedIn posting is hard-paused and per-app LinkedIn company pages fan out with SentAIent main org', async () => {
+  const { resolveLinkedinAuthorUrns, publishDirectLinkedIn } = await import('../src/direct-publishers.mjs');
+  const cfg = loadBrandAccountsConfig();
+
+  assert.equal(cfg.globalDefaults.linkedinPersonalPaused, true);
+  assert.equal(cfg.globalDefaults.linkedinPostBoth, false);
+  assert.equal(cfg.globalDefaults.linkedinAlsoPostToMainOrg, true);
+  assert.deepEqual(cfg.globalDefaults.linkedinAuthorUrns, ['urn:li:organization:103042291']);
+  assert.equal(cfg.globalDefaults.linkedinAuthorUrns.includes('personal'), false);
+
+  const expectedBrands = [
+    'sentaient', 'interstellar', 'fantasyquant', 'autopilot', 'lightspeed',
+    'pyramid', 'mindwave', 'icebreaker', 'legaleagle', 'contangoquant',
+    'liquid', 'elevate', 'maya', 'matrix', 'sphinx',
+  ];
+  for (const b of expectedBrands) {
+    assert.ok(Array.isArray(cfg.brands?.[b]?.linkedinAuthorUrns), `Missing linkedinAuthorUrns array for ${b}`);
+  }
+  assert.deepEqual(cfg.brands.sentaient.linkedinAuthorUrns, ['urn:li:organization:103042291']);
+
+  // Default brand with no app LinkedIn page yet -> ONLY SentAIent org page
+  const leDefault = resolveBrandPlatformTargets({
+    platform: 'linkedin',
+    brand: { id: 'legaleagle' },
+    env: {},
+    useConfigDefaults: true,
+  });
+  assert.deepEqual(leDefault.targets, ['urn:li:organization:103042291']);
+
+  // Brand with dedicated LinkedIn Company Page -> app org page + SentAIent main org page (zero personal)
+  const leWithPage = resolveBrandPlatformTargets({
+    platform: 'linkedin',
+    brand: { id: 'legaleagle' },
+    env: { LINKEDIN_AUTHOR_URN_LEGALEAGLE: 'urn:li:organization:999888777' },
+    useConfigDefaults: true,
+  });
+  assert.deepEqual(leWithPage.targets, ['urn:li:organization:999888777', 'urn:li:organization:103042291']);
+
+  // External client with alsoPostToDefault: false stays isolated on its own org page
+  const isolatedClient = resolveBrandPlatformTargets({
+    platform: 'linkedin',
+    brand: { id: 'client_co' },
+    env: {
+      AUTOPILOT_BRAND_ACCOUNTS_JSON: JSON.stringify({
+        client_co: { linkedinAuthorUrns: ['urn:li:organization:111222333'], alsoPostToDefault: false },
+      }),
+    },
+    useConfigDefaults: true,
+  });
+  assert.deepEqual(isolatedClient.targets, ['urn:li:organization:111222333']);
+
+  // Even when stale env flags try to enable personal posting, LINKEDIN_PAUSE_PERSONAL=true hard-blocks it
+  const prevFetch = globalThis.fetch;
+  let userInfoCalls = 0;
+  const uploadOwners = [];
+  const postAuthors = [];
+  const tmpCard = path.join(os.tmpdir(), `li_org_fanout_${Date.now()}.png`);
+  fs.writeFileSync(tmpCard, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]));
+
+  try {
+    globalThis.fetch = async (url, opts) => {
+      const u = String(url);
+      if (u.includes('/v2/userinfo')) {
+        userInfoCalls += 1;
+        return { ok: true, status: 200, json: async () => ({ sub: 'should_never_be_called' }) };
+      }
+      if (u.includes('/rest/images?action=initializeUpload')) {
+        const body = JSON.parse(opts?.body || '{}');
+        uploadOwners.push(body?.initializeUploadRequest?.owner);
+        const idx = uploadOwners.length;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ value: { uploadUrl: `https://upload.linkedin.example/${idx}`, image: `urn:li:image:${idx}` } }),
+        };
+      }
+      if (u.startsWith('https://upload.linkedin.example/')) {
+        return { ok: true, status: 201 };
+      }
+      if (u.endsWith('/rest/posts')) {
+        const body = JSON.parse(opts?.body || '{}');
+        postAuthors.push(body?.author);
+        return {
+          ok: true,
+          status: 201,
+          headers: { get: (h) => (String(h).toLowerCase() === 'x-restli-id' ? `urn:li:share:${postAuthors.length}` : null) },
+        };
+      }
+      if (u.includes('/socialActions/')) {
+        return { ok: true, status: 201, json: async () => ({ id: 'c1' }) };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    };
+
+    const pausedAuthors = await resolveLinkedinAuthorUrns(
+      'li_valid_token_123456',
+      {
+        LINKEDIN_PAUSE_PERSONAL: 'true',
+        LINKEDIN_POST_BOTH: 'true',
+        LINKEDIN_USE_PERSONAL: 'true',
+        LINKEDIN_ORG_ID: '103042291',
+      },
+      { targets: ['personal', 'urn:li:person:abc123', 'urn:li:organization:103042291'] }
+    );
+    assert.deepEqual(pausedAuthors, ['urn:li:organization:103042291']);
+    assert.equal(userInfoCalls, 0, 'Must never query /v2/userinfo when personal LinkedIn is paused');
+
+    const fanoutRes = await publishDirectLinkedIn({
+      brand: { id: 'legaleagle', name: 'Legal Eagle' },
+      copy: {
+        hook: 'Scan contracts in seconds',
+        linkedinPost: 'Scan contracts in seconds.\n\nCatch hidden risks before you sign.\n\n#LegalEagle #SentAIent',
+      },
+      media: { cardPath: tmpCard },
+      env: {
+        LINKEDIN_ACCESS_TOKEN: 'li_valid_token_123456',
+        LINKEDIN_PAUSE_PERSONAL: 'true',
+        LINKEDIN_POST_BOTH: 'true',
+        LINKEDIN_USE_PERSONAL: 'true',
+        AUTOPILOT_USE_CONFIG_DEFAULTS: 'true',
+        LINKEDIN_AUTHOR_URN_LEGALEAGLE: 'urn:li:organization:999888777',
+      },
+    });
+    assert.equal(fanoutRes.success, true);
+    assert.equal(userInfoCalls, 0);
+    assert.deepEqual(postAuthors, ['urn:li:organization:999888777', 'urn:li:organization:103042291']);
+    assert.deepEqual(uploadOwners, ['urn:li:organization:999888777', 'urn:li:organization:103042291']);
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (fs.existsSync(tmpCard)) fs.unlinkSync(tmpCard);
+  }
+
+  // Verify GitHub Actions workflow hard-pauses personal LinkedIn
+  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../..');
+  const wfSrc = fs.readFileSync(path.join(repoRoot, '.github/workflows/autopilot-library-eval.yml'), 'utf-8');
+  assert.equal(wfSrc.includes("LINKEDIN_POST_BOTH: 'true'"), false, 'Workflow must not set LINKEDIN_POST_BOTH to true');
+  assert.ok(wfSrc.includes("LINKEDIN_PAUSE_PERSONAL: 'true'"), 'Workflow must set LINKEDIN_PAUSE_PERSONAL to true');
+});
