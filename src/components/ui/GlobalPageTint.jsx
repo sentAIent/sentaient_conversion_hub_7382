@@ -899,13 +899,27 @@ export default function GlobalPageTint() {
 
       const isAboveTintOverlay = (node) => {
         if (!node || typeof window === 'undefined') return false;
+        let maxTopZ = 0;
         let cur = node;
         while (cur && cur !== document.body && cur !== document.documentElement) {
-          const z = Number.parseFloat(window.getComputedStyle(cur).zIndex);
-          if (Number.isFinite(z) && z > 9990) return true;
+          const cs = window.getComputedStyle(cur);
+          const z = Number.parseFloat(cs.zIndex);
+          const hasZ = Number.isFinite(z);
+          const createsContext =
+            hasZ ||
+            cs.position === 'fixed' ||
+            cs.position === 'sticky' ||
+            cs.isolation === 'isolate' ||
+            cs.transform !== 'none' ||
+            cs.filter !== 'none' ||
+            (cs.backdropFilter && cs.backdropFilter !== 'none') ||
+            Number.parseFloat(cs.opacity) < 1;
+          if (createsContext) {
+            maxTopZ = hasZ ? z : 0;
+          }
           cur = cur.parentElement;
         }
-        return false;
+        return Number.isFinite(maxTopZ) && maxTopZ > 9990;
       };
 
       const mayaTarget = document.querySelector('[data-tint-exempt="ask-maya"]');
