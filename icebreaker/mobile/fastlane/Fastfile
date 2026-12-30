@@ -1,0 +1,27 @@
+default_platform(:ios)
+
+platform :ios do
+  desc "Build and upload Icebreaker to TestFlight / App Store Connect"
+  lane :beta do
+    build_app(workspace: "ios/Icebreaker.xcworkspace", scheme: "Icebreaker", export_method: "app-store")
+    upload_to_testflight(skip_waiting_for_build_processing: true)
+  end
+
+  lane :release do
+    build_app(workspace: "ios/Icebreaker.xcworkspace", scheme: "Icebreaker", export_method: "app-store")
+    upload_to_app_store(submit_for_review: false, automatic_release: false)
+  end
+end
+
+platform :android do
+  desc "Build signed AAB and upload Icebreaker to Google Play"
+  lane :beta do
+    gradle(task: "bundle", build_type: "Release", project_dir: "android/")
+    upload_to_play_store(track: "internal")
+  end
+
+  lane :release do
+    gradle(task: "bundle", build_type: "Release", project_dir: "android/")
+    upload_to_play_store(track: "production", release_status: "draft")
+  end
+end

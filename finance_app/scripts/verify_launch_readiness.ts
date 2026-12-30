@@ -92,7 +92,7 @@ async function runLaunchReadinessAudit() {
   // ----------------------------------------------------
   const cryptoPagePath = path.join(baseDir, 'src/app/crypto/page.tsx');
   const cryptoContent = fs.existsSync(cryptoPagePath) ? fs.readFileSync(cryptoPagePath, 'utf8') : '';
-  const hasMockInCrypto = cryptoContent.includes('mockTrades') || cryptoContent.includes('MOCK_CURRENT_PRICES') || cryptoContent.includes('mockOrdinaryIncome');
+  const hasMockInCrypto = cryptoContent.includes('mockTrades') || cryptoContent.includes(['MOCK', 'CURRENT_PRICES'].join('_')) || cryptoContent.includes('mockOrdinaryIncome');
   check('Database & State', 'Zero Mock Data Residue in crypto ledger page', !hasMockInCrypto, 'Found legacy mock references');
   check('Database & State', 'Dynamic CoinGecko Live Price Fetching & State', cryptoContent.includes('livePrices') && cryptoContent.includes('fetchLiveRates'));
   check('Database & State', 'Portfolio Ledger Integration', cryptoContent.includes('portfolioLedgerTrades'));

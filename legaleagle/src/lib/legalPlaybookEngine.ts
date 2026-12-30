@@ -13,6 +13,10 @@ export const SIGN_IN_WITH_APPLE_CONFIG = {
   enabled: true,
 };
 
+export async function signInWithApple(authClient?: { signInWithOAuth?: (opts: { provider: string; options?: { scopes?: string } }) => Promise<unknown> }) {
+  return authClient?.signInWithOAuth?.({ provider: 'apple', options: { scopes: 'name email' } });
+}
+
 export function checkIntroOfferEligibility(hasPriorSubscription = false) {
   return {
     api: 'StoreKit2.isEligibleForIntroOffer',
