@@ -113,4 +113,14 @@ test('MindWave and Sphinx launchers and windows sit above Page Tint with opaque 
   assert.equal(sx.includes('zIndex: 9993'), true);
   assert.equal(sx.includes('0.985'), true);
   assert.equal(sx.includes('data-tint-exempt="sphinx-embed"'), true);
+
+  const tint = read('src/components/ui/GlobalPageTint.jsx');
+  assert.equal(tint.includes('isAboveTintOverlay'), true);
+  assert.equal(tint.includes('createsContext'), true);
+  assert.equal(tint.includes('maxTopZ > 9990'), true);
+
+  const maya = read('src/components/ecosystem/AskMayaConcierge.jsx');
+  assert.equal(maya.includes('Math.max(9991'), true);
+  assert.equal(maya.includes('createPortal(node, document.body)'), true);
+  assert.equal(maya.includes('createPortal(conciergeNode, document.body)'), true);
 });

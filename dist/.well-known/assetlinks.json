@@ -3,6 +3,16 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
+      "package_name": "com.sentaient.autopilot",
+      "sha256_cert_fingerprints": [
+        "95:A5:F2:29:33:1C:71:6D:7C:76:29:C4:D4:DC:58:2A:FF:26:56:54:88:62:64:F2:6D:E3:67:BC:4F:E9:6F:B2"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
       "package_name": "com.sentaient.interstellar",
       "sha256_cert_fingerprints": [
         "YOUR_ANDROID_CERT_SHA256"

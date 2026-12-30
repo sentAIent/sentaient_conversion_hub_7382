@@ -9,6 +9,160 @@ import { REPO_ROOT } from './env.mjs';
 import { findChromeExecutable } from './avatar-3d-renderer.mjs';
 import { synthesizeSpeechSegment } from './maya-voice.mjs';
 import { getBrandDemoVideoPath, selectBestBackgroundForSlide } from './app-media-selector.mjs';
+import {
+  buildAiProvenanceXmp,
+  AI_PROVENANCE_DIGITAL_SOURCE_TYPE,
+} from './platform-growth-rules.mjs';
+
+export const AUTOPILOT_LOGO_PUBLIC_URL = '/public/autopilot_logo.png';
+
+/**
+ * Compact, low-visual-weight peripheral colophon pill placed strictly away from
+ * BOTH the top-left featured brand logo and the main headline/CTA content.
+ */
+export function renderAutopilotCreditStamp({
+  isLightBg = false,
+  isVerticalReel = false,
+  isStory = false,
+  brandId = '',
+} = {}) {
+  const isAutopilotBrand = String(brandId || '').trim().toLowerCase() === 'autopilot';
+  const posStyle = isStory
+    ? 'position:absolute;bottom:162px;left:50%;transform:translateX(-50%);z-index:30;height:34px;'
+    : isVerticalReel
+    ? 'position:absolute;bottom:126px;right:70px;z-index:30;height:32px;'
+    : 'position:absolute;bottom:18px;right:66px;z-index:30;height:32px;';
+  const themeStyle = isLightBg
+    ? 'background:rgba(11,14,20,0.08);border:1px solid rgba(11,14,20,0.18);color:rgba(15,23,42,0.78);'
+    : 'background:rgba(4,9,20,0.82);border:1px solid rgba(255,255,255,0.22);color:rgba(241,245,249,0.88);';
+  const iconHtml = isAutopilotBrand
+    ? ''
+    : `<img src="${AUTOPILOT_LOGO_PUBLIC_URL}" style="height:18px;width:auto;object-fit:contain;display:block;flex-shrink:0;" alt="" />`;
+  const label = isAutopilotBrand
+    ? 'AI-ASSISTED • PRODUCED BY AUTOPILOT'
+    : 'PRODUCED BY AUTOPILOT • AI';
+  return `<div data-autopilot-credit="true" style="${posStyle}${themeStyle}display:inline-flex;align-items:center;gap:8px;padding:0 12px;border-radius:999px;pointer-events:none;white-space:nowrap;">${iconHtml}<span class="mono" style="font-size:11px;line-height:1;font-weight:700;letter-spacing:0.11em;text-transform:uppercase;">${label}</span></div>`;
+}
+
+/**
+ * Embeds IPTC XMP DigitalSourceType (compositeWithTrainedAlgorithmicMedia) and
+ * CreatorTool/EXIF provenance metadata into a rendered PNG or JPEG file.
+ * Non-fatal fallback ensures media rendering never breaks if metadata writing fails.
+ */
+export async function embedAiProvenanceImageMetadata(filePath, { brandName = 'SentAIent' } = {}) {
+  if (!filePath || !fs.existsSync(filePath)) return false;
+  try {
+    const ext = path.extname(filePath).toLowerCase();
+    const inputBuf = fs.readFileSync(filePath);
+    const xmpStr = buildAiProvenanceXmp({ brandName });
+    let pipe = sharp(inputBuf)
+      .withXmp(xmpStr)
+      .withExif({
+        IFD0: {
+          Software: 'SentAIent AutoPilot AI',
+          Artist: 'SentAIent AutoPilot',
+          ImageDescription: `AI-assisted creative for ${brandName} produced by SentAIent AutoPilot`,
+        },
+      });
+    if (ext === '.jpg' || ext === '.jpeg') {
+      pipe = pipe.jpeg({ quality: 92, mozjpeg: true });
+    } else if (ext === '.png') {
+      pipe = pipe.png();
+    } else {
+      return false;
+    }
+    const outBuf = await pipe.toBuffer();
+    fs.writeFileSync(filePath, outBuf);
+    return true;
+  } catch (err) {
+    console.warn(`[AiProvenance] Metadata embed skipped for ${filePath}:`, err?.message || err);
+    return false;
+  }
+}
+
+/**
+ * Detects Chromium headless compositor wrap artifacts where rows from the top
+ * of the viewport (y=0..47) repeat near the bottom edge (e.g. y=1263..1349).
+ */
+export async function detectCompositorWrapArtifact(filePath) {
+  if (!filePath || !fs.existsSync(filePath)) return { corrupted: false };
+  const { data: raw, info } = await sharp(filePath).raw().toBuffer({ resolveWithObject: true });
+  const { width, height, channels } = info;
+  if (!width || !height || height < 600 || channels < 3) {
+    return { corrupted: false };
+  }
+
+  const stride = width * channels;
+  const bandHeight = 48;
+  const dySamples = [0, 8, 16, 28, 40];
+  const xMin = Math.min(40, Math.floor(width * 0.05));
+  const xMax = Math.max(width - 40, Math.ceil(width * 0.95));
+  const xCount = 24;
+  const xs = Array.from({ length: xCount }, (_, i) =>
+    Math.round(xMin + ((xMax - xMin) * i) / (xCount - 1))
+  );
+
+  let minR = 255;
+  let maxR = 0;
+  let minG = 255;
+  let maxG = 0;
+  let minB = 255;
+  let maxB = 0;
+  for (const dy of dySamples) {
+    for (const x of xs) {
+      const idx = dy * stride + x * channels;
+      const r = raw[idx];
+      const g = raw[idx + 1];
+      const b = raw[idx + 2];
+      if (r < minR) minR = r;
+      if (r > maxR) maxR = r;
+      if (g < minG) minG = g;
+      if (g > maxG) maxG = g;
+      if (b < minB) minB = b;
+      if (b > maxB) maxB = b;
+    }
+  }
+  const span = (maxR - minR) + (maxG - minG) + (maxB - minB);
+  if (span < 120) {
+    return { corrupted: false };
+  }
+
+  const coarseXs = [0, 4, 9, 14, 19, 23].map((idx) => xs[idx]);
+  const yStart = Math.max(height - 240, 200);
+  const yEnd = height - bandHeight;
+  for (let y0 = yStart; y0 <= yEnd; y0 += 1) {
+    let coarseDiff = 0;
+    for (const x of coarseXs) {
+      const iT = x * channels;
+      const iB = y0 * stride + x * channels;
+      coarseDiff +=
+        Math.abs(raw[iT] - raw[iB]) +
+        Math.abs(raw[iT + 1] - raw[iB + 1]) +
+        Math.abs(raw[iT + 2] - raw[iB + 2]);
+    }
+    if (coarseDiff / coarseXs.length >= 3.0) continue;
+
+    let fullDiff = 0;
+    let sampleCount = 0;
+    for (const dy of dySamples) {
+      for (const x of xs) {
+        const iT = dy * stride + x * channels;
+        const iB = (y0 + dy) * stride + x * channels;
+        fullDiff +=
+          Math.abs(raw[iT] - raw[iB]) +
+          Math.abs(raw[iT + 1] - raw[iB + 1]) +
+          Math.abs(raw[iT + 2] - raw[iB + 2]);
+        sampleCount += 1;
+      }
+    }
+    const avgDiff = fullDiff / sampleCount;
+    if (avgDiff < 1.8) {
+      return { corrupted: true, seamY: y0, avgDiff: Number(avgDiff.toFixed(3)) };
+    }
+  }
+
+  return { corrupted: false };
+}
 
 const execFileAsync = promisify(execFile);
 
@@ -835,7 +989,12 @@ export function buildEditorialCoverHtml({
   const isVerticalReel = height / width >= 1.5;
   const padX = isVerticalReel ? 70 : 66;
   const safeTop = isVerticalReel ? 148 : 62;
-  const safeBottom = isVerticalReel ? 168 : 60;
+  const safeBottom = isVerticalReel ? 186 : 86;
+  const isLightCoverBg =
+    archetypeId === 'editorial_ivory_magazine' ||
+    archetypeId === 'split_editorial_diptych' ||
+    archetypeId === 'bold_manifesto_quote' ||
+    archetypeId === 'comparison_vs_card';
 
   let bodyHtml = '';
 
@@ -1052,7 +1211,7 @@ export function buildEditorialCoverHtml({
           </div>
           <div style="position:absolute;bottom:0;left:0;right:0;height:10px;background:${palette.floodBg};"></div>
         </div>
-        <div style="position:relative;height:${panelH}px;padding:34px ${padX}px ${isVerticalReel ? 124 : 44}px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="position:relative;height:${panelH}px;padding:30px ${padX}px ${isVerticalReel ? 186 : 86}px;display:flex;flex-direction:column;justify-content:space-between;">
           ${renderBrandHeroLockup({
             logoUrl,
             brandName,
@@ -1308,7 +1467,10 @@ ${getBaseFontHead()}
 <style>${getSharedStyles(width, height)}</style>
 </head>
 <body>
+<div style="position:relative;width:${width}px;height:${height}px;overflow:hidden;">
 ${bodyHtml}
+${renderAutopilotCreditStamp({ isLightBg: isLightCoverBg, isVerticalReel, brandId: brandMeta?.id })}
+</div>
 </body>
 </html>`;
 }
@@ -1421,7 +1583,7 @@ export function buildCarouselSlideHtml({
     : 'rgba(255,255,255,0.22)';
   const padX = isVerticalReel ? 76 : 78;
   const safeTop = isVerticalReel ? 168 : 78;
-  const safeBottom = isVerticalReel ? 186 : 74;
+  const safeBottom = isVerticalReel ? 186 : 82;
   const brandName = escapeHtml(brandMeta?.name || 'SentAIent');
   const shortDomain = escapeHtml(creative?.shortDomain || 'sentaient.com');
 
@@ -1546,6 +1708,11 @@ ${getBaseFontHead()}
       ${(isLightTheme || isColorTheme) && slideKind !== 'endcard' ? '<div class="grain"></div>' : ''}
       ${inner}
     </div>
+    ${renderAutopilotCreditStamp({
+      isLightBg: isLightTheme && !isFullBleedPhotoSlide && slideKind !== 'endcard',
+      isVerticalReel,
+      brandId: brandMeta?.id,
+    })}
   </div>
 </body>
 </html>`;
@@ -1605,6 +1772,8 @@ async function launchEditorialBrowser() {
     '--disable-gpu',
     '--hide-scrollbars',
     '--mute-audio',
+    '--window-size=1440,2400',
+    '--force-device-scale-factor=1',
   ];
 
   // Prefer playwright-core with system Chrome (fast & reliable on macOS and Linux CI)
@@ -1674,41 +1843,84 @@ async function renderHtmlPagesWithChrome(jobs = [], dynamicHeroPaths = []) {
       const job = jobs[i];
       fs.mkdirSync(path.dirname(job.outPath), { recursive: true });
       const url = `http://127.0.0.1:${port}/page_${i}.html`;
-      const page = await browser.newPage();
-      try {
-        if (launched.kind === 'playwright') {
-          await page.setViewportSize({ width: job.width, height: job.height });
-        } else {
-          await page.setViewport({ width: job.width, height: job.height, deviceScaleFactor: 1 });
+      const captureJob = async ({ useFullPageCrop = false } = {}) => {
+        let context = null;
+        let page = null;
+        try {
+          if (launched.kind === 'playwright') {
+            context = await browser.newContext({
+              viewport: { width: job.width, height: job.height },
+              deviceScaleFactor: 1,
+            });
+            page = await context.newPage();
+          } else {
+            page = await browser.newPage();
+            await page.setViewport({ width: job.width, height: job.height, deviceScaleFactor: 1 });
+          }
+          await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
+          // Give Google Fonts / images up to 2s to settle, then commit two animation frames
+          await page.evaluate(async () => {
+            const waitFonts = Promise.race([
+              document.fonts ? document.fonts.ready : Promise.resolve(),
+              new Promise((r) => setTimeout(r, 2000)),
+            ]);
+            const waitImgs = Promise.all(
+              Array.from(document.images || []).map((img) =>
+                img.complete
+                  ? Promise.resolve()
+                  : new Promise((r) => {
+                      img.addEventListener('load', r, { once: true });
+                      img.addEventListener('error', r, { once: true });
+                      setTimeout(r, 3000);
+                    })
+              )
+            );
+            await Promise.all([waitFonts, waitImgs]);
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          });
+
+          if (useFullPageCrop) {
+            const rawBuf = await page.screenshot({ type: 'png', fullPage: true });
+            await sharp(rawBuf)
+              .extract({ left: 0, top: 0, width: job.width, height: job.height })
+              .png()
+              .toFile(job.outPath);
+          } else {
+            await page.screenshot({
+              path: job.outPath,
+              type: 'png',
+              clip: { x: 0, y: 0, width: job.width, height: job.height },
+            });
+          }
+        } finally {
+          if (page) await page.close().catch(() => {});
+          if (context) await context.close().catch(() => {});
         }
-        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
-        // Give Google Fonts / images up to 2s to settle, never hang if offline
-        await page.evaluate(async () => {
-          const waitFonts = Promise.race([
-            document.fonts ? document.fonts.ready : Promise.resolve(),
-            new Promise((r) => setTimeout(r, 2000)),
-          ]);
-          const waitImgs = Promise.all(
-            Array.from(document.images || []).map((img) =>
-              img.complete
-                ? Promise.resolve()
-                : new Promise((r) => {
-                    img.addEventListener('load', r, { once: true });
-                    img.addEventListener('error', r, { once: true });
-                    setTimeout(r, 3000);
-                  })
-            )
-          );
-          await Promise.all([waitFonts, waitImgs]);
-        });
-        await page.screenshot({ path: job.outPath, type: 'png' });
-      } finally {
-        await page.close().catch(() => {});
-      }
+      };
+
+      await captureJob({ useFullPageCrop: false });
 
       if (!fs.existsSync(job.outPath) || fs.statSync(job.outPath).size < 10000) {
         throw new Error(`Headless browser failed to produce valid PNG: ${job.outPath}`);
       }
+
+      let wrapCheck = await detectCompositorWrapArtifact(job.outPath);
+      if (wrapCheck.corrupted) {
+        console.warn(
+          `[EditorialStudio] Compositor wrap artifact detected at y=${wrapCheck.seamY} (avgDiff=${wrapCheck.avgDiff}) for ${job.outPath}; retrying cleanly with fullPage crop.`
+        );
+        await captureJob({ useFullPageCrop: true });
+        if (!fs.existsSync(job.outPath) || fs.statSync(job.outPath).size < 10000) {
+          throw new Error(`Headless browser retry failed to produce valid PNG: ${job.outPath}`);
+        }
+        wrapCheck = await detectCompositorWrapArtifact(job.outPath);
+        if (wrapCheck.corrupted) {
+          throw new Error(
+            `Compositor wrap artifact persisted after retry at y=${wrapCheck.seamY} (avgDiff=${wrapCheck.avgDiff}) for ${job.outPath}`
+          );
+        }
+      }
+      await embedAiProvenanceImageMetadata(job.outPath, { brandName: job.brandName || 'SentAIent' });
     }
   } finally {
     if (browser) await browser.close().catch(() => {});
@@ -1748,7 +1960,7 @@ export async function renderEditorialCover({
     recentBackgroundPaths,
     onSelectHero: (p) => { backgroundAsset = p; },
   });
-  await renderHtmlPagesWithChrome([{ html, width, height, outPath }], dynamicHeroPaths);
+  await renderHtmlPagesWithChrome([{ html, width, height, outPath, brandName: brandMeta?.name || 'SentAIent' }], dynamicHeroPaths);
   return { outPath, backgroundAsset };
 }
 
@@ -1890,12 +2102,13 @@ export async function renderEditorialCarousel({
     },
   ];
 
-  const selectedJobs =
+  const selectedJobs = (
     targetCount === 3
       ? [jobs[0], jobs[1], jobs[4]]
       : targetCount === 4
       ? [jobs[0], jobs[1], jobs[2], jobs[4]]
-      : jobs;
+      : jobs
+  ).map((j) => ({ ...j, brandName: brandMeta?.name || 'SentAIent' }));
   const selectedSlidePaths = selectedJobs.map((j) => j.outPath);
 
   await renderHtmlPagesWithChrome(selectedJobs, dynamicHeroPaths);
@@ -1903,8 +2116,149 @@ export async function renderEditorialCarousel({
 }
 
 /**
+ * Computes safe Reel clip durations so visual duration is always strictly >= audioDurationSec + 1.5s
+ * and `-shortest` (paired with `apad` on real voiceover audio) never clips a spoken word.
+ */
+export function computeReelTiming({
+  audioDurationSec = 0,
+  mode = 'editorial',
+  fade = mode === 'product_demo' ? 0.25 : 0.28,
+} = {}) {
+  const safeVo = Number.isFinite(audioDurationSec) && audioDurationSec > 0 ? audioDurationSec : 0;
+  if (mode === 'product_demo') {
+    const hookDur = 2.5;
+    const endDur = 3.5;
+    const targetEffectiveDur = safeVo > 0
+      ? Math.max(11.5, Math.min(35, Math.ceil((safeVo + 1.5) * 10) / 10))
+      : 11.5;
+    const demoDur = Math.max(6.0, Math.ceil((targetEffectiveDur + fade * 2 - hookDur - endDur) * 100) / 100);
+    const totalDur = Math.round((hookDur + demoDur + endDur - fade * 2) * 100) / 100;
+    const offset1 = Math.round((hookDur - fade) * 100) / 100;
+    const offset2 = Math.round((hookDur + demoDur - fade * 2) * 100) / 100;
+    return { hookDur, demoDur, endDur, fade, totalDur, offset1, offset2 };
+  }
+  const targetDur = safeVo > 0
+    ? Math.max(11, Math.min(35, Math.ceil((safeVo + 1.5) * 10) / 10))
+    : 14.0;
+  const clipDur = Math.ceil(((targetDur + fade * 3) / 4) * 100) / 100;
+  const totalDur = Math.round((clipDur * 4 - fade * 3) * 100) / 100;
+  const offset1 = Math.round((clipDur - fade) * 100) / 100;
+  const offset2 = Math.round((clipDur * 2 - fade * 2) * 100) / 100;
+  const offset3 = Math.round((clipDur * 3 - fade * 3) * 100) / 100;
+  return { totalDur, clipDur, fade, offset1, offset2, offset3 };
+}
+
+function formatAssTimestamp(sec) {
+  const clamped = Math.max(0, Number(sec) || 0);
+  const hours = Math.floor(clamped / 3600);
+  const mins = Math.floor((clamped % 3600) / 60);
+  const wholeSecs = Math.floor(clamped % 60);
+  const centis = Math.min(99, Math.round((clamped - Math.floor(clamped)) * 100));
+  return `${hours}:${String(mins).padStart(2, '0')}:${String(wholeSecs).padStart(2, '0')}.${String(centis).padStart(2, '0')}`;
+}
+
+function escapeAssText(str) {
+  return String(str || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\{/g, '\\{')
+    .replace(/\}/g, '\\}')
+    .replace(/\r?\n/g, ' ')
+    .trim();
+}
+
+function escapeFfmpegFilterPath(filePath) {
+  return String(filePath || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/:/g, '\\:')
+    .replace(/'/g, "\\'");
+}
+
+/**
+ * Generates crisp 9:16 burned-in kinetic ASS captions chunked into punchy
+ * 3-5 word phrases aligned proportionally across the spoken voiceover duration.
+ */
+export function buildReelCaptionsAss({
+  script,
+  durationSec = 12,
+  width = 1080,
+  height = 1920,
+} = {}) {
+  const cleanScript = String(script || '').replace(/\s+/g, ' ').trim();
+  const safeDur = Math.max(2.0, Number(durationSec) || 12);
+  const startWindow = 0.15;
+  const endWindow = Math.max(startWindow + 1.0, safeDur - 0.15);
+  const totalSpan = endWindow - startWindow;
+
+  const words = cleanScript.split(/\s+/).filter(Boolean);
+  const chunks = [];
+  let cur = [];
+  for (let i = 0; i < words.length; i += 1) {
+    const w = words[i];
+    cur.push(w);
+    const hasPunctBreak = /[.!?;:—–,]$/.test(w);
+    const remaining = words.length - i - 1;
+    if ((cur.length >= 3 && hasPunctBreak) || cur.length >= 5 || (cur.length >= 4 && remaining !== 1)) {
+      chunks.push(cur);
+      cur = [];
+    }
+  }
+  if (cur.length > 0) {
+    if (cur.length === 1 && chunks.length > 0 && chunks[chunks.length - 1].length <= 4) {
+      chunks[chunks.length - 1].push(cur[0]);
+    } else {
+      chunks.push(cur);
+    }
+  }
+  // Prevent any trailing 1-word orphan chunk anywhere
+  for (let i = chunks.length - 1; i > 0; i -= 1) {
+    if (chunks[i].length === 1) {
+      chunks[i - 1].push(chunks[i][0]);
+      chunks.splice(i, 1);
+    }
+  }
+
+  const weights = chunks.map((c) => {
+    const text = c.join(' ');
+    const punctBonus = /[.!?]$/.test(text) ? 4 : /[,;:]$/.test(text) ? 2 : 0;
+    return Math.max(4, text.length + punctBonus);
+  });
+  const totalWeight = weights.reduce((a, b) => a + b, 0) || 1;
+
+  let cursor = startWindow;
+  const dialogueLines = chunks.map((c, idx) => {
+    const span = idx === chunks.length - 1
+      ? Math.max(0.25, endWindow - cursor)
+      : Math.max(0.25, (weights[idx] / totalWeight) * totalSpan);
+    const startSec = cursor;
+    const endSec = idx === chunks.length - 1 ? endWindow : Math.min(endWindow, cursor + span);
+    cursor = endSec;
+    const displayText = escapeAssText(c.join(' ').toUpperCase());
+    return `Dialogue: 0,${formatAssTimestamp(startSec)},${formatAssTimestamp(endSec)},Default,,0,0,0,,{\\fad(80,60)}${displayText}`;
+  });
+
+  return [
+    '[Script Info]',
+    'Title: SentAIent AutoPilot Reel Captions',
+    'ScriptType: v4.00+',
+    `PlayResX: ${width}`,
+    `PlayResY: ${height}`,
+    'ScaledBorderAndShadow: yes',
+    'WrapStyle: 2',
+    '',
+    '[V4+ Styles]',
+    'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+    'Style: Default,DejaVu Sans,56,&H00FFFFFF,&H0000D4FF,&H000A0E17,&H900A0E17,1,0,0,0,100,100,1,0,1,4,2,2,85,85,340,1',
+    '',
+    '[Events]',
+    'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+    ...dialogueLines,
+    '',
+  ].join('\n');
+}
+
+/**
  * Renders a 9:16 kinetic editorial motion Reel (12-16s H.264/AAC MP4 with subtle Ken Burns
- * motion + smooth xfade transitions + optional neural voiceover) AND a bespoke 4:5 grid cover.
+ * motion + smooth xfade transitions + optional neural voiceover + burned-in kinetic captions) AND a bespoke 4:5 grid cover.
  */
 export async function renderEditorialMotionReel({
   archetypeId = 'swiss_color_flood',
@@ -1917,6 +2271,8 @@ export async function renderEditorialMotionReel({
   outDir,
   includeVoiceover = true,
   voiceName = 'Aoede',
+  preferredTtsModel = null,
+  burnCaptions = true,
 }) {
   fs.mkdirSync(outDir, { recursive: true });
   const slides = creative?.slides || [];
@@ -2030,10 +2386,14 @@ export async function renderEditorialMotionReel({
     },
   ];
 
-  await renderHtmlPagesWithChrome(jobs, dynamicHeroPaths);
+  await renderHtmlPagesWithChrome(
+    jobs.map((j) => ({ ...j, brandName: brandMeta?.name || 'SentAIent' })),
+    dynamicHeroPaths
+  );
 
   let audioPath = null;
-  let totalDur = 14.0;
+  let voiceProvider = null;
+  let voDurationSec = 0;
   if (includeVoiceover && creative?.voiceoverScript) {
     try {
       const vo = await synthesizeSpeechSegment({
@@ -2041,29 +2401,55 @@ export async function renderEditorialMotionReel({
         voiceName: String(voiceName || 'Aoede'),
         outBasePath: path.join(outDir, 'reel_voiceover'),
         lang: 'en',
+        preferredModel: preferredTtsModel,
       });
-      if (vo?.audioPath && fs.existsSync(vo.audioPath) && vo.durationSec >= 4) {
+      voiceProvider = vo?.provider || null;
+      if (
+        vo?.audioPath &&
+        fs.existsSync(vo.audioPath) &&
+        vo.durationSec >= 4 &&
+        !vo.usedFallbackAudio &&
+        !vo.isRoboticFallback &&
+        vo.provider !== 'google_tts'
+      ) {
         audioPath = vo.audioPath;
-        totalDur = Math.max(11, Math.min(20, vo.durationSec + 1.2));
+        voDurationSec = vo.durationSec;
       }
     } catch {
       audioPath = null;
     }
   }
 
-  const fade = 0.28;
-  const clipDur = Math.round(((totalDur + fade * 3) / 4) * 100) / 100;
+  const { totalDur, clipDur, fade, offset1, offset2, offset3 } = computeReelTiming({
+    audioDurationSec: audioPath ? voDurationSec : 0,
+    mode: 'editorial',
+    fade: 0.28,
+  });
   const fps = 24;
   const framesPerClip = Math.round(clipDur * fps);
-  const offset1 = Math.round((clipDur - fade) * 100) / 100;
-  const offset2 = Math.round((clipDur * 2 - fade * 2) * 100) / 100;
-  const offset3 = Math.round((clipDur * 3 - fade * 3) * 100) / 100;
 
   const videoPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_editorial_reel.mp4`);
   const demoVideoPath = getBrandDemoVideoPath(brandMeta?.id);
   const hasDemoVideo = Boolean(demoVideoPath && fs.existsSync(demoVideoPath) && fs.statSync(demoVideoPath).size > 30000);
+  const audioPadFilter = audioPath ? `;[4:a:0]apad=whole_dur=${totalDur}[aout]` : '';
+  const audioMapTarget = audioPath ? '[aout]' : '4:a:0';
+  let captionsAssPath = null;
+  let captionsBurned = false;
+  if (burnCaptions && audioPath && creative?.voiceoverScript && voDurationSec > 1) {
+    try {
+      captionsAssPath = path.join(outDir, 'reel_captions.ass');
+      fs.writeFileSync(
+        captionsAssPath,
+        buildReelCaptionsAss({ script: creative.voiceoverScript, durationSec: voDurationSec, width: 1080, height: 1920 }),
+        'utf-8'
+      );
+    } catch {
+      captionsAssPath = null;
+    }
+  }
+  const buildAssSuffix = (useAss) => (useAss && captionsAssPath ? `,ass='${escapeFfmpegFilterPath(captionsAssPath)}'` : '');
 
-  const encodeWithDemo = async () => {
+  const encodeWithDemo = async (useAss = Boolean(captionsAssPath)) => {
     const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
     const filterParts = [
       `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
@@ -2072,8 +2458,8 @@ export async function renderEditorialMotionReel({
       `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
       `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
       `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2}[x2]`,
-      `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p[vout]`,
-    ].join(';');
+      `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p${buildAssSuffix(useAss)}[vout]`,
+    ].join(';') + audioPadFilter;
 
     const baseInputs = [
       '-y',
@@ -2087,7 +2473,7 @@ export async function renderEditorialMotionReel({
     ];
     const commonOut = [
       '-map', '[vout]',
-      '-map', '4:a:0',
+      '-map', audioMapTarget,
       '-c:v', 'libx264',
       '-preset', 'veryfast',
       '-crf', '22',
@@ -2096,11 +2482,19 @@ export async function renderEditorialMotionReel({
       '-b:a', '128k',
       '-movflags', '+faststart',
       '-shortest',
+      '-metadata', 'software=SentAIent AutoPilot AI',
+      '-metadata', 'artist=SentAIent AutoPilot',
+      '-metadata', `comment=AI-assisted synthetic media produced by SentAIent AutoPilot (${AI_PROVENANCE_DIGITAL_SOURCE_TYPE})`,
       videoPath,
     ];
     try {
       await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', filterParts, ...commonOut], { timeout: 180000 });
+      if (useAss && captionsAssPath) captionsBurned = true;
     } catch (xfadeErr) {
+      if (useAss && captionsAssPath) {
+        console.warn(`[EditorialReel] ASS captions failed in demo xfade for ${brandMeta?.id}; retrying without captions.`);
+        return encodeWithDemo(false);
+      }
       console.warn(`[EditorialReel] Demo xfade failed for ${brandMeta?.id}; retrying with concat fallback:`, xfadeErr?.message || xfadeErr);
       const concatFilter = [
         `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
@@ -2108,12 +2502,12 @@ export async function renderEditorialMotionReel({
         `[2:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v2]`,
         `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
         `[v0][v1][v2][v3]concat=n=4:v=1:a=0,format=yuv420p[vout]`,
-      ].join(';');
+      ].join(';') + audioPadFilter;
       await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', concatFilter, ...commonOut], { timeout: 180000 });
     }
   };
 
-  const encodeStaticKenBurns = async () => {
+  const encodeStaticKenBurns = async (useAss = Boolean(captionsAssPath)) => {
     const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
     const filterParts = [
       `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
@@ -2122,8 +2516,8 @@ export async function renderEditorialMotionReel({
       `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
       `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
       `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2}[x2]`,
-      `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p[vout]`,
-    ].join(';');
+      `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p${buildAssSuffix(useAss)}[vout]`,
+    ].join(';') + audioPadFilter;
 
     const baseInputs = [
       '-y',
@@ -2137,7 +2531,7 @@ export async function renderEditorialMotionReel({
     ];
     const commonOut = [
       '-map', '[vout]',
-      '-map', '4:a:0',
+      '-map', audioMapTarget,
       '-c:v', 'libx264',
       '-preset', 'veryfast',
       '-crf', '21',
@@ -2146,11 +2540,19 @@ export async function renderEditorialMotionReel({
       '-b:a', '128k',
       '-movflags', '+faststart',
       '-shortest',
+      '-metadata', 'software=SentAIent AutoPilot AI',
+      '-metadata', 'artist=SentAIent AutoPilot',
+      '-metadata', `comment=AI-assisted synthetic media produced by SentAIent AutoPilot (${AI_PROVENANCE_DIGITAL_SOURCE_TYPE})`,
       videoPath,
     ];
     try {
       await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', filterParts, ...commonOut], { timeout: 180000 });
+      if (useAss && captionsAssPath) captionsBurned = true;
     } catch (xfadeErr) {
+      if (useAss && captionsAssPath) {
+        console.warn(`[EditorialReel] ASS captions failed in static xfade for ${brandMeta?.id}; retrying without captions.`);
+        return encodeStaticKenBurns(false);
+      }
       console.warn(`[EditorialReel] Static xfade failed for ${brandMeta?.id}; retrying with concat fallback:`, xfadeErr?.message || xfadeErr);
       const concatFilter = [
         `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
@@ -2158,7 +2560,7 @@ export async function renderEditorialMotionReel({
         `[2:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v2]`,
         `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
         `[v0][v1][v2][v3]concat=n=4:v=1:a=0,format=yuv420p[vout]`,
-      ].join(';');
+      ].join(';') + audioPadFilter;
       await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', concatFilter, ...commonOut], { timeout: 180000 });
     }
   };
@@ -2182,7 +2584,10 @@ export async function renderEditorialMotionReel({
     framePaths,
     storyBeatPngPath: framePaths[0],
     durationSec: totalDur,
+    voiceoverDurationSec: voDurationSec,
     hasVoiceover: Boolean(audioPath),
+    captionsBurned,
+    voiceProvider,
     usedAppDemoVideo,
     backgroundAsset,
   };
@@ -2203,6 +2608,8 @@ export async function renderProductDemoReel({
   outDir,
   includeVoiceover = true,
   voiceName = 'Aoede',
+  preferredTtsModel = null,
+  burnCaptions = true,
 }) {
   const demoVideoPath = getBrandDemoVideoPath(brandMeta?.id);
   const hasDemoVideo = Boolean(demoVideoPath && fs.existsSync(demoVideoPath) && fs.statSync(demoVideoPath).size > 30000);
@@ -2218,6 +2625,8 @@ export async function renderProductDemoReel({
       outDir,
       includeVoiceover,
       voiceName,
+      preferredTtsModel,
+      burnCaptions,
     });
   }
 
@@ -2283,9 +2692,14 @@ export async function renderProductDemoReel({
       }),
     },
   ];
-  await renderHtmlPagesWithChrome(jobs, dynamicHeroPaths);
+  await renderHtmlPagesWithChrome(
+    jobs.map((j) => ({ ...j, brandName: brandMeta?.name || 'SentAIent' })),
+    dynamicHeroPaths
+  );
 
   let audioPath = null;
+  let voiceProvider = null;
+  let voDurationSec = 0;
   if (includeVoiceover && creative?.voiceoverScript) {
     try {
       const vo = await synthesizeSpeechSegment({
@@ -2293,36 +2707,53 @@ export async function renderProductDemoReel({
         voiceName: String(voiceName || 'Aoede'),
         outBasePath: path.join(outDir, 'demo_reel_voiceover'),
         lang: 'en',
+        preferredModel: preferredTtsModel,
       });
-      if (vo?.audioPath && fs.existsSync(vo.audioPath) && vo.durationSec >= 4) {
+      voiceProvider = vo?.provider || null;
+      if (
+        vo?.audioPath &&
+        fs.existsSync(vo.audioPath) &&
+        vo.durationSec >= 4 &&
+        !vo.usedFallbackAudio &&
+        !vo.isRoboticFallback &&
+        vo.provider !== 'google_tts'
+      ) {
         audioPath = vo.audioPath;
+        voDurationSec = vo.durationSec;
       }
     } catch {
       audioPath = null;
     }
   }
 
-  const hookDur = 2.5;
-  const demoDur = 6.0;
-  const endDur = 3.0;
-  const totalDur = hookDur + demoDur + endDur;
-  const fade = 0.25;
+  const { hookDur, demoDur, endDur, fade, totalDur, offset1, offset2 } = computeReelTiming({
+    audioDurationSec: audioPath ? voDurationSec : 0,
+    mode: 'product_demo',
+    fade: 0.25,
+  });
   const fps = 24;
   const hookFrames = Math.round(hookDur * fps);
   const endFrames = Math.round(endDur * fps);
-  const offset1 = Math.round((hookDur - fade) * 100) / 100;
-  const offset2 = Math.round((hookDur + demoDur - fade * 2) * 100) / 100;
+  const audioPadFilter = audioPath ? `;[3:a:0]apad=whole_dur=${totalDur}[aout]` : '';
+  const audioMapTarget = audioPath ? '[aout]' : '3:a:0';
+  let captionsAssPath = null;
+  let captionsBurned = false;
+  if (burnCaptions && audioPath && creative?.voiceoverScript && voDurationSec > 1) {
+    try {
+      captionsAssPath = path.join(outDir, 'demo_reel_captions.ass');
+      fs.writeFileSync(
+        captionsAssPath,
+        buildReelCaptionsAss({ script: creative.voiceoverScript, durationSec: voDurationSec, width: 1080, height: 1920 }),
+        'utf-8'
+      );
+    } catch {
+      captionsAssPath = null;
+    }
+  }
+  const buildAssSuffix = (useAss) => (useAss && captionsAssPath ? `,ass='${escapeFfmpegFilterPath(captionsAssPath)}'` : '');
 
   const videoPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_product_demo_reel.mp4`);
   const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
-  const filterParts = [
-    `[0:v]${streamPrep},trim=duration=${hookDur},setpts=PTS-STARTPTS[v0]`,
-    `[1:v]${streamPrep},trim=duration=${demoDur},setpts=PTS-STARTPTS[v1]`,
-    `[2:v]${streamPrep},trim=duration=${endDur},setpts=PTS-STARTPTS[v2]`,
-    `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
-    `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2},format=yuv420p[vout]`,
-  ].join(';');
-
   const baseInputs = [
     '-y',
     '-loop', '1', '-t', String(hookDur), '-i', hookPngPath,
@@ -2334,7 +2765,7 @@ export async function renderProductDemoReel({
   ];
   const commonOut = [
     '-map', '[vout]',
-    '-map', '3:a:0',
+    '-map', audioMapTarget,
     '-c:v', 'libx264',
     '-preset', 'veryfast',
     '-crf', '22',
@@ -2343,21 +2774,39 @@ export async function renderProductDemoReel({
     '-b:a', '128k',
     '-movflags', '+faststart',
     '-shortest',
+    '-metadata', 'software=SentAIent AutoPilot AI',
+    '-metadata', 'artist=SentAIent AutoPilot',
+    '-metadata', `comment=AI-assisted synthetic media produced by SentAIent AutoPilot (${AI_PROVENANCE_DIGITAL_SOURCE_TYPE})`,
     videoPath,
   ];
-  try {
+  const encodeDemo = async (useAss = Boolean(captionsAssPath)) => {
+    const filterParts = [
+      `[0:v]${streamPrep},trim=duration=${hookDur},setpts=PTS-STARTPTS[v0]`,
+      `[1:v]${streamPrep},trim=duration=${demoDur},setpts=PTS-STARTPTS[v1]`,
+      `[2:v]${streamPrep},trim=duration=${endDur},setpts=PTS-STARTPTS[v2]`,
+      `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
+      `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2},format=yuv420p${buildAssSuffix(useAss)}[vout]`,
+    ].join(';') + audioPadFilter;
     try {
       await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', filterParts, ...commonOut], { timeout: 180000 });
+      if (useAss && captionsAssPath) captionsBurned = true;
     } catch (xfadeErr) {
+      if (useAss && captionsAssPath) {
+        console.warn(`[ProductDemoReel] ASS captions failed for ${brandMeta?.id}; retrying without captions.`);
+        return encodeDemo(false);
+      }
       console.warn(`[ProductDemoReel] xfade failed for ${brandMeta?.id}; retrying with concat fallback:`, xfadeErr?.message || xfadeErr);
       const concatFilter = [
         `[0:v]${streamPrep},trim=duration=${hookDur},setpts=PTS-STARTPTS[v0]`,
         `[1:v]${streamPrep},trim=duration=${demoDur},setpts=PTS-STARTPTS[v1]`,
         `[2:v]${streamPrep},trim=duration=${endDur},setpts=PTS-STARTPTS[v2]`,
         `[v0][v1][v2]concat=n=3:v=1:a=0,format=yuv420p[vout]`,
-      ].join(';');
+      ].join(';') + audioPadFilter;
       await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', concatFilter, ...commonOut], { timeout: 180000 });
     }
+  };
+  try {
+    await encodeDemo();
   } catch (err) {
     console.warn(`[ProductDemoReel] Demo splice failed for ${brandMeta?.id}, falling back to editorial motion reel:`, err?.message || err);
     return renderEditorialMotionReel({
@@ -2371,6 +2820,8 @@ export async function renderProductDemoReel({
       outDir,
       includeVoiceover,
       voiceName,
+      preferredTtsModel,
+      burnCaptions,
     });
   }
 
@@ -2380,7 +2831,10 @@ export async function renderProductDemoReel({
     framePaths: [hookPngPath, endcardPngPath],
     storyBeatPngPath: hookPngPath,
     durationSec: totalDur,
+    voiceoverDurationSec: voDurationSec,
     hasVoiceover: Boolean(audioPath),
+    captionsBurned,
+    voiceProvider,
     usedAppDemoVideo: true,
     backgroundAsset,
   };
@@ -2548,7 +3002,10 @@ ${getBaseFontHead()}
 <style>${getSharedStyles(width, height)}</style>
 </head>
 <body>
+<div style="position:relative;width:${width}px;height:${height}px;overflow:hidden;">
 ${bodyHtml}
+${renderAutopilotCreditStamp({ isLightBg: chosenLayout === 'story_vs_split', isStory: true, brandId: brandMeta?.id })}
+</div>
 </body>
 </html>`,
   };
@@ -2603,6 +3060,7 @@ export async function renderEditorialStory({
       .resize(1080, 1920, { fit: 'cover', position: 'center' })
       .jpeg({ quality: 92, mozjpeg: true })
       .toFile(storyPath);
+    await embedAiProvenanceImageMetadata(storyPath, { brandName: brandMeta?.name || 'SentAIent' });
   } finally {
     try {
       if (fs.existsSync(tmpPngPath)) fs.unlinkSync(tmpPngPath);

@@ -658,6 +658,7 @@ STRICT NON-NEGOTIABLE CMO & BRAND RULES:
 - Write for a CASUAL social media user — plain English, strong hook, crystal-clear features and user benefits!
 - NEVER use cryptic acronyms or stiff technical jargon ("0ms", "Oms", "telemetry", "triangulate", "high consequence lines", "technical alpine terrain", "cognitive bandwidth", "asymmetric liability").
 - Stay 100% strictly inside "${brandName}"'s canonical domain above. NEVER mix topics from other SentAIent apps (for example, Elevate is strictly 3D snowboarding survival & alpine cliff drops, NOT neuroscience/dopamine).
+- HIGH-VALUE SUBSTANCE MANDATE: Name concrete mechanisms, numbers, thresholds, clauses, or actionable steps a viewer would actually SAVE (e.g., "60-day auto-renewal window", "uncapped indemnity", "40Hz stereo focus block"). ZERO empty hype clichés ("dusty textbook", "before the ink dries", "game-changer", "unlock your potential", "seamless experience") and NEVER mention or teach how to pronounce "SentAIent".
 - ZERO unverified promo claims ("free signup", "sign up free", "free trial", "for free", "$0", "guaranteed").
 - ZERO ellipsis ("..." or "…").
 - COMPLETE THOUGHT MANDATE: "title" MUST be a grammatically complete, punchy thought under 44 characters — NEVER leave a dangling adjective, modifier, verb, or preposition (FORBIDDEN example: "Endless swiping never replaced real-world human").
@@ -682,6 +683,7 @@ Return ONLY valid JSON:
               generationConfig: {
                 responseMimeType: 'application/json',
                 temperature: 0.7,
+                ...(!/lite/i.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
               },
             }),
           }

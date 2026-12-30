@@ -628,6 +628,69 @@ export function summarizeConversions(conversions = []) {
 }
 
 /**
+ * Queries conversion events from BOTH the site Supabase project (where
+ * analytics-ingest.js and stripe-webhook.js write analytics_events) and the
+ * AutoPilot Supabase project, deduplicating across targets and tolerating
+ * missing tables on either project.
+ */
+export async function fetchSupabaseConversionEvents({
+  env = process.env,
+  supabaseFactory = createClient,
+} = {}) {
+  const candidates = [];
+  const addCandidate = (url, key) => {
+    const cleanUrl = String(url || '').trim().replace(/\/+$/, '');
+    const cleanKey = String(key || '').trim();
+    if (!cleanUrl || !cleanKey || /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(cleanUrl)) {
+      return;
+    }
+    if (candidates.some((c) => c.url === cleanUrl)) return;
+    candidates.push({ url: cleanUrl, key: cleanKey });
+  };
+
+  // 1. Primary site Supabase (where stripe-webhook.js & analytics-ingest.js write analytics_events)
+  addCandidate(
+    env.SUPABASE_URL || env.VITE_SUPABASE_URL,
+    env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY
+  );
+  // 2. AutoPilot Supabase fallback / secondary
+  addCandidate(
+    env.AUTOPILOT_LIBRARY_SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co',
+    env.SUPABASE_SECRET_KEY ||
+      env.SUPABASE_SERVICE_ROLE_KEY ||
+      env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+      env.SUPABASE_PUBLISHABLE_KEY ||
+      env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      env.VITE_SUPABASE_ANON_KEY
+  );
+
+  const seen = new Set();
+  const merged = [];
+  for (const cfg of candidates) {
+    try {
+      const sb = supabaseFactory(cfg.url, cfg.key);
+      const { data, error } = await sb
+        .from('analytics_events')
+        .select('event_type,payload,created_at')
+        .in('event_type', CONVERSION_EVENT_TYPES)
+        .order('created_at', { ascending: false })
+        .limit(500);
+      if (error || !Array.isArray(data)) continue;
+      for (const row of data) {
+        const sid = row?.payload?.stripeSessionId || row?.payload?.sessionId || '';
+        const dedupeKey = `${row?.event_type || ''}|${row?.created_at || ''}|${sid}`;
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        merged.push(row);
+      }
+    } catch {
+      // Tolerate missing analytics_events table on one project
+    }
+  }
+  return merged;
+}
+
+/**
  * Computes an autonomous UCB1 multi-armed bandit optimization policy over
  * formats, visual archetypes, hook frameworks, brands, platforms, and Pacific posting hours.
  */
@@ -1377,29 +1440,7 @@ async function main() {
     console.log(`[PerformanceEval] Synced analytics columns to Supabase autopilot_content: ${dbStats.updated} updated.`);
   }
 
-  let conversions = [];
-  const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co';
-  const sbKey =
-    process.env.SUPABASE_SECRET_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY;
-  if (sbUrl && sbKey && !sbUrl.includes('dummy.supabase.co')) {
-    try {
-      const sb = createClient(sbUrl, sbKey);
-      const { data } = await sb
-        .from('analytics_events')
-        .select('event_type,payload,created_at')
-        .in('event_type', CONVERSION_EVENT_TYPES)
-        .order('created_at', { ascending: false })
-        .limit(500);
-      if (Array.isArray(data)) conversions = data;
-    } catch {
-      // Optional table
-    }
-  }
+  const conversions = await fetchSupabaseConversionEvents({ env: process.env });
 
   const calibration = calibrateProjections({
     publishedEntries: entries,

@@ -142,53 +142,117 @@ async function callGeminiJson(parts, apiKey, temperature = 0.2, timeoutMs = 4500
   return null;
 }
 
-async function synthesizeGeminiWavDataUrl(spokenText, languageName, voiceName, apiKey) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 55000);
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `Speak fluently in ${languageName} with warm, natural human prosody and relaxed pacing without adding extra words:\n\n${spokenText}`,
-                },
-              ],
-            },
-          ],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceName || 'Laomedeia' } },
-            },
-          },
-        }),
-      }
-    );
-    if (!res.ok) return null;
-    const data = await res.json().catch(() => null);
-    const audioPart = (data?.candidates?.[0]?.content?.parts || []).find((p) => p?.inlineData?.data);
-    if (!audioPart?.inlineData?.data) return null;
+const GEMINI_TTS_MODELS = [
+  'gemini-3.8-flash-tts',
+  'gemini-3.1-flash-tts-preview',
+  'gemini-2.5-flash-preview-tts',
+];
 
-    const mime = audioPart.inlineData.mimeType || 'audio/L16;rate=24000';
-    const rawBuf = Buffer.from(audioPart.inlineData.data, 'base64');
-    const isRiff = rawBuf.length > 12 && rawBuf.slice(0, 4).toString('ascii') === 'RIFF';
-    const srMatch = String(mime).match(/rate=(\d+)/i);
-    const sampleRate = srMatch ? parseInt(srMatch[1], 10) : 24000;
-    const wavBuf = !isRiff ? buildWavFromPcm(rawBuf, sampleRate) : rawBuf;
-    return `data:audio/wav;base64,${wavBuf.toString('base64')}`;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+const BRAND_PRONUNCIATION_RULES = [
+  { term: 'sentaient.com/contangoquant', spoken: 'sentient dot com, slash Contango Quant' },
+  { term: 'sentaient.com/fantasyquant', spoken: 'sentient dot com, slash Fantasy Quant' },
+  { term: 'sentaient.com/legaleagle', spoken: 'sentient dot com, slash Legal Eagle' },
+  { term: 'sentaient.com/mindwave', spoken: 'sentient dot com, slash Mind Wave' },
+  { term: 'sentaient.com/icebreaker', spoken: 'sentient dot com, slash Icebreaker' },
+  { term: 'sentaient.com/autopilot', spoken: 'sentient dot com, slash AutoPilot' },
+  { term: 'sentaient.com/interstellar', spoken: 'sentient dot com, slash Interstellar' },
+  { term: 'sentaient.com/lightspeed', spoken: 'sentient dot com, slash Light Speed' },
+  { term: 'sentaient.com/sphinx', spoken: 'sentient dot com, slash Sphinx' },
+  { term: 'sentaient.com/maya', spoken: 'sentient dot com, slash Maya' },
+  { term: 'sentaient.com/elevate', spoken: 'sentient dot com, slash Elevate' },
+  { term: 'sentaient.com/liquid', spoken: 'sentient dot com, slash Liquid' },
+  { term: 'sentaient.com/matrix', spoken: 'sentient dot com, slash Matrix' },
+  { term: 'sentaient.com/pyramid', spoken: 'sentient dot com, slash Pyramid' },
+  { term: 'sentAIent.com', spoken: 'sentient dot com' },
+  { term: 'sentAIent.ai', spoken: 'sentient dot A I' },
+  { term: 'sentAIent', spoken: 'sentient' },
+  { term: 'ContangoQuant', spoken: 'Contango Quant' },
+  { term: 'contangoquant', spoken: 'Contango Quant' },
+  { term: 'FantasyQuant', spoken: 'Fantasy Quant' },
+  { term: 'LegalEagle', spoken: 'Legal Eagle' },
+  { term: 'MindWave', spoken: 'Mind Wave' },
+  { term: 'LightSpeed', spoken: 'Light Speed' },
+];
+
+function applyBrandPronunciation(text) {
+  let out = String(text || '');
+  const ordered = [...BRAND_PRONUNCIATION_RULES].sort((a, b) => b.term.length - a.term.length);
+  for (const rule of ordered) {
+    const escaped = rule.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'gi'), rule.spoken);
   }
+  out = out.replace(/sentient dot com\/([A-Za-z0-9_-]+)/gi, (_, slug) => {
+    return `sentient dot com, slash ${String(slug).replace(/[-_]+/g, ' ')}`;
+  });
+  return out;
+}
+
+function isPlausibleSpeechDuration(text, durationSec) {
+  const dur = Number(durationSec);
+  if (!Number.isFinite(dur) || dur <= 0) return false;
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+  if (words === 0) return false;
+  if (words >= 8) {
+    return dur >= Math.max(1.5, words / 4.5) && dur <= Math.max(7.5, words / 1.15 + 3.0);
+  }
+  return dur >= 0.6 && dur <= 10.0;
+}
+
+async function synthesizeGeminiWavDataUrl(spokenText, languageName, voiceName, apiKey) {
+  const cleanText = applyBrandPronunciation(spokenText);
+  if (!cleanText.trim()) return null;
+  for (const model of GEMINI_TTS_MODELS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    text: cleanText,
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceName || 'Laomedeia' } },
+              },
+            },
+          }),
+        }
+      );
+      if (!res.ok) continue;
+      const data = await res.json().catch(() => null);
+      const audioPart = (data?.candidates?.[0]?.content?.parts || []).find((p) => p?.inlineData?.data);
+      if (!audioPart?.inlineData?.data) continue;
+
+      const mime = audioPart.inlineData.mimeType || 'audio/L16;rate=24000';
+      const rawBuf = Buffer.from(audioPart.inlineData.data, 'base64');
+      const isRiff = rawBuf.length > 12 && rawBuf.slice(0, 4).toString('ascii') === 'RIFF';
+      const srMatch = String(mime).match(/rate=(\d+)/i);
+      const sampleRate = srMatch ? parseInt(srMatch[1], 10) : 24000;
+      const pcmBytes = isRiff ? Math.max(0, rawBuf.length - 44) : rawBuf.length;
+      const estDurationSec = pcmBytes / (sampleRate * 2);
+      if (!isPlausibleSpeechDuration(cleanText, estDurationSec)) continue;
+      const wavBuf = !isRiff ? buildWavFromPcm(rawBuf, sampleRate) : rawBuf;
+      return `data:audio/wav;base64,${wavBuf.toString('base64')}`;
+    } catch {
+      continue;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
 }
 
 exports.handler = async (event) => {

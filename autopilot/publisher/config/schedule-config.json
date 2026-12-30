@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2026-12-28T04:20:29.073Z",
+  "updatedAt": "2026-12-28T20:12:44.717Z",
   "enabled": true,
   "timezone": "America/Los_Angeles",
   "daytimeWindow": {
@@ -23,7 +23,7 @@
     "sat",
     "sun"
   ],
-  "slotToleranceMinutes": 14,
+  "slotToleranceMinutes": 15,
   "maxPostsPer24h": 24,
   "minCooldownMinutes": 25,
   "platformSafeLimits": {

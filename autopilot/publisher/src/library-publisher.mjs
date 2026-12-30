@@ -17,6 +17,7 @@ import {
 } from './editorial-studio.mjs';
 import { generatePostVisualArt } from './visual-art-generator.mjs';
 import { runVisualQualityGate } from './visual-qa.mjs';
+import { runAudioQualityGate } from './audio-qa.mjs';
 import { publishCampaign } from './upload-post-client.mjs';
 import { extractLiveUrlsFromResults } from './direct-publishers.mjs';
 import { buildTrackingUrl } from './utm.mjs';
@@ -1566,7 +1567,7 @@ async function main() {
     }
     const dynamicHeroPaths = artResult.paths || [];
 
-    const renderWithDirection = async (dir) => {
+    const renderWithDirection = async (dir, { preferredTtsModel = null } = {}) => {
       let baseMedia;
       let storyBeatPngPath = null;
       if (dir.postFormat === 'editorial_carousel') {
@@ -1608,6 +1609,8 @@ async function main() {
           outDir,
           includeVoiceover: creativeControls.includeReelVoiceover !== false,
           voiceName: creativeControls.voicePersona || 'Aoede',
+          preferredTtsModel,
+          burnCaptions: true,
         });
         storyBeatPngPath = res.storyBeatPngPath || null;
         baseMedia = {
@@ -1618,10 +1621,11 @@ async function main() {
           squareVideoPath: null,
           carouselPaths: [],
           durationSec: res.durationSec,
+          voiceoverDurationSec: res.voiceoverDurationSec || 0,
           avatarRenderMode: `product_demo_reel:${dir.archetypeId}`,
           backgroundSource: artResult.source,
           backgroundAsset: res.backgroundAsset || null,
-          captionsBurned: false,
+          captionsBurned: res.captionsBurned === true,
           musicDucked: false,
           usedFallbackAudio: !res.hasVoiceover,
         };
@@ -1637,6 +1641,8 @@ async function main() {
           outDir,
           includeVoiceover: creativeControls.includeReelVoiceover !== false,
           voiceName: creativeControls.voicePersona || 'Aoede',
+          preferredTtsModel,
+          burnCaptions: true,
         });
         storyBeatPngPath = res.storyBeatPngPath || null;
         baseMedia = {
@@ -1647,10 +1653,11 @@ async function main() {
           squareVideoPath: null,
           carouselPaths: [],
           durationSec: res.durationSec,
+          voiceoverDurationSec: res.voiceoverDurationSec || 0,
           avatarRenderMode: `editorial_reel:${dir.archetypeId}`,
           backgroundSource: artResult.source,
           backgroundAsset: res.backgroundAsset || null,
-          captionsBurned: false,
+          captionsBurned: res.captionsBurned === true,
           musicDucked: false,
           usedFallbackAudio: !res.hasVoiceover,
         };
@@ -1699,10 +1706,14 @@ async function main() {
           outDir,
           includeVoiceover: creativeControls.includeReelVoiceover !== false,
           voiceName: creativeControls.voicePersona || 'Aoede',
+          preferredTtsModel,
+          burnCaptions: true,
         });
         storyBeatPngPath = reelRes.storyBeatPngPath || storyBeatPngPath;
         baseMedia.videoPath = reelRes.videoPath;
         baseMedia.durationSec = reelRes.durationSec;
+        baseMedia.voiceoverDurationSec = reelRes.voiceoverDurationSec || 0;
+        baseMedia.captionsBurned = reelRes.captionsBurned === true;
         baseMedia.usedFallbackAudio = !reelRes.hasVoiceover;
       }
 
@@ -1816,6 +1827,60 @@ async function main() {
       qaBlockedErrors.push(reason);
       continue;
     }
+
+    // Hard-blocking Pre-Publish Audio & Transcript QA Gate for every voiced Reel
+    if (media.videoPath && fs.existsSync(media.videoPath) && !media.usedFallbackAudio) {
+      let audioQa = await runAudioQualityGate({
+        videoPath: media.videoPath,
+        expectedScript: creative.voiceoverScript,
+        expectedAudioDurationSec: media.voiceoverDurationSec || 0,
+        brandName: brandMeta.name,
+        geminiApiKey: args.skipLlm ? null : process.env.GEMINI_API_KEY,
+        skipLlm: args.skipLlm,
+      });
+      if (!audioQa.passed) {
+        console.warn(`[AudioQA] FAILED on first pass (${audioQa.blockingIssues.join(' | ')}); retrying Reel with gemini-2.5-flash-preview-tts...`);
+        qaRetryHistory.push({
+          stage: 'audio_qa_retry',
+          fromScore: audioQa.score,
+          reason: audioQa.blockingIssues.slice(0, 2).join(' | ').slice(0, 160),
+        });
+        try {
+          media = await renderWithDirection(direction, { preferredTtsModel: 'gemini-2.5-flash-preview-tts' });
+          audioQa = await runAudioQualityGate({
+            videoPath: media.videoPath,
+            expectedScript: creative.voiceoverScript,
+            expectedAudioDurationSec: media.voiceoverDurationSec || 0,
+            brandName: brandMeta.name,
+            geminiApiKey: args.skipLlm ? null : process.env.GEMINI_API_KEY,
+            skipLlm: args.skipLlm,
+          });
+        } catch (retryErr) {
+          audioQa = {
+            passed: false,
+            score: 0,
+            mp4DurationSec: 0,
+            transcript: '',
+            blockingIssues: [`Audio QA retry render failed: ${retryErr?.message || retryErr}`],
+          };
+        }
+        if (!audioQa.passed) {
+          console.warn(`[AudioQA] HARD-BLOCKED broken Reel; downgraded to verified visual post so zero broken audio ships live. (${audioQa.blockingIssues.join(' | ')})`);
+          qaRetryHistory.push({
+            stage: 'audio_qa_downgrade',
+            reason: audioQa.blockingIssues.slice(0, 2).join(' | ').slice(0, 160),
+          });
+          media.videoPath = null;
+          media.instagramPlacements = Array.from(
+            new Set([
+              ...(Array.isArray(media.instagramPlacements) ? media.instagramPlacements.filter((p) => p !== 'reel') : []),
+              'post',
+            ])
+          );
+        }
+      }
+    }
+
     const cardPath = media.cardPath;
 
     // Double safety belt: verify brand-content integrity on final directed copy before any publish
@@ -1900,7 +1965,7 @@ async function main() {
       qaScore: qaReport?.score ?? null,
       useTrialReel,
       trialGraduationStrategy,
-      crosspostStaggerMs: effectiveDryRun ? 0 : 15000,
+      crosspostStaggerMs: effectiveDryRun ? 0 : 30000,
       allowedInstagramAccountPlacements: safeCeilingCheck.allowedInstagramAccountPlacements,
     };
 

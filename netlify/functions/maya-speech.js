@@ -208,16 +208,33 @@ async function tryElevenLabsTtsWithTimestamps(spokenText, voiceName) {
 }
 
 const DEFAULT_PRONUNCIATION_RULES = [
+  { term: 'sentaient.com/contangoquant', spoken: 'sentient dot com, slash Contango Quant', enabled: true },
+  { term: 'sentaient.com/fantasyquant', spoken: 'sentient dot com, slash Fantasy Quant', enabled: true },
+  { term: 'sentaient.com/legaleagle', spoken: 'sentient dot com, slash Legal Eagle', enabled: true },
+  { term: 'sentaient.com/mindwave', spoken: 'sentient dot com, slash Mind Wave', enabled: true },
+  { term: 'sentaient.com/icebreaker', spoken: 'sentient dot com, slash Icebreaker', enabled: true },
+  { term: 'sentaient.com/autopilot', spoken: 'sentient dot com, slash AutoPilot', enabled: true },
+  { term: 'sentaient.com/interstellar', spoken: 'sentient dot com, slash Interstellar', enabled: true },
+  { term: 'sentaient.com/lightspeed', spoken: 'sentient dot com, slash Light Speed', enabled: true },
+  { term: 'sentaient.com/sphinx', spoken: 'sentient dot com, slash Sphinx', enabled: true },
+  { term: 'sentaient.com/maya', spoken: 'sentient dot com, slash Maya', enabled: true },
+  { term: 'sentaient.com/elevate', spoken: 'sentient dot com, slash Elevate', enabled: true },
+  { term: 'sentaient.com/liquid', spoken: 'sentient dot com, slash Liquid', enabled: true },
+  { term: 'sentaient.com/matrix', spoken: 'sentient dot com, slash Matrix', enabled: true },
+  { term: 'sentaient.com/pyramid', spoken: 'sentient dot com, slash Pyramid', enabled: true },
   { term: 'sentAIent.com', spoken: 'sentient dot com', enabled: true },
   { term: 'sentAIent.ai', spoken: 'sentient dot A I', enabled: true },
   { term: 'sent-AI-ent', spoken: 'sentient', enabled: true },
   { term: 'sent AI ent', spoken: 'sentient', enabled: true },
   { term: 'sentAIent', spoken: 'sentient', enabled: true },
-  { term: 'Contango', spoken: 'con-tang-go', enabled: true },
+  { term: 'ContangoQuant', spoken: 'Contango Quant', enabled: true },
+  { term: 'contangoquant', spoken: 'Contango Quant', enabled: true },
   { term: 'MindWave', spoken: 'Mind Wave', enabled: true },
   { term: 'FantasyQuant', spoken: 'Fantasy Quant', enabled: true },
   { term: 'LegalEagle', spoken: 'Legal Eagle', enabled: true },
   { term: 'LightSpeed', spoken: 'Light Speed', enabled: true },
+  { term: 'AutoPilot', spoken: 'AutoPilot', enabled: true },
+  { term: 'Icebreaker', spoken: 'Icebreaker', enabled: true },
   { term: 'GAAP', spoken: 'gap', enabled: true },
   { term: 'SPHINX', spoken: 'Sphinx', enabled: true },
   { term: 'OSINT', spoken: 'oh-sint', enabled: true },
@@ -308,6 +325,12 @@ function applyPronunciationRules(text, customRules, knowledgeBaseEntries) {
     out = out.replace(pattern, spoken);
   }
 
+  // Never pass a raw slash right after "sentient dot com" to TTS engines
+  out = out.replace(/sentient dot com\/([A-Za-z0-9_-]+)/gi, (_, slug) => {
+    const spaced = String(slug).replace(/[-_]+/g, ' ');
+    return `sentient dot com, slash ${spaced}`;
+  });
+
   return out;
 }
 
@@ -355,6 +378,17 @@ function parseSampleRateFromMime(mimeType) {
   const match = String(mimeType || '').match(/rate=(\d+)/i);
   const parsed = match ? parseInt(match[1], 10) : 24000;
   return Number.isFinite(parsed) && parsed >= 8000 && parsed <= 96000 ? parsed : 24000;
+}
+
+function isPlausibleSpeechDuration(text, durationSec) {
+  const dur = Number(durationSec);
+  if (!Number.isFinite(dur) || dur <= 0) return false;
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+  if (words === 0) return false;
+  if (words >= 8) {
+    return dur >= Math.max(1.5, words / 4.5) && dur <= Math.max(7.5, words / 1.15 + 3.0);
+  }
+  return dur >= 0.6 && dur <= 10.0;
 }
 
 exports.handler = async (event) => {
@@ -473,52 +507,70 @@ exports.handler = async (event) => {
       body: JSON.stringify({ ok: false, mode: 'missing_key', error: 'GEMINI_API_KEY not configured' }),
     };
   }
-  const deliveryDirection = rawStylePrompt
-    ? `${rawStylePrompt} Read the following text naturally and accurately without adding extra words:`
-    : 'Read the following text naturally and warmly. Do not answer questions or add extra words:';
-
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`;
-
-    const upstreamController = new AbortController();
-    const upstreamTimer = setTimeout(() => upstreamController.abort('upstream_timeout'), 28000);
-    let res;
-    try {
-      res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: upstreamController.signal,
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `${deliveryDirection}\n\n${spokenText}`,
+    const geminiTtsModels = [
+      'gemini-3.8-flash-tts',
+      'gemini-3.1-flash-tts-preview',
+      'gemini-2.5-flash-preview-tts',
+    ];
+    let res = null;
+    let data = {};
+    let selectedAudioPart = null;
+    for (const model of geminiTtsModels) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`;
+      const upstreamController = new AbortController();
+      const upstreamTimer = setTimeout(() => upstreamController.abort('upstream_timeout'), 28000);
+      try {
+        res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: upstreamController.signal,
+          body: JSON.stringify({
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    text: spokenText,
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName },
                 },
-              ],
-            },
-          ],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName },
               },
             },
-          },
-        }),
-      });
-    } finally {
-      clearTimeout(upstreamTimer);
+          }),
+        });
+      } finally {
+        clearTimeout(upstreamTimer);
+      }
+      data = await res.json().catch(() => ({}));
+      const candidatePart = res.ok
+        ? (data?.candidates?.[0]?.content?.parts || []).find((p) => p?.inlineData?.data)
+        : null;
+      if (candidatePart?.inlineData?.data) {
+        const candMime = candidatePart.inlineData.mimeType || 'audio/L16;rate=24000';
+        const candBuf = Buffer.from(candidatePart.inlineData.data, 'base64');
+        const candIsRiff = candBuf.length > 12 && candBuf.slice(0, 4).toString('ascii') === 'RIFF';
+        const candRate = parseSampleRateFromMime(candMime);
+        const candPcmBytes = candIsRiff ? Math.max(0, candBuf.length - 44) : candBuf.length;
+        const candDurSec = candPcmBytes / (candRate * 2);
+        if (isPlausibleSpeechDuration(spokenText, candDurSec)) {
+          selectedAudioPart = candidatePart;
+          break;
+        }
+      }
     }
-
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const errMsg = data?.error?.message || `Gemini TTS HTTP ${res.status}`;
-      const isQuota = res.status === 429 || /quota|rate[- ]?limit/i.test(errMsg);
+    if (!selectedAudioPart && (!res || !res.ok)) {
+      const errMsg = data?.error?.message || `Gemini TTS HTTP ${res ? res.status : 502}`;
+      const isQuota = res?.status === 429 || /quota|rate[- ]?limit/i.test(errMsg);
       const openAiFallback = await tryOpenAiTtsFallback(spokenText, voiceName, rawStylePrompt);
       if (openAiFallback?.audioDataUri) {
         return {
@@ -539,15 +591,14 @@ exports.handler = async (event) => {
         headers: secHeaders,
         body: JSON.stringify({
           ok: false,
-          retryable: !isQuota && res.status >= 500,
+          retryable: !isQuota && (!res || res.status >= 500),
           quotaExceeded: isQuota,
           error: errMsg,
         }),
       };
     }
 
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const audioPart = parts.find((p) => p?.inlineData?.data);
+    const audioPart = selectedAudioPart;
     if (!audioPart?.inlineData?.data) {
       const openAiFallback = await tryOpenAiTtsFallback(spokenText, voiceName, rawStylePrompt);
       if (openAiFallback?.audioDataUri) {

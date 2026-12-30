@@ -7,6 +7,7 @@ import ffprobeStatic from 'ffprobe-static';
 import * as googleTTS from 'google-tts-api';
 import { applyPronunciationRules } from './maya-avatars.mjs';
 import { resolveLanguage } from './localization.mjs';
+import { LEAKED_AUDIO_INSTRUCTION_RE } from './audio-qa.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -77,63 +78,111 @@ export async function probeAudioDuration(audioPath, fallbackSec = 14) {
   return fallbackSec;
 }
 
-async function tryGeminiNeuralTts({ spokenText, voiceName, voiceStylePrompt, language, outWavPath, apiKey }) {
-  if (!apiKey) return null;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort('gemini_tts_timeout'), 18000);
-  try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`;
-    const langInstruction = language?.code && language.code !== 'en'
-      ? `Speak fluently in ${language.label}. `
-      : '';
-    const direction = voiceStylePrompt
-      ? `${langInstruction}${voiceStylePrompt} Deliver this with warm, human conversational prosody: add brief natural breaths at punctuation, vary pitch inflection organically on key emphasis words, avoid robotic or rushed monotone delivery, and read the exact script cleanly without adding extra words:`
-      : `${langInstruction}Deliver this with warm, grounded human conversational prosody: add natural micro-pauses at punctuation, crisp articulation, organic pitch emphasis, and relaxed broadcast pacing without adding extra words:`;
+export const GEMINI_TTS_MODELS = [
+  'gemini-3.8-flash-tts',
+  'gemini-3.1-flash-tts-preview',
+  'gemini-2.5-flash-preview-tts',
+];
 
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: `${direction}\n\n${spokenText}` }] }],
-        generationConfig: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: voiceName || 'Aoede' },
-            },
-          },
+/**
+ * Builds a clean Gemini TTS request payload with ONLY spoken script text.
+ * Never prepend stage directions or pronunciation hints into contents[0].parts[0].text,
+ * because Gemini 3.8 Flash TTS reads them aloud verbatim (and rejects systemInstruction with 400).
+ */
+export function buildGeminiTtsPayload({ spokenText, voiceName = 'Aoede' }) {
+  return {
+    contents: [{ role: 'user', parts: [{ text: String(spokenText || '').trim() }] }],
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: {
+        voiceConfig: {
+          prebuiltVoiceConfig: { voiceName: voiceName || 'Aoede' },
         },
-      }),
-    });
+      },
+    },
+  };
+}
 
-    if (!res.ok) {
-      console.warn(`[MayaVoice] Gemini TTS HTTP ${res.status}; falling back to secondary voice provider.`);
-      return null;
-    }
-    const data = await res.json().catch(() => null);
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const audioPart = parts.find((p) => p?.inlineData?.data);
-    if (!audioPart?.inlineData?.data) return null;
-
-    const rawMime = audioPart.inlineData.mimeType || 'audio/L16;rate=24000';
-    const rawBuffer = Buffer.from(audioPart.inlineData.data, 'base64');
-    const hasRiffHeader = rawBuffer.length > 12 && rawBuffer.slice(0, 4).toString('ascii') === 'RIFF';
-    const wavBuffer =
-      !hasRiffHeader && (rawMime.includes('L16') || rawMime.includes('pcm') || rawMime === 'audio/wav')
-        ? buildWavFromPcm(rawBuffer, parseSampleRateFromMime(rawMime), 1, 16)
-        : rawBuffer;
-
-    fs.writeFileSync(outWavPath, wavBuffer);
-    const durationSec = await probeAudioDuration(outWavPath, 14);
-    return { audioPath: outWavPath, durationSec, provider: `gemini_tts:${voiceName || 'Aoede'}`, usedFallbackAudio: false };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+/**
+ * Rejects truncated or duplicated/hallucinated TTS clips by checking audio duration
+ * against spoken word count.
+ */
+export function isPlausibleSpeechDuration({ spokenText, durationSec }) {
+  const dur = Number(durationSec);
+  if (!Number.isFinite(dur) || dur <= 0) return false;
+  const words = String(spokenText || '').trim().split(/\s+/).filter(Boolean).length;
+  if (words === 0) return false;
+  if (words >= 8) {
+    const minDur = Math.max(1.5, words / 4.5);
+    const maxDur = Math.max(7.5, words / 1.15 + 3.0);
+    return dur >= minDur && dur <= maxDur;
   }
+  return dur >= 0.6 && dur <= 10.0;
+}
+
+async function tryGeminiNeuralTts({ spokenText, voiceName, outWavPath, apiKey, preferredModel = null }) {
+  if (!apiKey) return null;
+  const cleanSpoken = String(spokenText || '').trim();
+  if (!cleanSpoken) return null;
+  const wordCount = cleanSpoken.split(/\s+/).filter(Boolean).length;
+  const modelOrder = preferredModel && GEMINI_TTS_MODELS.includes(preferredModel)
+    ? [preferredModel, ...GEMINI_TTS_MODELS.filter((m) => m !== preferredModel)]
+    : GEMINI_TTS_MODELS;
+
+  for (const model of modelOrder) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort('gemini_tts_timeout'), 30000);
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify(buildGeminiTtsPayload({ spokenText: cleanSpoken, voiceName })),
+      });
+
+      if (!res.ok) {
+        console.warn(`[MayaVoice] Gemini TTS (${model}) HTTP ${res.status}; trying next neural model.`);
+        continue;
+      }
+      const data = await res.json().catch(() => null);
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const audioPart = parts.find((p) => p?.inlineData?.data);
+      if (!audioPart?.inlineData?.data) {
+        console.warn(`[MayaVoice] Gemini TTS (${model}) returned no inline audio; trying next neural model.`);
+        continue;
+      }
+
+      const rawMime = audioPart.inlineData.mimeType || 'audio/L16;rate=24000';
+      const rawBuffer = Buffer.from(audioPart.inlineData.data, 'base64');
+      const hasRiffHeader = rawBuffer.length > 12 && rawBuffer.slice(0, 4).toString('ascii') === 'RIFF';
+      const wavBuffer =
+        !hasRiffHeader && (rawMime.includes('L16') || rawMime.includes('pcm') || rawMime === 'audio/wav')
+          ? buildWavFromPcm(rawBuffer, parseSampleRateFromMime(rawMime), 1, 16)
+          : rawBuffer;
+
+      fs.writeFileSync(outWavPath, wavBuffer);
+      const durationSec = await probeAudioDuration(outWavPath, 14);
+      if (!isPlausibleSpeechDuration({ spokenText: cleanSpoken, durationSec })) {
+        console.warn(`[MayaVoice] Gemini TTS (${model}) anomalous duration ${durationSec}s for ${wordCount} words; trying next neural model.`);
+        try { fs.unlinkSync(outWavPath); } catch { /* ignore */ }
+        continue;
+      }
+      return {
+        audioPath: outWavPath,
+        durationSec,
+        provider: `gemini_tts:${model}:${voiceName || 'Aoede'}`,
+        usedFallbackAudio: false,
+      };
+    } catch (err) {
+      console.warn(`[MayaVoice] Gemini TTS (${model}) error: ${err?.message || err}; trying next neural model.`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
 }
 
 async function tryOpenAiTts({ spokenText, voiceName, outMp3Path, apiKey }) {
@@ -160,7 +209,7 @@ async function tryOpenAiTts({ spokenText, voiceName, outMp3Path, apiKey }) {
       }),
     });
     if (!res.ok) {
-      console.warn(`[MayaVoice] Gemini TTS HTTP ${res.status}; falling back to secondary voice provider.`);
+      console.warn(`[MayaVoice] OpenAI TTS HTTP ${res.status}; falling back to secondary voice provider.`);
       return null;
     }
     const buf = Buffer.from(await res.arrayBuffer());
@@ -186,7 +235,7 @@ async function tryGoogleTranslateTts({ spokenText, language, outMp3Path }) {
     const buffers = chunks.map((c) => Buffer.from(c.base64, 'base64'));
     fs.writeFileSync(outMp3Path, Buffer.concat(buffers));
     const durationSec = await probeAudioDuration(outMp3Path, 14);
-    return { audioPath: outMp3Path, durationSec, provider: 'google_tts', usedFallbackAudio: false };
+    return { audioPath: outMp3Path, durationSec, provider: 'google_tts', usedFallbackAudio: true, isRoboticFallback: true };
   } catch {
     return null;
   }
@@ -248,9 +297,17 @@ export async function synthesizeSpeechSegment({
   geminiApiKey = process.env.GEMINI_API_KEY,
   openAiApiKey = process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY,
   fallbackDurationSec = 12,
+  allowRoboticFallback = false,
+  preferredModel = null,
 }) {
   const language = typeof lang === 'string' ? resolveLanguage(lang) : resolveLanguage(lang?.code);
-  const spokenText = applyPronunciationRules(String(text || '').replace(/\[[^\]]+\]/g, ' ').replace(/\s+/g, ' ').trim());
+  const rawNormalized = String(text || '').replace(/\[[^\]]+\]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (LEAKED_AUDIO_INSTRUCTION_RE.test(rawNormalized)) {
+    const match = rawNormalized.match(LEAKED_AUDIO_INSTRUCTION_RE);
+    console.error(`[MayaVoice] BLOCKED leaked instruction/pronunciation commentary in TTS input ("${match?.[0] || 'instruction'}").`);
+    return buildSilentFallback({ outM4aPath: `${outBasePath}.m4a`, durationSec: fallbackDurationSec });
+  }
+  const spokenText = applyPronunciationRules(rawNormalized);
 
   const finalizeSynth = async (hit) => {
     if (!hit || hit.usedFallbackAudio) return hit;
@@ -273,6 +330,7 @@ export async function synthesizeSpeechSegment({
     language,
     outWavPath: `${outBasePath}.wav`,
     apiKey: geminiApiKey,
+    preferredModel,
   });
   if (geminiHit) return finalizeSynth(geminiHit);
 
@@ -284,12 +342,16 @@ export async function synthesizeSpeechSegment({
   });
   if (openAiHit) return finalizeSynth(openAiHit);
 
-  const googleHit = await tryGoogleTranslateTts({
-    spokenText,
-    language,
-    outMp3Path: `${outBasePath}.mp3`,
-  });
-  if (googleHit) return finalizeSynth(googleHit);
+  if (allowRoboticFallback) {
+    const googleHit = await tryGoogleTranslateTts({
+      spokenText,
+      language,
+      outMp3Path: `${outBasePath}.mp3`,
+    });
+    if (googleHit) return finalizeSynth(googleHit);
+  } else {
+    console.warn('[MayaVoice] ERROR: All neural TTS providers failed; refusing robotic Google Translate fallback and emitting clean silent track instead.');
+  }
 
   return buildSilentFallback({ outM4aPath: `${outBasePath}.m4a`, durationSec: fallbackDurationSec });
 }

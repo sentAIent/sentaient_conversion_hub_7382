@@ -797,7 +797,7 @@ export function MayaLauncherButton({
       ...computeLauncherPositionStyle(cfg, {
         isMinimized,
         isMobile,
-        baseZIndex: cfg.zIndex || 95,
+        baseZIndex: Math.max(9991, Number(cfg.zIndex) || 9991),
         dragPos,
       }),
       ...(style || {}),
@@ -1106,6 +1106,9 @@ export function MayaLauncherButton({
 
   if (anchorEl && !isMinimized) {
     return createPortal(node, anchorEl);
+  }
+  if (typeof document !== 'undefined' && computedStyle?.position === 'fixed') {
+    return createPortal(node, document.body);
   }
   return node;
 }
@@ -3802,7 +3805,7 @@ export default function AskMayaConcierge({
     }
   };
 
-  return (
+  const conciergeNode = (
     <div
       onClick={
         !embedded && !isMiniView
@@ -6890,4 +6893,8 @@ export default function AskMayaConcierge({
       )}
     </div>
   );
+
+  return !embedded && typeof document !== 'undefined'
+    ? createPortal(conciergeNode, document.body)
+    : conciergeNode;
 }

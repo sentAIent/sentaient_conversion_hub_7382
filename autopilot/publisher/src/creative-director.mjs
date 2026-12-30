@@ -1,11 +1,17 @@
 import { sanitizeLibraryCopy } from './library-publisher.mjs';
 import { loadBrandCreativeDna } from './editorial-studio.mjs';
-import { enforceCmoGuardrails, auditCompleteThought } from './cmo-guardrails.mjs';
+import {
+  enforceCmoGuardrails,
+  auditCompleteThought,
+  AI_SLOP_CLICHE_PATTERNS,
+  scoreContentValueDensity,
+} from './cmo-guardrails.mjs';
 import { buildTrackingUrl } from './utm.mjs';
 import {
   stripLinksForPlatform,
   buildFirstCommentText,
   getBrandCommentKeyword,
+  appendAutopilotCaptionDisclosure,
 } from './platform-growth-rules.mjs';
 
 export const HOOK_FRAMEWORKS = [
@@ -18,9 +24,9 @@ export const HOOK_FRAMEWORKS = [
 ];
 
 export const GEMINI_CREATIVE_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.8-flash',
+  'gemini-3-flash-preview',
   'gemini-flash-latest',
+  'gemini-3.5-flash-lite',
 ];
 
 function selectHookFramework({ seed = 0, optimizationPolicy = null, forceExplore = false } = {}) {
@@ -98,66 +104,89 @@ const BRAND_SHORT_EYEBROWS = {
 
 const BRAND_CONTRASTS = {
   fantasyquant: {
-    oldWay: 'Chasing consensus player projections with the crowd.',
-    newWay: 'Modeling ownership leverage and tournament math.',
+    oldWay: 'Most players chase consensus projections with the crowd.',
+    newWay: 'Model ownership leverage and win with tournament math.',
   },
   lightspeed: {
-    oldWay: 'Waiting for alerts after a zero-day hits prod.',
-    newWay: 'Autonomous runtime defense blocking exploits early.',
+    oldWay: 'Legacy teams wait for alerts after exploits hit prod.',
+    newWay: 'Autonomous runtime defense blocks exploits early.',
   },
   mindwave: {
-    oldWay: 'Generic background playlists that drift your focus.',
-    newWay: 'Synced audio-visual acoustics tuned for calm flow.',
+    oldWay: 'Generic background playlists drift your focus fast.',
+    newWay: 'Synced audio-visual soundscapes lock in calm flow.',
   },
   interstellar: {
-    oldWay: 'Heavy desktop installs just to test space tactics.',
-    newWay: 'Real-time 3D orbital strategy right in your browser.',
+    oldWay: 'Heavy desktop installs block quick space matches.',
+    newWay: 'Command 3D orbital strategy right inside your browser.',
   },
   legaleagle: {
-    oldWay: 'Manual clause redlines slowing every deal cycle.',
-    newWay: 'Instant clause-by-clause risk scans in seconds.',
+    oldWay: 'Manual clause redlines slow down every deal cycle.',
+    newWay: 'Instant clause-by-clause risk scans finish in seconds.',
   },
   icebreaker: {
-    oldWay: 'Endless swiping and cold feeds that never meet IRL.',
-    newWay: 'Authentic real-world discovery built for presence.',
+    oldWay: 'Endless swiping never creates real-world chemistry.',
+    newWay: 'Meet real people nearby with zero awkward cold opens.',
   },
   sphinx: {
-    oldWay: 'Static dashboards surfacing threats hours too late.',
-    newWay: 'Continuous risk telemetry with instant containment.',
+    oldWay: 'Static dashboards surface urgent threats too late.',
+    newWay: 'Live hazard radar flags emergencies before impact.',
   },
   elevate: {
-    oldWay: 'Floaty arcade snow games with zero survival tension.',
-    newWay: 'Alaskan spines, 400ft cliff drops & whiteout carving.',
+    oldWay: 'Floaty arcade snow games lack real survival stakes.',
+    newWay: 'Carve Alaskan spines with 400ft drops and whiteouts.',
   },
   maya: {
-    oldWay: 'Static text chatbots that lose visitor attention.',
-    newWay: 'Expressive 3D AI concierge guiding users live.',
+    oldWay: 'Static text chatbots lose high-intent visitors fast.',
+    newWay: 'Expressive 3D voice assistants guide visitors live.',
   },
   autopilot: {
-    oldWay: 'Generic templated posts disconnected from brand.',
-    newWay: 'Rule-governed editorial campaigns across channels.',
+    oldWay: 'Generic templated posts erode audience trust fast.',
+    newWay: 'Rule-governed editorial campaigns run every channel.',
   },
   liquid: {
-    oldWay: 'Lagging spreadsheets hiding liquidity exposure.',
-    newWay: 'Live multi-market execution telemetry on demand.',
+    oldWay: 'Lagging spreadsheets hide live liquidity exposure.',
+    newWay: 'Track multi-market cash flow and risk in real time.',
   },
   contangoquant: {
-    oldWay: 'Guessing roll yield from delayed commodity charts.',
-    newWay: 'Structured term-curve and volatility intelligence.',
+    oldWay: 'Delayed commodity charts force guesses on roll yield.',
+    newWay: 'Read futures curves and volatility regimes clearly.',
   },
   matrix: {
-    oldWay: 'Disconnected single-prompt scripts with no memory.',
-    newWay: 'Visual multi-agent workflows built to ship fast.',
+    oldWay: 'Single-prompt scripts forget context on every run.',
+    newWay: 'Orchestrate visual multi-agent coding flows together.',
   },
   pyramid: {
-    oldWay: 'Slow manual validation before testing new ideas.',
-    newWay: 'Autonomous opportunity discovery and launch loops.',
+    oldWay: 'Slow manual validation delays every product launch.',
+    newWay: 'Automate opportunity testing and venture launch loops.',
   },
   sentaient: {
-    oldWay: 'Stitching together bloated, unrelated AI tools.',
-    newWay: 'One unified ecosystem of focused AI web apps.',
+    oldWay: 'Teams stitch together bloated, unrelated AI tools.',
+    newWay: 'Run one focused suite of browser-native AI web apps.',
   },
 };
+
+function dedupeBodyAgainstLead(bodyText = '', leadTexts = []) {
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 36);
+  const leadKeys = new Set();
+  for (const lt of leadTexts) {
+    for (const part of String(lt || '').split(/(?<=[.!?])\s+|\n+/)) {
+      const k = norm(part);
+      if (k.length >= 16) leadKeys.add(k);
+    }
+  }
+  const sentences = (String(bodyText || '').match(/[^.!?]+[.!?]+/g) || [String(bodyText || '')])
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const seen = new Set(leadKeys);
+  const kept = [];
+  for (const s of sentences) {
+    const k = norm(s);
+    if (k.length >= 16 && seen.has(k)) continue;
+    if (k.length >= 16) seen.add(k);
+    kept.push(s);
+  }
+  return kept.join(' ').trim();
+}
 
 function stripMarkdownAndEllipsis(text) {
   return String(text || '')
@@ -362,6 +391,59 @@ function buildCleanVerifiedCta(brandMeta, brandProfile) {
   return clean || `Explore ${brandMeta?.name || 'SentAIent'}`;
 }
 
+const LEAKED_STAGE_DIRECTION_RE = /\b(pronounce|prosody|micro[- ]?pauses|broadcast pacing|without adding extra words|read the following|sen[- ]?shunt)\b/i;
+
+/**
+ * Builds a concise, complete spoken voiceover script that ALWAYS preserves
+ * the closing brand CTA and avoids mid-sentence truncation.
+ */
+export function buildCleanVoiceoverScript({
+  coverHeadline,
+  subheadline,
+  benefitLine = '',
+  brandName = 'SentAIent',
+  shortDomain = 'sentaient.com',
+  maxChars = 310,
+} = {}) {
+  const cleanBrand = String(brandName || 'SentAIent').trim();
+  const cleanDomain = String(shortDomain || 'sentaient.com').replace(/^https?:\/\//, '').replace(/\/+$/, '').trim();
+  const cta = `Explore ${cleanBrand} now at ${cleanDomain}.`;
+  const leadBudget = Math.max(40, maxChars - cta.length - 1);
+
+  const rawParts = [coverHeadline, subheadline, benefitLine]
+    .map((p) => sanitizeCreativeText(p).replace(/[.!?]+$/g, '').trim())
+    .filter((p) => p.length >= 6);
+
+  const deduped = [];
+  const seen = new Set();
+  for (const part of rawParts) {
+    const key = part.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!key || seen.has(key)) continue;
+    if (deduped.some((existing) => existing.toLowerCase().includes(part.toLowerCase()))) continue;
+    seen.add(key);
+    deduped.push(ensureTerminalPunctuation(part));
+  }
+
+  const chosen = [];
+  let used = 0;
+  for (const sentence of deduped) {
+    const nextLen = used === 0 ? sentence.length : used + 1 + sentence.length;
+    if (nextLen <= leadBudget) {
+      chosen.push(sentence);
+      used = nextLen;
+    }
+  }
+
+  if (chosen.length === 0 && deduped.length > 0) {
+    const trimmedLead = completeSentenceTrim(deduped[0], leadBudget, { requirePeriod: true });
+    if (trimmedLead && trimmedLead.length <= leadBudget) {
+      chosen.push(trimmedLead);
+    }
+  }
+
+  return [...chosen, cta].join(' ').replace(/\s+/g, ' ').trim();
+}
+
 /**
  * Deterministic zero-LLM creative direction fallback that guarantees complete sentences,
  * zero ellipsis, sharp cover headlines, structured 5-slide carousels, and platform-native copy.
@@ -523,11 +605,14 @@ export function buildDeterministicCreativePackage({
   }
 
   const closingCta = buildCleanVerifiedCta(brandMeta, brandProfile);
-  const voiceoverScript = completeSentenceTrim(
-    `${coverHeadline}. ${subheadline} ${slides[1].newWay} Explore ${brandName} now at ${shortDomain}.`,
-    260,
-    { requirePeriod: true }
-  );
+  const voiceoverScript = buildCleanVoiceoverScript({
+    coverHeadline,
+    subheadline,
+    benefitLine: slides[1]?.newWay || '',
+    brandName,
+    shortDomain,
+    maxChars: 310,
+  });
 
   const hookSeed = [...`${brandId}:${rawTitle}:${runId || ''}`].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
   const hookStyle = selectHookFramework({
@@ -574,10 +659,6 @@ export function buildDeterministicCreativePackage({
   const commentKw = getBrandCommentKeyword(brandId);
 
   const tags = (brandMeta?.hashtags || ['#SentAIent', '#AI']).slice(0, 5).join(' ');
-  const igBody = paragraphs.length >= 2
-    ? completeSentenceTrim(paragraphs.slice(0, 2).join(' '), 360, { requirePeriod: true })
-    : completeSentenceTrim(rawBody, 320, { requirePeriod: true });
-
   const igLeadMap = {
     pattern_interrupt: `${coverHeadline}.`,
     costly_mistake: `Most teams still get stuck here: ${slides[1].oldWay}`,
@@ -588,19 +669,31 @@ export function buildDeterministicCreativePackage({
   };
   const igLead = igLeadMap[hookStyle] || `${coverHeadline}.`;
 
-  const igCaption = stripLinksForPlatform(
-    [
-      igLead,
-      '',
-      subheadline,
-      '',
-      igBody,
-      '',
-      `Save this post and comment "${commentKw}" and we'll send the direct link — or tap the link in bio.`,
-      '',
-      tags,
-    ].join('\n'),
-    { platform: 'instagram', brandName, brandId }
+  const rawIgBody = paragraphs.length >= 2
+    ? completeSentenceTrim(paragraphs.slice(0, 2).join(' '), 360, { requirePeriod: true })
+    : completeSentenceTrim(rawBody, 320, { requirePeriod: true });
+  const igBody = dedupeBodyAgainstLead(rawIgBody, [coverHeadline, subheadline, igLead]);
+  const igBullets = (Array.isArray(brandDna?.featureBenefits) ? brandDna.featureBenefits : [])
+    .filter(Boolean)
+    .slice(0, 3)
+    .map((b) => `• ${String(b).replace(/\.+$/, '').trim()}`);
+
+  const igCaption = appendAutopilotCaptionDisclosure(
+    stripLinksForPlatform(
+      [
+        igLead,
+        '',
+        subheadline,
+        ...(igBody ? ['', igBody] : []),
+        ...(igBullets.length >= 2 ? ['', `What you get with ${brandName}:`, ...igBullets] : []),
+        '',
+        `Save this breakdown and comment "${commentKw}" — we'll DM you the direct link (or tap the link in bio).`,
+        '',
+        tags,
+      ].join('\n'),
+      { platform: 'instagram', brandName, brandId }
+    ),
+    { platform: 'instagram' }
   );
 
   // Rotate 4 distinct LinkedIn narrative formats deterministically so LinkedIn NEVER repeats "Old way / New way" boilerplate!
@@ -624,20 +717,20 @@ export function buildDeterministicCreativePackage({
       tags,
     ].join('\n');
   } else if (liStyle === 'story_hook') {
+    const liBodyDeduped = dedupeBodyAgainstLead(completeSentenceTrim(rawBody, 480, { requirePeriod: true }), [coverHeadline, subheadline]);
     liCaptionRaw = [
       `${subheadline}`,
-      '',
-      completeSentenceTrim(rawBody, 480, { requirePeriod: true }),
+      ...(liBodyDeduped ? ['', liBodyDeduped] : []),
       '',
       `How is your team handling ${benefitsList[0] ? benefitsList[0].toLowerCase() : 'this workflow'} today?`,
       '',
       tags,
     ].join('\n');
   } else if (liStyle === 'contrarian_take') {
+    const liBodyDeduped = dedupeBodyAgainstLead(completeSentenceTrim(rawBody, 460, { requirePeriod: true }), [coverHeadline, subheadline, slides[1].oldWay]);
     liCaptionRaw = [
       `Hot take: ${slides[1].oldWay}`,
-      '',
-      completeSentenceTrim(rawBody, 460, { requirePeriod: true }),
+      ...(liBodyDeduped ? ['', liBodyDeduped] : []),
       '',
       `Built inside ${brandName} — ${benefitsList[1] || subheadline}`,
       '',
@@ -646,6 +739,7 @@ export function buildDeterministicCreativePackage({
       tags,
     ].join('\n');
   } else {
+    const liBodyDeduped = dedupeBodyAgainstLead(completeSentenceTrim(rawBody, 380, { requirePeriod: true }), [coverHeadline, subheadline, slides[1].oldWay, slides[1].newWay]);
     liCaptionRaw = [
       `${coverHeadline}.`,
       '',
@@ -653,29 +747,34 @@ export function buildDeterministicCreativePackage({
       '',
       `Before: ${slides[1].oldWay}`,
       `With ${brandName}: ${slides[1].newWay}`,
+      ...(liBodyDeduped ? ['', liBodyDeduped] : []),
       '',
-      completeSentenceTrim(rawBody, 380, { requirePeriod: true }),
-      '',
-      `Would you switch your current workflow to this?`,
+      `Would you switch your current workflow over today?`,
       '',
       tags,
     ].join('\n');
   }
-  const liCaption = stripLinksForPlatform(liCaptionRaw, { platform: 'linkedin', brandName, brandId });
+  const liCaption = appendAutopilotCaptionDisclosure(
+    stripLinksForPlatform(liCaptionRaw, { platform: 'linkedin', brandName, brandId }),
+    { platform: 'linkedin' }
+  );
 
-  const fbCaption = stripLinksForPlatform(
-    [
-      coverHeadline,
-      '',
-      subheadline,
-      '',
-      completeSentenceTrim(rawBody, 280, { requirePeriod: true }),
-      '',
-      `What's your take — would you try ${brandName} for this?`,
-      '',
-      tags,
-    ].join('\n'),
-    { platform: 'facebook', brandName, brandId }
+  const fbBodyDeduped = dedupeBodyAgainstLead(completeSentenceTrim(rawBody, 280, { requirePeriod: true }), [coverHeadline, subheadline]);
+  const fbCaption = appendAutopilotCaptionDisclosure(
+    stripLinksForPlatform(
+      [
+        coverHeadline,
+        '',
+        subheadline,
+        ...(fbBodyDeduped ? ['', fbBodyDeduped] : []),
+        '',
+        `What's your take — would you run ${brandName} in your workflow?`,
+        '',
+        tags,
+      ].join('\n'),
+      { platform: 'facebook', brandName, brandId }
+    ),
+    { platform: 'facebook' }
   );
 
   const tgCaption = [
@@ -785,7 +884,23 @@ function validateAndMergeLlmPackage(llmObj, fallback, brandMeta) {
     },
   ];
 
-  const voiceoverScript = pickSentence(llmObj.voiceoverScript, fallback.voiceoverScript, 270);
+  const rawLlmVo = sanitizeCreativeText(llmObj.voiceoverScript || '');
+  const voWordCount = rawLlmVo.split(/\s+/).filter(Boolean).length;
+  const brandMentionRe = new RegExp(
+    brandMeta?.id === 'sentaient' ? '\\bsentai?ent\\b' : brandName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    'i'
+  );
+  const hasSlopInVo = AI_SLOP_CLICHE_PATTERNS.some((re) => re.test(rawLlmVo));
+  const llmVoWithPunct = rawLlmVo ? ensureTerminalPunctuation(rawLlmVo) : '';
+  const llmVoValid =
+    voWordCount >= 18 &&
+    rawLlmVo.length <= 340 &&
+    !hasBadEllipsis(llmObj.voiceoverScript) &&
+    !LEAKED_STAGE_DIRECTION_RE.test(rawLlmVo) &&
+    !hasSlopInVo &&
+    brandMentionRe.test(rawLlmVo) &&
+    auditCompleteThought(llmVoWithPunct, { requireTerminalPunctuation: true }).valid;
+  const voiceoverScript = llmVoValid ? llmVoWithPunct : fallback.voiceoverScript;
   const igHook = sanitizeLibraryCopy(llmObj?.captions?.instagram || '').trim();
   const liPost = sanitizeLibraryCopy(llmObj?.captions?.linkedin || '').trim();
 
@@ -966,25 +1081,34 @@ export async function directCreativePackage({
     captions: {
       ...pkg.captions,
       instagram: trimHashtags(
-        stripLinksForPlatform(pkg.captions?.instagram, {
-          platform: 'instagram',
-          brandName: brandMeta?.name || 'SentAIent',
-          brandId: brandMeta?.id || 'sentaient',
-        })
+        appendAutopilotCaptionDisclosure(
+          stripLinksForPlatform(pkg.captions?.instagram, {
+            platform: 'instagram',
+            brandName: brandMeta?.name || 'SentAIent',
+            brandId: brandMeta?.id || 'sentaient',
+          }),
+          { platform: 'instagram' }
+        )
       ),
       linkedin: trimHashtags(
-        stripLinksForPlatform(pkg.captions?.linkedin, {
-          platform: 'linkedin',
-          brandName: brandMeta?.name || 'SentAIent',
-          brandId: brandMeta?.id || 'sentaient',
-        })
+        appendAutopilotCaptionDisclosure(
+          stripLinksForPlatform(pkg.captions?.linkedin, {
+            platform: 'linkedin',
+            brandName: brandMeta?.name || 'SentAIent',
+            brandId: brandMeta?.id || 'sentaient',
+          }),
+          { platform: 'linkedin' }
+        )
       ),
       facebook: trimHashtags(
-        stripLinksForPlatform(pkg.captions?.facebook, {
-          platform: 'facebook',
-          brandName: brandMeta?.name || 'SentAIent',
-          brandId: brandMeta?.id || 'sentaient',
-        })
+        appendAutopilotCaptionDisclosure(
+          stripLinksForPlatform(pkg.captions?.facebook, {
+            platform: 'facebook',
+            brandName: brandMeta?.name || 'SentAIent',
+            brandId: brandMeta?.id || 'sentaient',
+          }),
+          { platform: 'facebook' }
+        )
       ),
       x: trimHashtags(pkg.captions?.x),
     },
@@ -1077,17 +1201,25 @@ STRICT NON-NEGOTIABLE CHIEF MARKETING OFFICER (CMO) RULES:
   - Slide 0: { kicker: "WHAT YOU GET", headline (<=32 chars, no period), body (1-2 complete plain-English sentences, <=130 chars) }
   - Slide 1: { kicker: "OLD VS NEW", headline (<=32 chars, no period), oldWay (<=58 chars complete sentence), newWay (<=58 chars complete sentence), body (<=88 chars complete sentence) }
   - Slide 2: { kicker: "WHY IT WINS", headline (<=32 chars, no period), body (<=125 chars complete sentence), takeaway (<=70 chars crisp closer) }
-- "voiceoverScript": 32-44 spoken words for a 14-second Reel, plain English, ending cleanly with brand URL.
-- "captions": { "instagram": ZERO URLs allowed in the body — lead with conversational human value, include spacing, benefits, a save prompt, and end with Comment "${getBrandCommentKeyword(brandMeta?.id)}" for the direct link (or link in bio) + up to ${maxHashtags} hashtags; "linkedin": write in THIS EXACT narrative style (${chosenLiPromptStyle}), ZERO URLs in the main body (the tracked link goes in the first comment automatically), end with a sharp discussion question + "Link in the comments below." + up to ${maxHashtags} hashtags }.
+- "voiceoverScript": 30 to 48 spoken words for a high-value 3-beat Reel (12-16s): Beat 1 = sharp costly mistake or counterintuitive hook; Beat 2 = 2-3 concrete, specific, save-worthy facts/clauses/steps/numbers; Beat 3 = how ${brandMeta?.name || 'SentAIent'} solves it + clean closing CTA "Explore ${brandMeta?.name || 'SentAIent'} at ${(brandMeta?.webUrl || 'https://sentaient.com').replace(/^https?:\/\//, '').replace(/\/+$/, '')}." NEVER mention, teach, or spell out how to pronounce "SentAIent" or any brand name!
+- "captions": { "instagram": ZERO URLs allowed in the body — lead with concrete teachable value in line 1 (NEVER "Spotlight from..."), use clean spacing + 3 crisp bullet takeaways, include a save prompt, and end with Comment "${getBrandCommentKeyword(brandMeta?.id)}" for the direct link (or link in bio) + up to ${maxHashtags} hashtags; "linkedin": write in THIS EXACT narrative style (${chosenLiPromptStyle}), ZERO URLs in the main body (the tracked link goes in the first comment automatically), end with a sharp discussion question + "Link in the comments below." + up to ${maxHashtags} hashtags }.
+- ZERO AI-SLOP CLICHÉS: NEVER use "dusty textbook exercise", "before the ink dries", "pivot from reactive", "shatters your bottom line", "game-changer", "unlock your potential", "seamless experience", "in today's fast-paced world", or "would you run this workflow". Every sentence must deliver concrete, teachable value viewers hit Save for.
+- NEVER explain, joke about, or educate viewers on how to pronounce "SentAIent".
 - NEVER use robotic template openers like "The costly mistake holding teams back: ignoring ...", "STOP scrolling if you care about ...", or "3-second playbook for ...".
+- AI-CONTENT COMPLIANCE: NEVER claim AI-assisted content is "100% human-made", "no AI used", a "real customer photo", "unedited live news footage", or certified legal/medical/financial advice / guaranteed returns.
 
 Return ONLY valid JSON matching this schema:
 {"eyebrow":"","coverHeadline":"","accentPhrase":"","subheadline":"","heroStat":{"value":"","label":""},"featureBenefits":["","",""],"slides":[{"kicker":"","headline":"","body":""},{"kicker":"","headline":"","oldWay":"","newWay":"","body":""},{"kicker":"","headline":"","body":"","takeaway":""}],"voiceoverScript":"","captions":{"instagram":"","linkedin":""}}`;
 
-  for (const model of GEMINI_CREATIVE_MODELS) {
+  const callCreativeModel = async (model, userPrompt) => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort('creative_director_timeout'), 22000);
+    const timer = setTimeout(() => controller.abort('creative_director_timeout'), 24000);
     try {
+      const genConfig = {
+        responseMimeType: 'application/json',
+        temperature,
+        ...(!/lite/i.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      };
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -1095,26 +1227,44 @@ Return ONLY valid JSON matching this schema:
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
           body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              temperature,
-            },
+            contents: [{ parts: [{ text: userPrompt }] }],
+            generationConfig: genConfig,
           }),
         }
       );
-      if (!res.ok) continue;
+      if (!res.ok) return null;
       const data = await res.json().catch(() => null);
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) continue;
-      const parsed = JSON.parse(rawText);
-      const merged = applyCaptionPrefs(validateAndMergeLlmPackage(parsed, fallback, brandMeta));
-      return attachTrace(merged, merged.source || model);
+      if (!rawText) return null;
+      return JSON.parse(rawText);
     } catch {
-      // Try next model or fall back cleanly
+      return null;
     } finally {
       clearTimeout(timer);
     }
+  };
+
+  for (const model of GEMINI_CREATIVE_MODELS) {
+    const parsed = await callCreativeModel(model, prompt);
+    if (!parsed) continue;
+    let bestMerged = applyCaptionPrefs(validateAndMergeLlmPackage(parsed, fallback, brandMeta));
+    let valueCheck = scoreContentValueDensity({ creative: bestMerged, brandMeta });
+
+    // 2-Pass Senior Editor Escalation: rewrite once if value density < 75 or AI-slop detected
+    if (!valueCheck.passed) {
+      const rewritePrompt = `${prompt}\n\nSENIOR EDITOR REJECTION — FIX EVERY ISSUE BELOW AND REWRITE WITH CONCRETE, SAVE-WORTHY SPECIFICS:\n- ${valueCheck.issues.join('\n- ')}\nPREVIOUS DRAFT:\n${JSON.stringify(parsed)}`;
+      const rewritten = await callCreativeModel(model, rewritePrompt);
+      if (rewritten) {
+        const candidateMerged = applyCaptionPrefs(validateAndMergeLlmPackage(rewritten, fallback, brandMeta));
+        const candidateCheck = scoreContentValueDensity({ creative: candidateMerged, brandMeta });
+        if (candidateCheck.score > valueCheck.score) {
+          bestMerged = candidateMerged;
+          valueCheck = candidateCheck;
+        }
+      }
+    }
+
+    return attachTrace({ ...bestMerged, valueDensity: valueCheck }, bestMerged.source || model);
   }
 
   return attachTrace(fallback, 'deterministic_fallback');

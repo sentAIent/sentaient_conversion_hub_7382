@@ -302,8 +302,8 @@ export function auditCmoCreativePackage({ brandId = 'sentaient', brandName = 'Se
     warnings.push(`Only ${validBenefits.length} featureBenefits provided; 3 is ideal for scannable proof.`);
   }
 
-  // 5. Platform-native growth compliance (no raw links in IG/FB/LI bodies, no broken templates)
-  const growthAudit = auditPlatformGrowthCompliance({ captions: creative?.captions || {} });
+  // 5. Platform-native growth & AI-content compliance (no raw links in IG/FB/LI bodies, no broken templates, no deceptive synthetic claims)
+  const growthAudit = auditPlatformGrowthCompliance({ captions: creative?.captions || {}, creative });
   if (!growthAudit.passed) {
     violations.push(...growthAudit.violations);
   }
@@ -504,5 +504,102 @@ export function enforceCmoGuardrails({ creative = {}, brandMeta = {}, dna = {} }
       creative: healed,
       dna,
     }),
+  };
+}
+
+export const AI_SLOP_CLICHE_PATTERNS = [
+  /\bdusty\s+textbook\s+exercise\b/i,
+  /\bpivot\s+from\s+reactive\b/i,
+  /\bshatters?\s+your\s+bottom\s+line\b/i,
+  /\bbefore\s+the\s+ink\s+dries\b/i,
+  /\bin\s+today['’]?s\s+fast[\s-]paced\b/i,
+  /\bunlock\s+your\s+(?:full\s+)?potential\b/i,
+  /\bgame[\s-]?changer\b/i,
+  /\btake\s+your\s+\w+\s+to\s+the\s+next\s+level\b/i,
+  /\bseamless\s+experience\b/i,
+  /\bwould\s+you\s+run\s+this\s+workflow\b/i,
+  /\b(?:how\s+to\s+pronounce|pronounced\s+like|pronunciation\s+of|sen[\s-]shunt)\b/i,
+];
+
+const SPECIFICITY_NUMBER_RE = /\b\d+(?:\.\d+)?(?:[%×x]|hz|ft|s|sec|seconds?|min|minutes?|days?|hours?|k|\+)?\b/i;
+const SPECIFICITY_MECHANISM_RE = /\b(clause|indemnif|auto[- ]?renewal|termination|redline|ip\s+cap|40hz|binaural|gamma|alpha|zero[- ]trust|firewall|api\s+key|monte\s+carlo|ownership|stacking|blizzard|cliff|spine|orbital|slingshot|checklist|step\s*1|first|second|third|3-point|60-day|90-minute|cap\s+liability|mutual\s+indemnity|audit|scan|benchmark|playbook)\b/i;
+
+/**
+ * Scores how concrete, save-worthy, and cliché-free a creative package is (0-100).
+ */
+export function scoreContentValueDensity({ creative = {}, brandMeta = {} } = {}) {
+  const brandName = String(brandMeta?.name || 'SentAIent').trim();
+  const headline = String(creative?.coverHeadline || '').trim();
+  const subheadline = String(creative?.subheadline || '').trim();
+  const vo = String(creative?.voiceoverScript || '').trim();
+  const igCap = String(creative?.captions?.instagram || '').trim();
+  const slidesText = Array.isArray(creative?.slides)
+    ? creative.slides.map((s) => `${s?.headline || ''} ${s?.body || ''} ${s?.oldWay || ''} ${s?.newWay || ''} ${s?.takeaway || ''}`).join(' ')
+    : '';
+  const allCopy = `${headline}\n${subheadline}\n${vo}\n${igCap}\n${slidesText}`;
+
+  const slopMatches = [];
+  for (const re of AI_SLOP_CLICHE_PATTERNS) {
+    const m = allCopy.match(re);
+    if (m) slopMatches.push(m[0]);
+  }
+
+  const issues = [];
+  let score = 40;
+
+  if (SPECIFICITY_NUMBER_RE.test(allCopy)) {
+    score += 15;
+  } else {
+    issues.push('Add concrete numbers, timeframes, or thresholds (e.g., 60-day notice, 3 clauses, 40Hz, 10 seconds).');
+  }
+
+  if (SPECIFICITY_MECHANISM_RE.test(allCopy)) {
+    score += 15;
+  } else {
+    issues.push(`Name specific ${brandName} mechanisms, failure modes, or actionable steps instead of generic hype.`);
+  }
+
+  if (/(^|\n)\s*[•\-*✓✔]\s+/m.test(igCap)) {
+    score += 10;
+  } else {
+    issues.push('Structure Instagram caption takeaways with clean scannable bullet points.');
+  }
+
+  const voWords = vo.split(/\s+/).filter(Boolean).length;
+  const brandMentionRe = new RegExp(
+    brandMeta?.id === 'sentaient' ? '\\bsentai?ent\\b' : brandName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    'i'
+  );
+  const voHasBrand = brandMentionRe.test(vo);
+  const voHasDomain = /\bsentaient\.com/i.test(vo);
+  if (voWords >= 24 && voWords <= 60 && /[.!?]$/.test(vo) && voHasBrand && voHasDomain) {
+    score += 10;
+  } else {
+    issues.push('Tighten voiceoverScript into a 3-beat 24-60 word script naming the brand and sentaient.com CTA.');
+  }
+
+  const thoughtChecks = [
+    auditCompleteThought(headline, { field: 'coverHeadline', isHeadline: true }),
+    auditCompleteThought(subheadline, { field: 'subheadline', requireTerminalPunctuation: true }),
+    auditCompleteThought(vo, { field: 'voiceoverScript', requireTerminalPunctuation: true }),
+  ];
+  const badThoughts = thoughtChecks.flatMap((c) => c.issues || []);
+  if (badThoughts.length === 0) {
+    score += 10;
+  } else {
+    issues.push(...badThoughts.slice(0, 3));
+  }
+
+  if (slopMatches.length > 0) {
+    score -= slopMatches.length * 25;
+    issues.push(`Remove banned AI-slop / pronunciation phrases: ${slopMatches.join(', ')}.`);
+  }
+
+  const finalScore = Math.max(0, Math.min(100, score));
+  return {
+    score: finalScore,
+    passed: finalScore >= 75 && slopMatches.length === 0,
+    slopMatches,
+    issues,
   };
 }

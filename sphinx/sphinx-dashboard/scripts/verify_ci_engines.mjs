@@ -960,6 +960,7 @@ if (!globalThis.CustomEvent) {
     buildSphinxEmbedUrl,
     buildSphinxFullLaunchUrl,
     generateSphinxEmbedSnippets,
+    computeEmbedLayout,
   } = require(path.join(compiledRoot, 'lib/embed/sphinxEmbedConfig.js'));
 
   const parsedEmbed = parseSphinxEmbedParams(
@@ -990,7 +991,86 @@ if (!globalThis.CustomEvent) {
   const snips = generateSphinxEmbedSnippets({ preset: 'weather', mode: 'map', lat: 36.17, lon: -115.14 });
   assert.ok(snips.scriptSnippet.includes('sphinx-embed.js') && snips.scriptSnippet.includes('data-sphinx-preset="weather"'));
   assert.ok(snips.iframeSnippet.includes('/embed/sphinx?') && snips.iframeSnippet.includes('allow="geolocation"'));
-  console.log('[PASS] SphinxEmbedConfig (params, sanitizer, URLs, script/iframe snippets) verified');
+
+  // Dynamic 3-size embed layout calculations (compact / tall / fullscreen)
+  const tallFit = computeEmbedLayout({
+    containerHeight: 900,
+    fixedChromeHeight: 170,
+    tabContentHeight: 320,
+    hostWindowMode: 'tall',
+  });
+  assert.equal(tallFit.hasOverflow, false);
+  assert.ok(tallFit.mapHeight >= 210 && tallFit.mapHeight <= 360, `Expected tall mapHeight in 210..360, got ${tallFit.mapHeight}`);
+
+  const compactFit = computeEmbedLayout({
+    containerHeight: 720,
+    fixedChromeHeight: 170,
+    tabContentHeight: 300,
+    hostWindowMode: 'compact',
+  });
+  assert.equal(compactFit.hasOverflow, false);
+  assert.equal(compactFit.mapHeight, 226);
+
+  const shortOverflow = computeEmbedLayout({
+    containerHeight: 480,
+    fixedChromeHeight: 170,
+    tabContentHeight: 350,
+    hostWindowMode: 'compact',
+  });
+  assert.equal(shortOverflow.hasOverflow, true);
+  assert.ok(shortOverflow.mapHeight >= 150, `Expected short mapHeight >= 150, got ${shortOverflow.mapHeight}`);
+
+  // Full Map / Full Data / Custom drag split modes across all 3 window sizes (compact, tall, fullscreen)
+  for (const wMode of ['compact', 'tall', 'fullscreen']) {
+    const mapFull = computeEmbedLayout({
+      containerHeight: 800,
+      fixedChromeHeight: 200,
+      tabContentHeight: 320,
+      hostWindowMode: wMode,
+      paneMode: 'map_full',
+    });
+    assert.equal(mapFull.mapHeight, 600, `${wMode} map_full must fill full available height`);
+    assert.equal(mapFull.bodyHeight, 0);
+    assert.equal(mapFull.hasOverflow, false);
+    assert.equal(mapFull.effectivePaneMode, 'map_full');
+
+    const dataFull = computeEmbedLayout({
+      containerHeight: 800,
+      fixedChromeHeight: 200,
+      tabContentHeight: 320,
+      hostWindowMode: wMode,
+      paneMode: 'data_full',
+    });
+    assert.equal(dataFull.mapHeight, 0, `${wMode} data_full must collapse map to 0`);
+    assert.equal(dataFull.bodyHeight, 600);
+    assert.equal(dataFull.hasOverflow, false);
+    assert.equal(dataFull.effectivePaneMode, 'data_full');
+  }
+
+  const customHigh = computeEmbedLayout({
+    containerHeight: 800,
+    fixedChromeHeight: 200,
+    tabContentHeight: 320,
+    hostWindowMode: 'tall',
+    paneMode: 'custom',
+    manualSplitRatio: 0.7,
+  });
+  assert.equal(customHigh.mapHeight, 420);
+  assert.equal(customHigh.bodyHeight, 180);
+  assert.equal(customHigh.hasOverflow, true);
+
+  const customLow = computeEmbedLayout({
+    containerHeight: 800,
+    fixedChromeHeight: 200,
+    tabContentHeight: 320,
+    hostWindowMode: 'compact',
+    paneMode: 'custom',
+    manualSplitRatio: 0.25,
+  });
+  assert.equal(customLow.mapHeight, 150);
+  assert.equal(customLow.bodyHeight, 450);
+  assert.equal(customLow.hasOverflow, false);
+  console.log('[PASS] SphinxEmbedConfig (params, sanitizer, URLs, snippets, dynamic 3-size layout + drag/full modes) verified');
 
   // Embedded Chatbot Analytics Engine tests (window.sphinx / window.sphinxAnalytics + MayaConcierge bridge)
   const sentPayloads = [];

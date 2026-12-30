@@ -164,6 +164,18 @@ function getPlatformConfigFields(platform) {
   }
 }
 
+function isLinkedinPersonalTarget(raw) {
+  const s = String(raw || '').trim();
+  return /^(personal|me|self)$/i.test(s) || /^urn:li:person:/i.test(s);
+}
+
+function isLinkedinPersonalPaused(env = process.env, accountsConfig = null) {
+  const raw = String(env.LINKEDIN_PAUSE_PERSONAL || '').trim().toLowerCase();
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  return Boolean(accountsConfig?.globalDefaults?.linkedinPersonalPaused === true);
+}
+
 function getGlobalDefaults(platform, env = process.env, accountsConfig = null) {
   switch (platform) {
     case 'facebook': {
@@ -181,17 +193,30 @@ function getGlobalDefaults(platform, env = process.env, accountsConfig = null) {
     case 'linkedin': {
       const envUrns = parseIdList(env.LINKEDIN_AUTHOR_URN || env.LINKEDIN_ORG_ID || '');
       const cfgUrns = parseIdList(accountsConfig?.globalDefaults?.linkedinAuthorUrns || []);
+      const personalPaused = isLinkedinPersonalPaused(env, accountsConfig);
       const postBoth =
-        String(env.LINKEDIN_POST_BOTH || '').toLowerCase() === 'true' ||
-        Boolean(accountsConfig?.globalDefaults?.linkedinPostBoth) ||
-        (String(env.LINKEDIN_USE_PERSONAL || '').toLowerCase() === 'true' && envUrns.length > 0);
+        !personalPaused &&
+        (String(env.LINKEDIN_POST_BOTH || '').toLowerCase() === 'true' ||
+          Boolean(accountsConfig?.globalDefaults?.linkedinPostBoth) ||
+          (String(env.LINKEDIN_USE_PERSONAL || '').toLowerCase() === 'true' && envUrns.length > 0));
       const base = envUrns.length > 0 ? envUrns : cfgUrns;
       if (postBoth) {
         const hasOrg = base.some((u) => /^urn:li:organization:/i.test(u) || /^\d+$/.test(u));
         const orgDefaults = hasOrg ? [] : ['urn:li:organization:103042291'];
         return Array.from(new Set([...orgDefaults, ...base, 'personal']));
       }
-      return Array.from(new Set(base));
+      const filtered = personalPaused ? base.filter((u) => !isLinkedinPersonalTarget(u)) : base;
+      if (personalPaused && filtered.length === 0) {
+        const orgFallback = String(env.LINKEDIN_ORG_ID || '').trim();
+        return [
+          orgFallback && /^\d+$/.test(orgFallback)
+            ? `urn:li:organization:${orgFallback}`
+            : orgFallback.startsWith('urn:li:organization:')
+              ? orgFallback
+              : 'urn:li:organization:103042291',
+        ];
+      }
+      return Array.from(new Set(filtered));
     }
     case 'telegram':
       return parseIdList(env.TELEGRAM_CHAT_ID || '');
@@ -360,11 +385,23 @@ export function resolveBrandPlatformTargets({
       ? resolveCuratedInstagramHubs({ brandId, contentScore, qaScore, accountsConfig })
       : [];
 
+  const personalPaused = p === 'linkedin' ? isLinkedinPersonalPaused(env, accountsConfig) : false;
+  const linkedinAlsoCrosspost =
+    p === 'linkedin' &&
+    !explicitlyDisabled &&
+    (Boolean(accountsConfig?.globalDefaults?.linkedinAlsoPostToMainOrg === true) ||
+      String(env.AUTOPILOT_LINKEDIN_ALSO_POST_MAIN_ORG || '').trim().toLowerCase() === 'true');
+
   if (hubRoutingEnabled && !explicitlyDisabled) {
     if (curatedHubIds.length > 0 && igGlobalCrosspostRaw !== 'false') {
       const merged = new Set([...targets, ...curatedHubIds]);
       targets = Array.from(merged);
     }
+  } else if (p === 'linkedin' && linkedinAlsoCrosspost && source !== 'global_default' && globalDefaults.length > 0) {
+    const mainOrgTargets = personalPaused
+      ? globalDefaults.filter((t) => !isLinkedinPersonalTarget(t))
+      : globalDefaults;
+    targets = Array.from(new Set([...targets, ...mainOrgTargets]));
   } else if (alsoPostToDefault && source !== 'global_default' && globalDefaults.length > 0) {
     const merged = igAlwaysCrosspost
       ? new Set([...globalDefaults, ...targets])
@@ -372,11 +409,23 @@ export function resolveBrandPlatformTargets({
     targets = Array.from(merged);
   }
 
+  if (p === 'linkedin' && personalPaused) {
+    targets = targets.filter((t) => !isLinkedinPersonalTarget(t));
+    if (targets.length === 0) {
+      const orgDefaults = globalDefaults.filter((t) => !isLinkedinPersonalTarget(t));
+      targets = orgDefaults.length > 0 ? orgDefaults : ['urn:li:organization:103042291'];
+    }
+  }
+
   return {
     targets,
     tokenOverride: tokenOverrideRaw,
     source,
-    alsoPostToDefault: hubRoutingEnabled ? curatedHubIds.length > 0 : alsoPostToDefault,
+    alsoPostToDefault: hubRoutingEnabled
+      ? curatedHubIds.length > 0
+      : p === 'linkedin' && linkedinAlsoCrosspost
+        ? true
+        : alsoPostToDefault,
     curatedHubIds,
   };
 }
