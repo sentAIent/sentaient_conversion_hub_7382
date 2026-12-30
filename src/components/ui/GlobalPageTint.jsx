@@ -897,8 +897,19 @@ export default function GlobalPageTint() {
         headerRectRef.current = null;
       }
 
+      const isAboveTintOverlay = (node) => {
+        if (!node || typeof window === 'undefined') return false;
+        let cur = node;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const z = Number.parseFloat(window.getComputedStyle(cur).zIndex);
+          if (Number.isFinite(z) && z > 9990) return true;
+          cur = cur.parentElement;
+        }
+        return false;
+      };
+
       const mayaTarget = document.querySelector('[data-tint-exempt="ask-maya"]');
-      if (mayaTarget) {
+      if (mayaTarget && !isAboveTintOverlay(mayaTarget)) {
         const mr = mayaTarget.getBoundingClientRect();
         askMayaRectRef.current = {
           left: mr.left,
@@ -916,7 +927,7 @@ export default function GlobalPageTint() {
       );
       for (let i = 0; i < mindwaveTargets.length; i += 1) {
         const el = mindwaveTargets[i];
-        if (!el) continue;
+        if (!el || isAboveTintOverlay(el)) continue;
         const testId = el.getAttribute('data-testid');
         if (
           testId === 'mindwave-embed-window' ||
