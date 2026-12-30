@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { settleEscrowMatch } from '../../services/interstellarEconomy';
 import { notifyInterstellar } from '../../utils/interstellarToast';
+import { speakNeuralVoice, stopNeuralVoice } from '../../services/neuralVoicePlayer';
 
 export const ARENA_ZONES = [
   { id: 'neon_nebula', name: 'Neon Nebula Gladiatorial Ring', hazard: 'Ion clouds scramble missile locks; close quarters only', bg: 'from-fuchsia-950/60 to-purple-950/40', color: '#d946ef' },
@@ -34,26 +35,19 @@ export const PvPArenaStaking = ({ isOpen, onClose, iframeRef, onPurseWon, userId
   const [playerHp, setPlayerHp] = useState(100);
   const [opponentHp, setOpponentHp] = useState(100);
 
-  // Natural Human Voice Announcer
+  useEffect(() => {
+    if (!isOpen) stopNeuralVoice();
+    return () => {
+      stopNeuralVoice();
+    };
+  }, [isOpen]);
+
+  // Neural Voice Announcer (via /api/maya-speech)
   const speakNatural = (text) => {
-    try {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 1.02;
-        utterance.pitch = 1.0; // Natural human pitch, avoiding robotic distortion
-        
-        // Find natural, human-sounding voice
-        const voices = window.speechSynthesis.getVoices();
-        const humanVoice = voices.find(v => 
-          (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Karen') || v.name.includes('Daniel') || v.lang.startsWith('en')) &&
-          !v.name.toLowerCase().includes('robot')
-        );
-        if (humanVoice) utterance.voice = humanVoice;
-        
-        window.speechSynthesis.speak(utterance);
-      }
-    } catch (e) {}
+    speakNeuralVoice(text, {
+      voiceName: 'Algenib',
+      stylePrompt: 'Speak with crisp, commanding sci-fi arena announcer gravitas.',
+    });
   };
 
   const triggerHaptic = async (style = ImpactStyle.Light) => {
