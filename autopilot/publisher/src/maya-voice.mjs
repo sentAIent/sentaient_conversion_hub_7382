@@ -83,22 +83,47 @@ export const GEMINI_TTS_MODELS = [
   'gemini-2.5-flash-preview-tts',
 ];
 
-async function tryGeminiNeuralTts({ spokenText, voiceName, voiceStylePrompt, language, outWavPath, apiKey }) {
+/**
+ * Builds a clean Gemini TTS request payload with ONLY spoken script text.
+ * Never prepend stage directions or pronunciation hints into contents[0].parts[0].text,
+ * because Gemini 3.8 Flash TTS reads them aloud verbatim (and rejects systemInstruction with 400).
+ */
+export function buildGeminiTtsPayload({ spokenText, voiceName = 'Aoede' }) {
+  return {
+    contents: [{ role: 'user', parts: [{ text: String(spokenText || '').trim() }] }],
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: {
+        voiceConfig: {
+          prebuiltVoiceConfig: { voiceName: voiceName || 'Aoede' },
+        },
+      },
+    },
+  };
+}
+
+/**
+ * Rejects truncated or duplicated/hallucinated TTS clips by checking audio duration
+ * against spoken word count.
+ */
+export function isPlausibleSpeechDuration({ spokenText, durationSec }) {
+  const dur = Number(durationSec);
+  if (!Number.isFinite(dur) || dur <= 0) return false;
+  const words = String(spokenText || '').trim().split(/\s+/).filter(Boolean).length;
+  if (words === 0) return false;
+  if (words >= 8) {
+    const minDur = Math.max(1.5, words / 4.5);
+    const maxDur = Math.max(7.5, words / 1.15 + 3.0);
+    return dur >= minDur && dur <= maxDur;
+  }
+  return dur >= 0.6 && dur <= 10.0;
+}
+
+async function tryGeminiNeuralTts({ spokenText, voiceName, outWavPath, apiKey }) {
   if (!apiKey) return null;
-  const langInstruction = language?.code && language.code !== 'en'
-    ? `Speak fluently in ${language.label}. `
-    : '';
-  const pronunciationHints = [];
-  if (/\bsentient\b/i.test(spokenText)) {
-    pronunciationHints.push('Pronounce "sentient" smoothly like the standard English word ("SEN-shunt").');
-  }
-  if (/\bcontango\b/i.test(spokenText)) {
-    pronunciationHints.push('Pronounce "Contango Quant" cleanly as two standard financial words ("con-TANG-go kwahnt").');
-  }
-  const hintStr = pronunciationHints.length > 0 ? ` ${pronunciationHints.join(' ')}` : '';
-  const direction = voiceStylePrompt
-    ? `${langInstruction}${voiceStylePrompt}${hintStr} Deliver this with warm, human conversational prosody: add brief natural breaths at punctuation, vary pitch inflection organically on key emphasis words, avoid robotic or rushed monotone delivery, and read the exact script cleanly without adding extra words:`
-    : `${langInstruction}${hintStr} Deliver this with warm, grounded human conversational prosody: add natural micro-pauses at punctuation, crisp articulation, organic pitch emphasis, and relaxed broadcast pacing without adding extra words:`;
+  const cleanSpoken = String(spokenText || '').trim();
+  if (!cleanSpoken) return null;
+  const wordCount = cleanSpoken.split(/\s+/).filter(Boolean).length;
 
   for (const model of GEMINI_TTS_MODELS) {
     const controller = new AbortController();
@@ -111,17 +136,7 @@ async function tryGeminiNeuralTts({ spokenText, voiceName, voiceStylePrompt, lan
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: `${direction.trim()}\n\n${spokenText}` }] }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName: voiceName || 'Aoede' },
-              },
-            },
-          },
-        }),
+        body: JSON.stringify(buildGeminiTtsPayload({ spokenText: cleanSpoken, voiceName })),
       });
 
       if (!res.ok) {
@@ -146,6 +161,11 @@ async function tryGeminiNeuralTts({ spokenText, voiceName, voiceStylePrompt, lan
 
       fs.writeFileSync(outWavPath, wavBuffer);
       const durationSec = await probeAudioDuration(outWavPath, 14);
+      if (!isPlausibleSpeechDuration({ spokenText: cleanSpoken, durationSec })) {
+        console.warn(`[MayaVoice] Gemini TTS (${model}) anomalous duration ${durationSec}s for ${wordCount} words; trying next neural model.`);
+        try { fs.unlinkSync(outWavPath); } catch { /* ignore */ }
+        continue;
+      }
       return {
         audioPath: outWavPath,
         durationSec,

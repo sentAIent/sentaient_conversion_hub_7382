@@ -187,8 +187,20 @@ function applyBrandPronunciation(text) {
   return out;
 }
 
+function isPlausibleSpeechDuration(text, durationSec) {
+  const dur = Number(durationSec);
+  if (!Number.isFinite(dur) || dur <= 0) return false;
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+  if (words === 0) return false;
+  if (words >= 8) {
+    return dur >= Math.max(1.5, words / 4.5) && dur <= Math.max(7.5, words / 1.15 + 3.0);
+  }
+  return dur >= 0.6 && dur <= 10.0;
+}
+
 async function synthesizeGeminiWavDataUrl(spokenText, languageName, voiceName, apiKey) {
   const cleanText = applyBrandPronunciation(spokenText);
+  if (!cleanText.trim()) return null;
   for (const model of GEMINI_TTS_MODELS) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 30000);
@@ -205,7 +217,7 @@ async function synthesizeGeminiWavDataUrl(spokenText, languageName, voiceName, a
                 role: 'user',
                 parts: [
                   {
-                    text: `Speak fluently in ${languageName} with warm, natural human prosody and relaxed pacing without adding extra words:\n\n${cleanText}`,
+                    text: cleanText,
                   },
                 ],
               },
@@ -229,6 +241,9 @@ async function synthesizeGeminiWavDataUrl(spokenText, languageName, voiceName, a
       const isRiff = rawBuf.length > 12 && rawBuf.slice(0, 4).toString('ascii') === 'RIFF';
       const srMatch = String(mime).match(/rate=(\d+)/i);
       const sampleRate = srMatch ? parseInt(srMatch[1], 10) : 24000;
+      const pcmBytes = isRiff ? Math.max(0, rawBuf.length - 44) : rawBuf.length;
+      const estDurationSec = pcmBytes / (sampleRate * 2);
+      if (!isPlausibleSpeechDuration(cleanText, estDurationSec)) continue;
       const wavBuf = !isRiff ? buildWavFromPcm(rawBuf, sampleRate) : rawBuf;
       return `data:audio/wav;base64,${wavBuf.toString('base64')}`;
     } catch {

@@ -380,6 +380,17 @@ function parseSampleRateFromMime(mimeType) {
   return Number.isFinite(parsed) && parsed >= 8000 && parsed <= 96000 ? parsed : 24000;
 }
 
+function isPlausibleSpeechDuration(text, durationSec) {
+  const dur = Number(durationSec);
+  if (!Number.isFinite(dur) || dur <= 0) return false;
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+  if (words === 0) return false;
+  if (words >= 8) {
+    return dur >= Math.max(1.5, words / 4.5) && dur <= Math.max(7.5, words / 1.15 + 3.0);
+  }
+  return dur >= 0.6 && dur <= 10.0;
+}
+
 exports.handler = async (event) => {
   const secHeaders = getSecurityHeaders(event, { allowPublicEmbeds: true, methods: 'POST, OPTIONS' });
   if (event.httpMethod === 'OPTIONS') {
@@ -496,10 +507,6 @@ exports.handler = async (event) => {
       body: JSON.stringify({ ok: false, mode: 'missing_key', error: 'GEMINI_API_KEY not configured' }),
     };
   }
-  const deliveryDirection = rawStylePrompt
-    ? `${rawStylePrompt} Read the following text naturally and accurately without adding extra words:`
-    : 'Read the following text naturally and warmly. Do not answer questions or add extra words:';
-
   try {
     const geminiTtsModels = [
       'gemini-3.8-flash-tts',
@@ -508,6 +515,7 @@ exports.handler = async (event) => {
     ];
     let res = null;
     let data = {};
+    let selectedAudioPart = null;
     for (const model of geminiTtsModels) {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
         apiKey
@@ -525,7 +533,7 @@ exports.handler = async (event) => {
                 role: 'user',
                 parts: [
                   {
-                    text: `${deliveryDirection}\n\n${spokenText}`,
+                    text: spokenText,
                   },
                 ],
               },
@@ -544,13 +552,25 @@ exports.handler = async (event) => {
         clearTimeout(upstreamTimer);
       }
       data = await res.json().catch(() => ({}));
-      if (res.ok && data?.candidates?.[0]?.content?.parts?.some((p) => p?.inlineData?.data)) {
-        break;
+      const candidatePart = res.ok
+        ? (data?.candidates?.[0]?.content?.parts || []).find((p) => p?.inlineData?.data)
+        : null;
+      if (candidatePart?.inlineData?.data) {
+        const candMime = candidatePart.inlineData.mimeType || 'audio/L16;rate=24000';
+        const candBuf = Buffer.from(candidatePart.inlineData.data, 'base64');
+        const candIsRiff = candBuf.length > 12 && candBuf.slice(0, 4).toString('ascii') === 'RIFF';
+        const candRate = parseSampleRateFromMime(candMime);
+        const candPcmBytes = candIsRiff ? Math.max(0, candBuf.length - 44) : candBuf.length;
+        const candDurSec = candPcmBytes / (candRate * 2);
+        if (isPlausibleSpeechDuration(spokenText, candDurSec)) {
+          selectedAudioPart = candidatePart;
+          break;
+        }
       }
     }
-    if (!res.ok) {
-      const errMsg = data?.error?.message || `Gemini TTS HTTP ${res.status}`;
-      const isQuota = res.status === 429 || /quota|rate[- ]?limit/i.test(errMsg);
+    if (!selectedAudioPart && (!res || !res.ok)) {
+      const errMsg = data?.error?.message || `Gemini TTS HTTP ${res ? res.status : 502}`;
+      const isQuota = res?.status === 429 || /quota|rate[- ]?limit/i.test(errMsg);
       const openAiFallback = await tryOpenAiTtsFallback(spokenText, voiceName, rawStylePrompt);
       if (openAiFallback?.audioDataUri) {
         return {
@@ -571,15 +591,14 @@ exports.handler = async (event) => {
         headers: secHeaders,
         body: JSON.stringify({
           ok: false,
-          retryable: !isQuota && res.status >= 500,
+          retryable: !isQuota && (!res || res.status >= 500),
           quotaExceeded: isQuota,
           error: errMsg,
         }),
       };
     }
 
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const audioPart = parts.find((p) => p?.inlineData?.data);
+    const audioPart = selectedAudioPart;
     if (!audioPart?.inlineData?.data) {
       const openAiFallback = await tryOpenAiTtsFallback(spokenText, voiceName, rawStylePrompt);
       if (openAiFallback?.audioDataUri) {

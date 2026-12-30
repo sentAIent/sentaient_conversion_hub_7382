@@ -386,6 +386,59 @@ function buildCleanVerifiedCta(brandMeta, brandProfile) {
   return clean || `Explore ${brandMeta?.name || 'SentAIent'}`;
 }
 
+const LEAKED_STAGE_DIRECTION_RE = /\b(pronounce|prosody|micro[- ]?pauses|broadcast pacing|without adding extra words|read the following|sen[- ]?shunt)\b/i;
+
+/**
+ * Builds a concise, complete spoken voiceover script that ALWAYS preserves
+ * the closing brand CTA and avoids mid-sentence truncation.
+ */
+export function buildCleanVoiceoverScript({
+  coverHeadline,
+  subheadline,
+  benefitLine = '',
+  brandName = 'SentAIent',
+  shortDomain = 'sentaient.com',
+  maxChars = 240,
+} = {}) {
+  const cleanBrand = String(brandName || 'SentAIent').trim();
+  const cleanDomain = String(shortDomain || 'sentaient.com').replace(/^https?:\/\//, '').replace(/\/+$/, '').trim();
+  const cta = `Explore ${cleanBrand} now at ${cleanDomain}.`;
+  const leadBudget = Math.max(40, maxChars - cta.length - 1);
+
+  const rawParts = [coverHeadline, subheadline, benefitLine]
+    .map((p) => sanitizeCreativeText(p).replace(/[.!?]+$/g, '').trim())
+    .filter((p) => p.length >= 6);
+
+  const deduped = [];
+  const seen = new Set();
+  for (const part of rawParts) {
+    const key = part.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!key || seen.has(key)) continue;
+    if (deduped.some((existing) => existing.toLowerCase().includes(part.toLowerCase()))) continue;
+    seen.add(key);
+    deduped.push(ensureTerminalPunctuation(part));
+  }
+
+  const chosen = [];
+  let used = 0;
+  for (const sentence of deduped) {
+    const nextLen = used === 0 ? sentence.length : used + 1 + sentence.length;
+    if (nextLen <= leadBudget) {
+      chosen.push(sentence);
+      used = nextLen;
+    }
+  }
+
+  if (chosen.length === 0 && deduped.length > 0) {
+    const trimmedLead = completeSentenceTrim(deduped[0], leadBudget, { requirePeriod: true });
+    if (trimmedLead && trimmedLead.length <= leadBudget) {
+      chosen.push(trimmedLead);
+    }
+  }
+
+  return [...chosen, cta].join(' ').replace(/\s+/g, ' ').trim();
+}
+
 /**
  * Deterministic zero-LLM creative direction fallback that guarantees complete sentences,
  * zero ellipsis, sharp cover headlines, structured 5-slide carousels, and platform-native copy.
@@ -547,11 +600,14 @@ export function buildDeterministicCreativePackage({
   }
 
   const closingCta = buildCleanVerifiedCta(brandMeta, brandProfile);
-  const voiceoverScript = completeSentenceTrim(
-    `${coverHeadline}. ${subheadline} ${slides[1].newWay} Explore ${brandName} now at ${shortDomain}.`,
-    260,
-    { requirePeriod: true }
-  );
+  const voiceoverScript = buildCleanVoiceoverScript({
+    coverHeadline,
+    subheadline,
+    benefitLine: slides[1]?.newWay || '',
+    brandName,
+    shortDomain,
+    maxChars: 240,
+  });
 
   const hookSeed = [...`${brandId}:${rawTitle}:${runId || ''}`].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
   const hookStyle = selectHookFramework({
@@ -823,7 +879,20 @@ function validateAndMergeLlmPackage(llmObj, fallback, brandMeta) {
     },
   ];
 
-  const voiceoverScript = pickSentence(llmObj.voiceoverScript, fallback.voiceoverScript, 270);
+  const rawLlmVo = sanitizeCreativeText(llmObj.voiceoverScript || '');
+  const brandMentionRe = new RegExp(
+    brandMeta?.id === 'sentaient' ? '\\bsentai?ent\\b' : brandName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    'i'
+  );
+  const llmVoWithPunct = rawLlmVo ? ensureTerminalPunctuation(rawLlmVo) : '';
+  const llmVoValid =
+    rawLlmVo.length >= 24 &&
+    rawLlmVo.length <= 260 &&
+    !hasBadEllipsis(llmObj.voiceoverScript) &&
+    !LEAKED_STAGE_DIRECTION_RE.test(rawLlmVo) &&
+    brandMentionRe.test(rawLlmVo) &&
+    auditCompleteThought(llmVoWithPunct, { requireTerminalPunctuation: true }).valid;
+  const voiceoverScript = llmVoValid ? llmVoWithPunct : fallback.voiceoverScript;
   const igHook = sanitizeLibraryCopy(llmObj?.captions?.instagram || '').trim();
   const liPost = sanitizeLibraryCopy(llmObj?.captions?.linkedin || '').trim();
 

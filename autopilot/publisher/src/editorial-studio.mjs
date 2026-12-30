@@ -2116,6 +2116,39 @@ export async function renderEditorialCarousel({
 }
 
 /**
+ * Computes safe Reel clip durations so visual duration is always strictly >= audioDurationSec + 1.5s
+ * and `-shortest` (paired with `apad` on real voiceover audio) never clips a spoken word.
+ */
+export function computeReelTiming({
+  audioDurationSec = 0,
+  mode = 'editorial',
+  fade = mode === 'product_demo' ? 0.25 : 0.28,
+} = {}) {
+  const safeVo = Number.isFinite(audioDurationSec) && audioDurationSec > 0 ? audioDurationSec : 0;
+  if (mode === 'product_demo') {
+    const hookDur = 2.5;
+    const endDur = 3.5;
+    const targetEffectiveDur = safeVo > 0
+      ? Math.max(11.5, Math.min(35, Math.ceil((safeVo + 1.5) * 10) / 10))
+      : 11.5;
+    const demoDur = Math.max(6.0, Math.ceil((targetEffectiveDur + fade * 2 - hookDur - endDur) * 100) / 100);
+    const totalDur = Math.round((hookDur + demoDur + endDur - fade * 2) * 100) / 100;
+    const offset1 = Math.round((hookDur - fade) * 100) / 100;
+    const offset2 = Math.round((hookDur + demoDur - fade * 2) * 100) / 100;
+    return { hookDur, demoDur, endDur, fade, totalDur, offset1, offset2 };
+  }
+  const targetDur = safeVo > 0
+    ? Math.max(11, Math.min(35, Math.ceil((safeVo + 1.5) * 10) / 10))
+    : 14.0;
+  const clipDur = Math.ceil(((targetDur + fade * 3) / 4) * 100) / 100;
+  const totalDur = Math.round((clipDur * 4 - fade * 3) * 100) / 100;
+  const offset1 = Math.round((clipDur - fade) * 100) / 100;
+  const offset2 = Math.round((clipDur * 2 - fade * 2) * 100) / 100;
+  const offset3 = Math.round((clipDur * 3 - fade * 3) * 100) / 100;
+  return { totalDur, clipDur, fade, offset1, offset2, offset3 };
+}
+
+/**
  * Renders a 9:16 kinetic editorial motion Reel (12-16s H.264/AAC MP4 with subtle Ken Burns
  * motion + smooth xfade transitions + optional neural voiceover) AND a bespoke 4:5 grid cover.
  */
@@ -2250,7 +2283,7 @@ export async function renderEditorialMotionReel({
 
   let audioPath = null;
   let voiceProvider = null;
-  let totalDur = 14.0;
+  let voDurationSec = 0;
   if (includeVoiceover && creative?.voiceoverScript) {
     try {
       const vo = await synthesizeSpeechSegment({
@@ -2269,24 +2302,26 @@ export async function renderEditorialMotionReel({
         vo.provider !== 'google_tts'
       ) {
         audioPath = vo.audioPath;
-        totalDur = Math.max(11, Math.min(20, vo.durationSec + 1.2));
+        voDurationSec = vo.durationSec;
       }
     } catch {
       audioPath = null;
     }
   }
 
-  const fade = 0.28;
-  const clipDur = Math.round(((totalDur + fade * 3) / 4) * 100) / 100;
+  const { totalDur, clipDur, fade, offset1, offset2, offset3 } = computeReelTiming({
+    audioDurationSec: audioPath ? voDurationSec : 0,
+    mode: 'editorial',
+    fade: 0.28,
+  });
   const fps = 24;
   const framesPerClip = Math.round(clipDur * fps);
-  const offset1 = Math.round((clipDur - fade) * 100) / 100;
-  const offset2 = Math.round((clipDur * 2 - fade * 2) * 100) / 100;
-  const offset3 = Math.round((clipDur * 3 - fade * 3) * 100) / 100;
 
   const videoPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_editorial_reel.mp4`);
   const demoVideoPath = getBrandDemoVideoPath(brandMeta?.id);
   const hasDemoVideo = Boolean(demoVideoPath && fs.existsSync(demoVideoPath) && fs.statSync(demoVideoPath).size > 30000);
+  const audioPadFilter = audioPath ? `;[4:a:0]apad=whole_dur=${totalDur}[aout]` : '';
+  const audioMapTarget = audioPath ? '[aout]' : '4:a:0';
 
   const encodeWithDemo = async () => {
     const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
@@ -2298,7 +2333,7 @@ export async function renderEditorialMotionReel({
       `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
       `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2}[x2]`,
       `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p[vout]`,
-    ].join(';');
+    ].join(';') + audioPadFilter;
 
     const baseInputs = [
       '-y',
@@ -2312,7 +2347,7 @@ export async function renderEditorialMotionReel({
     ];
     const commonOut = [
       '-map', '[vout]',
-      '-map', '4:a:0',
+      '-map', audioMapTarget,
       '-c:v', 'libx264',
       '-preset', 'veryfast',
       '-crf', '22',
@@ -2336,7 +2371,7 @@ export async function renderEditorialMotionReel({
         `[2:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v2]`,
         `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
         `[v0][v1][v2][v3]concat=n=4:v=1:a=0,format=yuv420p[vout]`,
-      ].join(';');
+      ].join(';') + audioPadFilter;
       await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', concatFilter, ...commonOut], { timeout: 180000 });
     }
   };
@@ -2351,7 +2386,7 @@ export async function renderEditorialMotionReel({
       `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
       `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2}[x2]`,
       `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p[vout]`,
-    ].join(';');
+    ].join(';') + audioPadFilter;
 
     const baseInputs = [
       '-y',
@@ -2365,7 +2400,7 @@ export async function renderEditorialMotionReel({
     ];
     const commonOut = [
       '-map', '[vout]',
-      '-map', '4:a:0',
+      '-map', audioMapTarget,
       '-c:v', 'libx264',
       '-preset', 'veryfast',
       '-crf', '21',
@@ -2389,7 +2424,7 @@ export async function renderEditorialMotionReel({
         `[2:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v2]`,
         `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
         `[v0][v1][v2][v3]concat=n=4:v=1:a=0,format=yuv420p[vout]`,
-      ].join(';');
+      ].join(';') + audioPadFilter;
       await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', concatFilter, ...commonOut], { timeout: 180000 });
     }
   };
@@ -2522,6 +2557,7 @@ export async function renderProductDemoReel({
 
   let audioPath = null;
   let voiceProvider = null;
+  let voDurationSec = 0;
   if (includeVoiceover && creative?.voiceoverScript) {
     try {
       const vo = await synthesizeSpeechSegment({
@@ -2540,22 +2576,23 @@ export async function renderProductDemoReel({
         vo.provider !== 'google_tts'
       ) {
         audioPath = vo.audioPath;
+        voDurationSec = vo.durationSec;
       }
     } catch {
       audioPath = null;
     }
   }
 
-  const hookDur = 2.5;
-  const demoDur = 6.0;
-  const endDur = 3.0;
-  const totalDur = hookDur + demoDur + endDur;
-  const fade = 0.25;
+  const { hookDur, demoDur, endDur, fade, totalDur, offset1, offset2 } = computeReelTiming({
+    audioDurationSec: audioPath ? voDurationSec : 0,
+    mode: 'product_demo',
+    fade: 0.25,
+  });
   const fps = 24;
   const hookFrames = Math.round(hookDur * fps);
   const endFrames = Math.round(endDur * fps);
-  const offset1 = Math.round((hookDur - fade) * 100) / 100;
-  const offset2 = Math.round((hookDur + demoDur - fade * 2) * 100) / 100;
+  const audioPadFilter = audioPath ? `;[3:a:0]apad=whole_dur=${totalDur}[aout]` : '';
+  const audioMapTarget = audioPath ? '[aout]' : '3:a:0';
 
   const videoPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_product_demo_reel.mp4`);
   const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
@@ -2565,7 +2602,7 @@ export async function renderProductDemoReel({
     `[2:v]${streamPrep},trim=duration=${endDur},setpts=PTS-STARTPTS[v2]`,
     `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
     `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2},format=yuv420p[vout]`,
-  ].join(';');
+  ].join(';') + audioPadFilter;
 
   const baseInputs = [
     '-y',
@@ -2578,7 +2615,7 @@ export async function renderProductDemoReel({
   ];
   const commonOut = [
     '-map', '[vout]',
-    '-map', '3:a:0',
+    '-map', audioMapTarget,
     '-c:v', 'libx264',
     '-preset', 'veryfast',
     '-crf', '22',
@@ -2602,7 +2639,7 @@ export async function renderProductDemoReel({
         `[1:v]${streamPrep},trim=duration=${demoDur},setpts=PTS-STARTPTS[v1]`,
         `[2:v]${streamPrep},trim=duration=${endDur},setpts=PTS-STARTPTS[v2]`,
         `[v0][v1][v2]concat=n=3:v=1:a=0,format=yuv420p[vout]`,
-      ].join(';');
+      ].join(';') + audioPadFilter;
       await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', concatFilter, ...commonOut], { timeout: 180000 });
     }
   } catch (err) {

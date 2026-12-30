@@ -5173,21 +5173,40 @@ test('applyPronunciationRules pronounces SentAIent and all brand URLs cleanly wi
   assert.equal(unknownSlug.includes('/'), false);
 });
 
-test('synthesizeSpeechSegment tries gemini-3.8-flash-tts first and never falls back to robotic google_tts by default', async () => {
-  const { synthesizeSpeechSegment, GEMINI_TTS_MODELS, buildWavFromPcm } = await import('../src/maya-voice.mjs');
+test('synthesizeSpeechSegment tries gemini-3.8-flash-tts with clean text only, guards duration, and never falls back to google_tts', async () => {
+  const {
+    synthesizeSpeechSegment,
+    GEMINI_TTS_MODELS,
+    buildWavFromPcm,
+    buildGeminiTtsPayload,
+    isPlausibleSpeechDuration,
+  } = await import('../src/maya-voice.mjs');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_tts_test_'));
   const prevFetch = globalThis.fetch;
 
   try {
     assert.equal(GEMINI_TTS_MODELS[0], 'gemini-3.8-flash-tts', 'Fastest neural TTS model must be tried first');
 
-    // Case A: First model succeeds -> returns gemini_tts:gemini-3.8-flash-tts with pronunciation hints
+    const cleanPayload = buildGeminiTtsPayload({
+      spokenText: 'Try Contango Quant live at sentient dot com, slash Contango Quant.',
+      voiceName: 'Charon',
+    });
+    const payloadText = cleanPayload.contents[0].parts[0].text;
+    assert.equal(payloadText, 'Try Contango Quant live at sentient dot com, slash Contango Quant.');
+    assert.equal(/pronounce|prosody|sen-shunt|micro-pauses|broadcast pacing|without adding extra words/i.test(payloadText), false);
+    assert.equal('systemInstruction' in cleanPayload, false, 'Must not send systemInstruction to Gemini 3.8 TTS');
+
+    assert.equal(isPlausibleSpeechDuration({ spokenText: 'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive.', durationSec: 10.5 }), true);
+    assert.equal(isPlausibleSpeechDuration({ spokenText: 'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty.', durationSec: 25.0 }), false, 'Must reject doubled/hallucinated TTS audio');
+    assert.equal(isPlausibleSpeechDuration({ spokenText: 'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty.', durationSec: 2.0 }), false, 'Must reject truncated TTS audio');
+
+    // Case A: First model succeeds with plausible duration -> sends ONLY clean spokenText (zero leaked instructions)
     const seenUrls = [];
-    const seenPrompts = [];
-    const fakePcm = Buffer.alloc(4800, 0);
+    const seenBodies = [];
+    const goodPcm = Buffer.alloc(24000 * 2 * 4, 0); // 4.0s at 24kHz 16-bit mono
     globalThis.fetch = async (url, opts = {}) => {
       seenUrls.push(String(url));
-      seenPrompts.push(String(opts.body || ''));
+      seenBodies.push(String(opts.body || ''));
       if (String(url).includes('gemini-3.8-flash-tts')) {
         return {
           ok: true,
@@ -5195,7 +5214,7 @@ test('synthesizeSpeechSegment tries gemini-3.8-flash-tts first and never falls b
           json: async () => ({
             candidates: [{
               content: {
-                parts: [{ inlineData: { mimeType: 'audio/L16;rate=24000', data: buildWavFromPcm(fakePcm).toString('base64') } }],
+                parts: [{ inlineData: { mimeType: 'audio/L16;rate=24000', data: buildWavFromPcm(goodPcm).toString('base64') } }],
               },
             }],
           }),
@@ -5214,10 +5233,42 @@ test('synthesizeSpeechSegment tries gemini-3.8-flash-tts first and never falls b
     assert.equal(hit.provider, 'gemini_tts:gemini-3.8-flash-tts:Aoede');
     assert.equal(hit.usedFallbackAudio, false);
     assert.equal(seenUrls.length, 1);
-    assert.ok(seenPrompts[0].includes('SEN-shunt'), 'Director prompt must include sentient pronunciation hint');
-    assert.ok(seenPrompts[0].includes('con-TANG-go kwahnt'), 'Director prompt must include Contango Quant pronunciation hint');
+    const parsedReq = JSON.parse(seenBodies[0]);
+    const sentText = parsedReq.contents[0].parts[0].text;
+    assert.equal(sentText, 'Try Contango Quant live at sentient dot com, slash Contango Quant.');
+    assert.equal(sentText.includes('SEN-shunt'), false, 'Must NEVER send stage/pronunciation hints inside user text');
+    assert.equal(sentText.includes('Pronounce'), false, 'Must NEVER leak Pronounce instruction');
+    assert.equal(sentText.includes('prosody'), false, 'Must NEVER leak prosody instruction');
 
-    // Case B: All Gemini models fail & no OpenAI key -> refuses google_tts and returns silent_aac fallback
+    // Case B: 3.8 returns anomalous 22s doubled clip -> automatically fails over to 3.1-flash-tts-preview
+    const doubledPcm = Buffer.alloc(24000 * 2 * 22, 0);
+    const failoverUrls = [];
+    globalThis.fetch = async (url) => {
+      failoverUrls.push(String(url));
+      const isBad = String(url).includes('gemini-3.8-flash-tts');
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{ inlineData: { mimeType: 'audio/L16;rate=24000', data: buildWavFromPcm(isBad ? doubledPcm : goodPcm).toString('base64') } }],
+            },
+          }],
+        }),
+      };
+    };
+    const failoverHit = await synthesizeSpeechSegment({
+      text: 'Try Contango Quant live at sentaient.com/contangoquant.',
+      voiceName: 'Aoede',
+      outBasePath: path.join(tmpDir, 'failover_vo'),
+      geminiApiKey: 'fake_test_key_123456',
+      openAiApiKey: '',
+    });
+    assert.equal(failoverHit.provider, 'gemini_tts:gemini-3.1-flash-tts-preview:Aoede');
+    assert.equal(failoverUrls.length, 2);
+
+    // Case C: All Gemini models fail & no OpenAI key -> refuses google_tts and returns silent_aac fallback
     const failUrls = [];
     globalThis.fetch = async (url) => {
       failUrls.push(String(url));
@@ -5239,4 +5290,48 @@ test('synthesizeSpeechSegment tries gemini-3.8-flash-tts first and never falls b
     globalThis.fetch = prevFetch;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('computeReelTiming always exceeds voiceover duration so -shortest never clips ending', async () => {
+  const { computeReelTiming } = await import('../src/editorial-studio.mjs');
+
+  const ed = computeReelTiming({ audioDurationSec: 19.5, mode: 'editorial', fade: 0.28 });
+  assert.ok(ed.totalDur >= 21.0, `Expected editorial totalDur >= 21.0, got ${ed.totalDur}`);
+  assert.ok(ed.clipDur * 4 - ed.fade * 3 >= 21.0, '4*clipDur - 3*fade must cover voiceover + 1.5s tail');
+
+  const pdLong = computeReelTiming({ audioDurationSec: 14.2, mode: 'product_demo', fade: 0.25 });
+  assert.ok(pdLong.demoDur > 6.0, `Expected product_demo demoDur to expand beyond 6.0s, got ${pdLong.demoDur}`);
+  assert.ok(pdLong.totalDur >= 15.7, `Expected product_demo totalDur >= 15.7, got ${pdLong.totalDur}`);
+  assert.ok(pdLong.hookDur + pdLong.demoDur + pdLong.endDur - pdLong.fade * 2 >= 15.7);
+
+  const pdSilent = computeReelTiming({ audioDurationSec: 0, mode: 'product_demo', fade: 0.25 });
+  assert.equal(pdSilent.demoDur, 6.0);
+  assert.equal(pdSilent.totalDur, 11.5);
+});
+
+test('buildCleanVoiceoverScript keeps closing CTA intact and avoids mid-sentence truncation', async () => {
+  const { buildCleanVoiceoverScript } = await import('../src/creative-director.mjs');
+  const script = buildCleanVoiceoverScript({
+    coverHeadline: 'Founders treat contract review like a dusty textbook exercise every quarter',
+    subheadline: 'A single misaligned indemnity clause can wipe out your hard-earned deal margin before you even close.',
+    benefitLine: 'Instant clause-by-clause risk scans finish inside your browser in seconds without manual redlines.',
+    brandName: 'Legal Eagle',
+    shortDomain: 'sentaient.com/legaleagle',
+    maxChars: 240,
+  });
+  assert.ok(script.endsWith('Explore Legal Eagle now at sentaient.com/legaleagle.'), `Missing intact CTA in: ${script}`);
+  assert.ok(script.length <= 240, `Script exceeded 240 chars: ${script.length}`);
+  assert.ok(/legal eagle/i.test(script), 'Script must mention brandName');
+  assert.equal(/\.\.\.|…/.test(script), false, 'Script must never contain ellipsis');
+});
+
+test('Netlify TTS functions send only clean spoken text to Gemini TTS without instruction leakage', () => {
+  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../..');
+  const mayaSpeechSrc = fs.readFileSync(path.join(repoRoot, 'netlify/functions/maya-speech.js'), 'utf-8');
+  const translateSrc = fs.readFileSync(path.join(repoRoot, 'netlify/functions/autopilot-translate.js'), 'utf-8');
+
+  assert.equal(mayaSpeechSrc.includes('deliveryDirection'), false, 'maya-speech.js must not prepend deliveryDirection to Gemini TTS');
+  assert.equal(mayaSpeechSrc.includes('Read the following text naturally'), false, 'maya-speech.js must not send spoken instruction prompt');
+  assert.equal(translateSrc.includes('Speak fluently in ${languageName}'), false, 'autopilot-translate.js must not prepend language instruction to Gemini TTS');
+  assert.equal(translateSrc.includes('isPlausibleSpeechDuration'), true, 'autopilot-translate.js must validate TTS duration');
 });
