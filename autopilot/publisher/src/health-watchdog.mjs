@@ -386,7 +386,7 @@ export function evaluatePublishStall({
   }
 
   // Only flag stalls when well inside daytime window (allow 1h grace past window start)
-  const thresholdMin = Math.max(90, intervalMin * 3);
+  const thresholdMin = Math.max(150, intervalMin * 5);
   if (!dwEnabled || local.minuteOfDay < startMin + 60 || local.minuteOfDay > endMin) {
     return { stalled: false, reason: `Outside daytime stall watch window (${local.hhmm} ${tz}).` };
   }

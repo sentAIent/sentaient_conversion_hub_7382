@@ -11,12 +11,13 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Run publish drip + eval, eval_only, or daily_report'
+        description: 'Run publish drip + eval, scheduled_drip, eval_only, or daily_report'
         required: true
         default: 'publish_and_eval'
         type: choice
         options:
           - publish_and_eval
+          - scheduled_drip
           - eval_only
           - daily_report
       min_score:
@@ -64,7 +65,7 @@ concurrency:
 
 jobs:
   library_drip:
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish_and_eval')
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'publish_and_eval' || inputs.mode == 'scheduled_drip'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -153,7 +154,7 @@ jobs:
             echo "::warning::SUPABASE_SECRET_KEY is not set in GitHub Actions Secrets — relying on actions/cache failsafe for ledger persistence."
           fi
           ARGS="--limit 1 --approved"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" = "publish_and_eval" ]; then
             ARGS="${ARGS} --ignore-schedule --min-score ${{ inputs.min_score || '80' }} --platforms ${{ inputs.platforms || 'instagram,facebook,linkedin,x,telegram' }} --source ${{ inputs.source || 'auto' }} --ig-placements ${{ inputs.ig_placements || 'auto' }}"
           fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then
@@ -230,6 +231,8 @@ jobs:
           if-no-files-found: ignore
 
   recurring_eval:
+    needs: [library_drip]
+    if: always() && ((github.event_name == 'schedule' && (github.event.schedule == '0 9,17,1 * * *' || github.event.schedule == '0 2 * * *')) || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'eval_only' || inputs.mode == 'publish_and_eval')))
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -237,12 +240,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install Publisher Dependencies & Ensure Headless Chromium
-        run: |
-          npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
-          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
-            npx --prefix autopilot/publisher playwright-core install chromium
-          fi
+      - name: Install Publisher Dependencies
+        run: npm install --prefix autopilot/publisher
       - name: Run Performance Eval & Projection Calibration
         env:
           CI: 'true'
