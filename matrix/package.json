@@ -12,7 +12,9 @@
     "preview": "vite preview --port 5175",
     "test": "node --test tests/matrix.test.mjs",
     "test:ui": "node tests/ui-smoke.mjs",
-    "lint": "node scripts/lint-check.mjs"
+    "lint": "node scripts/lint-check.mjs",
+    "preflight:tiers12": "node scripts/tier-c-preflight.mjs",
+    "configure:signing": "node scripts/configure-signing-ids.mjs"
   },
   "dependencies": {
     "@capacitor-community/jailbreak-root-detection": "^6.0.0",
