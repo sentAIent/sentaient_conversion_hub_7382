@@ -43,9 +43,10 @@ export function buildKineticAssSubtitles(
 ) {
   const isVertical = height > width;
   const isLandscape = width > height;
-  const fontSize = isVertical ? 54 : isLandscape ? 46 : 44;
-  const marginV = isVertical ? 330 : isLandscape ? 125 : 150;
-  const marginX = isVertical ? 76 : 96;
+  const fontSize = isVertical ? 40 : isLandscape ? 46 : 44;
+  const marginV = isVertical ? 492 : isLandscape ? 125 : 150;
+  const marginL = isVertical ? 72 : 96;
+  const marginR = isVertical ? 204 : 96;
 
   // In ASS, PrimaryColour fills as karaoke sweeps; SecondaryColour is pre-fill base text.
   const highlightPrimary = hexToAssColor(accentHex, '00');
@@ -62,7 +63,7 @@ WrapStyle: 1
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: MayaKinetic,DejaVu Sans,${fontSize},${highlightPrimary},${whiteSecondary},${outlineColor},${backColor},1,0,0,0,100,100,0,0,3,3,0,${alignment},${marginX},${marginX},${marginV},1
+Style: MayaKinetic,DejaVu Sans,${fontSize},${highlightPrimary},${whiteSecondary},${outlineColor},${backColor},1,0,0,0,100,100,0,0,3,3,0,${alignment},${marginL},${marginR},${marginV},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

@@ -5,6 +5,7 @@ import {
   auditCompleteThought,
   AI_SLOP_CLICHE_PATTERNS,
   scoreContentValueDensity,
+  SEAMLESS_LOOP_BRIDGE_RE,
 } from './cmo-guardrails.mjs';
 import { buildTrackingUrl } from './utm.mjs';
 import {
@@ -394,6 +395,36 @@ function buildCleanVerifiedCta(brandMeta, brandProfile) {
 const LEAKED_STAGE_DIRECTION_RE = /\b(pronounce|prosody|micro[- ]?pauses|broadcast pacing|without adding extra words|read the following|sen[- ]?shunt)\b/i;
 
 /**
+ * Chooses a natural continuation bridge phrase matched to the opening sentence
+ * so a replaying Reel flows grammatically and rhythmically from ending → word 1.
+ */
+export function buildLoopBridgePhrase(openingSentence = '') {
+  const lead = String(openingSentence || '').trim();
+  if (/\?\s*$/.test(lead) || /^(why|how|what|when|where|still|ever|are|do|can|have)\b/i.test(lead)) {
+    return ', so ask yourself,';
+  }
+  if (/^(stop|skip|check|spot|catch|build|ship|turn|run|drop|try|play|command|lock|own|meet|save|review|compare)\b/i.test(lead)) {
+    return ', so starting today,';
+  }
+  return ', because right now,';
+}
+
+/**
+ * Ensures a Reel voiceover script ends with a natural forward-leaning continuation
+ * bridge into Beat 1 rather than a dead-stop terminal period.
+ */
+export function ensureSeamlessLoopScript(script = '') {
+  const clean = String(script || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return clean;
+  if (SEAMLESS_LOOP_BRIDGE_RE.test(clean)) {
+    return clean.replace(/[.!?,\s]+$/, ',');
+  }
+  const firstSentence = clean.split(/(?<=[.!?])\s+/)[0] || clean;
+  const bridge = buildLoopBridgePhrase(firstSentence);
+  return `${clean.replace(/[.!?,;:\-–—\s]+$/, '')}${bridge}`;
+}
+
+/**
  * Builds a concise, complete spoken voiceover script that ALWAYS preserves
  * the closing brand CTA and avoids mid-sentence truncation.
  */
@@ -404,11 +435,13 @@ export function buildCleanVoiceoverScript({
   brandName = 'SentAIent',
   shortDomain = 'sentaient.com',
   maxChars = 310,
+  seamlessLoop = false,
 } = {}) {
   const cleanBrand = String(brandName || 'SentAIent').trim();
   const cleanDomain = String(shortDomain || 'sentaient.com').replace(/^https?:\/\//, '').replace(/\/+$/, '').trim();
-  const cta = `Explore ${cleanBrand} now at ${cleanDomain}.`;
-  const leadBudget = Math.max(40, maxChars - cta.length - 1);
+  const rawCta = `Explore ${cleanBrand} now at ${cleanDomain}.`;
+  const bridgeReserve = seamlessLoop ? 24 : 0;
+  const leadBudget = Math.max(40, maxChars - rawCta.length - 1 - bridgeReserve);
 
   const rawParts = [coverHeadline, subheadline, benefitLine]
     .map((p) => sanitizeCreativeText(p).replace(/[.!?]+$/g, '').trim())
@@ -441,7 +474,8 @@ export function buildCleanVoiceoverScript({
     }
   }
 
-  return [...chosen, cta].join(' ').replace(/\s+/g, ' ').trim();
+  const assembled = [...chosen, rawCta].join(' ').replace(/\s+/g, ' ').trim();
+  return seamlessLoop ? ensureSeamlessLoopScript(assembled) : assembled;
 }
 
 /**
@@ -612,6 +646,7 @@ export function buildDeterministicCreativePackage({
     brandName,
     shortDomain,
     maxChars: 310,
+    seamlessLoop: true,
   });
 
   const hookSeed = [...`${brandId}:${rawTitle}:${runId || ''}`].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
@@ -891,7 +926,10 @@ function validateAndMergeLlmPackage(llmObj, fallback, brandMeta) {
     'i'
   );
   const hasSlopInVo = AI_SLOP_CLICHE_PATTERNS.some((re) => re.test(rawLlmVo));
-  const llmVoWithPunct = rawLlmVo ? ensureTerminalPunctuation(rawLlmVo) : '';
+  const hasLoopBridge = SEAMLESS_LOOP_BRIDGE_RE.test(rawLlmVo);
+  const voForCheck = hasLoopBridge
+    ? rawLlmVo.replace(/[.!?,\s]+$/, ',')
+    : (rawLlmVo ? ensureTerminalPunctuation(rawLlmVo) : '');
   const llmVoValid =
     voWordCount >= 18 &&
     rawLlmVo.length <= 340 &&
@@ -899,8 +937,8 @@ function validateAndMergeLlmPackage(llmObj, fallback, brandMeta) {
     !LEAKED_STAGE_DIRECTION_RE.test(rawLlmVo) &&
     !hasSlopInVo &&
     brandMentionRe.test(rawLlmVo) &&
-    auditCompleteThought(llmVoWithPunct, { requireTerminalPunctuation: true }).valid;
-  const voiceoverScript = llmVoValid ? llmVoWithPunct : fallback.voiceoverScript;
+    auditCompleteThought(voForCheck, { requireTerminalPunctuation: !hasLoopBridge, allowSeamlessLoopBridge: true }).valid;
+  const voiceoverScript = llmVoValid ? ensureSeamlessLoopScript(voForCheck) : fallback.voiceoverScript;
   const igHook = sanitizeLibraryCopy(llmObj?.captions?.instagram || '').trim();
   const liPost = sanitizeLibraryCopy(llmObj?.captions?.linkedin || '').trim();
 
@@ -1201,7 +1239,7 @@ STRICT NON-NEGOTIABLE CHIEF MARKETING OFFICER (CMO) RULES:
   - Slide 0: { kicker: "WHAT YOU GET", headline (<=32 chars, no period), body (1-2 complete plain-English sentences, <=130 chars) }
   - Slide 1: { kicker: "OLD VS NEW", headline (<=32 chars, no period), oldWay (<=58 chars complete sentence), newWay (<=58 chars complete sentence), body (<=88 chars complete sentence) }
   - Slide 2: { kicker: "WHY IT WINS", headline (<=32 chars, no period), body (<=125 chars complete sentence), takeaway (<=70 chars crisp closer) }
-- "voiceoverScript": 30 to 48 spoken words for a high-value 3-beat Reel (12-16s): Beat 1 = sharp costly mistake or counterintuitive hook; Beat 2 = 2-3 concrete, specific, save-worthy facts/clauses/steps/numbers; Beat 3 = how ${brandMeta?.name || 'SentAIent'} solves it + clean closing CTA "Explore ${brandMeta?.name || 'SentAIent'} at ${(brandMeta?.webUrl || 'https://sentaient.com').replace(/^https?:\/\//, '').replace(/\/+$/, '')}." NEVER mention, teach, or spell out how to pronounce "SentAIent" or any brand name!
+- "voiceoverScript": 30 to 46 spoken words for a SEAMLESS-LOOP 3-beat Reel (12-16s): Beat 1 = sharp costly mistake or counterintuitive hook that stands cleanly alone on Watch #1; Beat 2 = 2-3 concrete, specific, save-worthy facts/clauses/steps/numbers; Beat 3 = how ${brandMeta?.name || 'SentAIent'} solves it + CTA "Explore ${brandMeta?.name || 'SentAIent'} at ${(brandMeta?.webUrl || 'https://sentaient.com').replace(/^https?:\/\//, '').replace(/\/+$/, '')}" ending with a natural continuation bridge (e.g. ", because right now," or ", so starting today," or ", so ask yourself," or ", and remember,") so when the Reel replays, the ending flows grammatically and rhythmically straight back into Beat 1! NEVER mention, teach, or spell out how to pronounce "SentAIent" or any brand name!
 - "captions": { "instagram": ZERO URLs allowed in the body — lead with concrete teachable value in line 1 (NEVER "Spotlight from..."), use clean spacing + 3 crisp bullet takeaways, include a save prompt, and end with Comment "${getBrandCommentKeyword(brandMeta?.id)}" for the direct link (or link in bio) + up to ${maxHashtags} hashtags; "linkedin": write in THIS EXACT narrative style (${chosenLiPromptStyle}), ZERO URLs in the main body (the tracked link goes in the first comment automatically), end with a sharp discussion question + "Link in the comments below." + up to ${maxHashtags} hashtags }.
 - ZERO AI-SLOP CLICHÉS: NEVER use "dusty textbook exercise", "before the ink dries", "pivot from reactive", "shatters your bottom line", "game-changer", "unlock your potential", "seamless experience", "in today's fast-paced world", or "would you run this workflow". Every sentence must deliver concrete, teachable value viewers hit Save for.
 - NEVER explain, joke about, or educate viewers on how to pronounce "SentAIent".

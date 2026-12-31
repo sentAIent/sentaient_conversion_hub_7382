@@ -80,11 +80,14 @@ const DANGLING_HYPHEN_MODIFIER_RE = /^[a-z]+-(world|time|day|click|speed|stakes|
 const VALID_TRAILING_PHRASE_RE = /(?:^|\s)(built\s+in|drop\s+in|log\s+in|sign\s+in|opt\s+in|check\s+in|lock\s+in|talk\s+to|listen\s+to|connect\s+to|matters\s+most|and\s+more|&\s+more|stand\s+out|roll\s+out|reach\s+out|scale\s+up|speed\s+up|set\s+up|back\s+up|level\s+up|show\s+up)\s*$/i;
 const DOUBLED_WORD_RE = /\b([a-z]{2,})\s+\1\b/i;
 
+export const SEAMLESS_LOOP_BRIDGE_RE =
+  /(?:,\s*|—\s*|-\s*)(?:because\s+(?:right\s+now|every\s+\w+|even\s+today|too\s+many\s+\w+)|so\s+(?:starting\s+(?:today|now|right\s+now)|next\s+time|ask\s+yourself|remember)|and\s+(?:remember|that(?:'s|\s+is)\s+why)|which\s+is\s+(?:exactly\s+)?why),?\s*$/i;
+
 /**
  * Audits whether a headline, sentence, slide field, or caption prose block is a
  * grammatically complete thought with zero truncation, ellipsis, or dangling modifiers.
  */
-export function auditCompleteThought(text, { field = 'copy', isHeadline = false, requireTerminalPunctuation = false } = {}) {
+export function auditCompleteThought(text, { field = 'copy', isHeadline = false, requireTerminalPunctuation = false, allowSeamlessLoopBridge = false } = {}) {
   const raw = String(text || '').trim();
   const issues = [];
   if (!raw) {
@@ -95,7 +98,10 @@ export function auditCompleteThought(text, { field = 'copy', isHeadline = false,
     issues.push(`${field}: contains ellipsis truncation ("..." or "…").`);
   }
 
-  if (/[,;:\-–—]\s*$/.test(raw)) {
+  const hasValidLoopBridge = allowSeamlessLoopBridge && SEAMLESS_LOOP_BRIDGE_RE.test(raw);
+  const bodyToAudit = hasValidLoopBridge ? raw.replace(SEAMLESS_LOOP_BRIDGE_RE, '.').trim() : raw;
+
+  if (!hasValidLoopBridge && /[,;:\-–—]\s*$/.test(raw)) {
     issues.push(`${field}: ends abruptly with trailing punctuation ("${raw.slice(-1)}").`);
   }
 
@@ -116,11 +122,11 @@ export function auditCompleteThought(text, { field = 'copy', isHeadline = false,
     issues.push(`${field}: contains doubled word ("${dup[0]}").`);
   }
 
-  if (requireTerminalPunctuation && !/[.!?]$/.test(raw)) {
+  if (requireTerminalPunctuation && !hasValidLoopBridge && !/[.!?]$/.test(raw)) {
     issues.push(`${field}: missing terminal sentence punctuation (. ! ?).`);
   }
 
-  const strippedEnd = raw.replace(/[.!?'"”’)\]]+$/g, '').trim();
+  const strippedEnd = bodyToAudit.replace(/[.!?'"”’)\]]+$/g, '').trim();
   const tokens = strippedEnd.split(/\s+/).filter(Boolean);
   if (tokens.length > 0 && !VALID_TRAILING_PHRASE_RE.test(strippedEnd)) {
     const lastTokenRaw = tokens[tokens.length - 1].replace(/^['"“‘(\[]+/, '');
@@ -274,7 +280,7 @@ export function auditCmoCreativePackage({ brandId = 'sentaient', brandName = 'Se
     }
   });
   if (creative?.voiceoverScript) {
-    const voRes = auditCompleteThought(creative.voiceoverScript, { field: 'voiceoverScript' });
+    const voRes = auditCompleteThought(creative.voiceoverScript, { field: 'voiceoverScript', allowSeamlessLoopBridge: true });
     if (!voRes.valid) thoughtIssues.push(...voRes.issues);
   }
   if (creative?.captions && typeof creative.captions === 'object') {
