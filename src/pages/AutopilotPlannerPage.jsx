@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
+  BadgeDollarSign,
   BarChart3,
   Bell,
   Calendar,
@@ -36,6 +37,7 @@ import AutopilotResultsLab from '../components/autopilot/AutopilotResultsLab';
 import AutopilotTranslatorStudio from '../components/autopilot/AutopilotTranslatorStudio';
 import AutopilotContentLibrary from '../components/autopilot/AutopilotContentLibrary';
 import AutopilotProfileManager from '../components/autopilot/AutopilotProfileManager';
+import AutopilotPricingStudio from '../components/autopilot/AutopilotPricingStudio';
 import {
   buildClientHorizonSchedule,
   loadPlannerState,
@@ -135,7 +137,7 @@ export default function AutopilotPlannerPage() {
   const initialTab = searchParams.get('tab');
 
   const [activeTab, setActiveTab] = useState(() =>
-    ['planner', 'library', 'calendar', 'results', 'rules', 'brands', 'profiles', 'accounts', 'settings', 'translator', 'notifications'].includes(initialTab)
+    ['planner', 'library', 'calendar', 'results', 'rules', 'brands', 'profiles', 'accounts', 'pricing', 'settings', 'translator', 'notifications'].includes(initialTab)
       ? initialTab
       : 'planner'
   );
@@ -485,6 +487,7 @@ export default function AutopilotPlannerPage() {
             { id: 'brands', label: 'Theme, Logos & Brand Data', icon: Palette },
             { id: 'profiles', label: 'Social Profiles', icon: UserCheck },
             { id: 'accounts', label: 'Accounts & Routing', icon: Share2 },
+            { id: 'pricing', label: 'Pricing & Stripe', icon: BadgeDollarSign },
             { id: 'settings', label: 'Schedule & Settings', icon: SlidersHorizontal },
             { id: 'translator', label: 'Translate & Dub (24 Langs)', icon: Globe },
             { id: 'notifications', label: 'Email / SMS / Push', icon: Bell },
@@ -842,6 +845,10 @@ export default function AutopilotPlannerPage() {
 
             {activeTab === 'accounts' && (
               <AutopilotAccountsRouting isAdmin={isAdmin} onCreateMyBrand={openCreateMyBrand} />
+            )}
+
+            {activeTab === 'pricing' && (
+              <AutopilotPricingStudio isAdmin={isAdmin} onCreateMyBrand={openCreateMyBrand} />
             )}
 
             {activeTab === 'settings' && (

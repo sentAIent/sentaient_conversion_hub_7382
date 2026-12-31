@@ -3,6 +3,7 @@ import path from 'path';
 import { PUBLISHER_ROOT, REPO_ROOT } from './env.mjs';
 
 export const DEFAULT_RULES_CONFIG_PATH = path.join(PUBLISHER_ROOT, 'config', 'content-rules.json');
+export const DEFAULT_PRICING_OFFERS_PATH = path.join(PUBLISHER_ROOT, 'data', 'pricing-offers.json');
 export const DEFAULT_PUBLIC_RULES_CONFIG_PATH = path.join(
   REPO_ROOT,
   'public',
@@ -115,13 +116,39 @@ function escapeRegExp(s) {
  * Evaluates all enabled governance rules + Brand Profile guardrails against a campaign
  * context & draft copy, applying safe auto-fixes and flagging required approvals.
  */
+export function mergeStripeVerifiedOffers(rulesConfig, offersDoc = null, nowMs = Date.now()) {
+  const base = rulesConfig && typeof rulesConfig === 'object' ? { ...rulesConfig } : {};
+  let doc = offersDoc;
+  if (!doc && fs.existsSync(DEFAULT_PRICING_OFFERS_PATH)) {
+    try {
+      doc = JSON.parse(fs.readFileSync(DEFAULT_PRICING_OFFERS_PATH, 'utf-8'));
+    } catch {
+      doc = null;
+    }
+  }
+  const offers = Array.isArray(doc?.offers) ? doc.offers : [];
+  const activeStripeOffers = offers.filter((o) => {
+    if (!o || o.active === false) return false;
+    const startsMs = o.startsAt ? new Date(o.startsAt).getTime() : null;
+    const endsMs = o.endsAt ? new Date(o.endsAt).getTime() : null;
+    if (startsMs && Number.isFinite(startsMs) && nowMs < startsMs) return false;
+    if (endsMs && Number.isFinite(endsMs) && nowMs >= endsMs) return false;
+    return true;
+  });
+  return {
+    ...base,
+    stripeVerifiedOffers: activeStripeOffers,
+  };
+}
+
 export function evaluateContentRules({
   config = null,
   context = {},
   draft = null,
   now = new Date(),
+  stripeOffersDoc = null,
 } = {}) {
-  const loaded = config || loadRulesConfig();
+  const loaded = mergeStripeVerifiedOffers(config || loadRulesConfig(), stripeOffersDoc, now.getTime());
   const brandId = String(context.brand || 'sentaient').toLowerCase();
   const brandProfile = loaded.brandProfiles?.[brandId] || null;
 
@@ -243,7 +270,15 @@ export function evaluateContentRules({
     requiredDisclaimers,
     forbiddenTerms: Array.from(forbiddenTerms),
     dataFacts: brandProfile?.approvedFacts || [],
-    verifiedOffers: (brandProfile?.verifiedOffers || []).filter((o) => o?.active),
+    verifiedOffers: [
+      ...(brandProfile?.verifiedOffers || []).filter((o) => o?.active),
+      ...(loaded.stripeVerifiedOffers || []).filter((o) => {
+        if (!o?.active) return false;
+        const keys = Array.isArray(o.appliesToSkuKeys) ? o.appliesToSkuKeys : [];
+        if (keys.length === 0) return true;
+        return keys.some((k) => String(k).toLowerCase().includes(brandId));
+      }),
+    ],
     violations,
     autoFixes,
     sanitizedDraft,

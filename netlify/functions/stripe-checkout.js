@@ -5,9 +5,16 @@ const {
   checkRateLimit,
   getClientIp,
   getSecurityHeaders,
+  getSupabaseServiceConfig,
   parseJsonBody,
   verifyBearerAuth,
 } = require('./_security');
+const {
+  buildEffectiveCatalog,
+  loadTenantPricingState,
+  assignExperimentVariant,
+  resolveStripeClientForTenant,
+} = require('./lib/pricing-engine');
 
 const CATALOG_PATH = path.resolve(__dirname, '../../matrix/server/stripe-catalog.json');
 
@@ -94,9 +101,18 @@ exports.handler = async (event) => {
   }
 
   const reqPath = event.path || '';
-  const catalog = loadCatalog();
+  const supabaseCfg = getSupabaseServiceConfig();
+  const qTenant = String(event.queryStringParameters?.tenantId || '').trim();
+  let effectiveTenantId = qTenant && qTenant.startsWith('client:') ? qTenant : 'sentaient';
+  let tenantState = await loadTenantPricingState({ tenantId: effectiveTenantId, supabaseCfg });
+  const baseCatalog = loadCatalog();
+  const dynamicCatalog = buildEffectiveCatalog({ tenantId: effectiveTenantId, tenantState });
+  const catalog = effectiveTenantId === 'sentaient' ? { ...baseCatalog, ...dynamicCatalog } : dynamicCatalog;
+
+  let resolvedStripe = resolveStripeClientForTenant({ tenantId: effectiveTenantId, tenantState, env: process.env });
+  let stripe = resolvedStripe.stripe;
+  let stripeOpts = resolvedStripe.stripeOpts || {};
   const secretKey = process.env.STRIPE_SECRET_KEY || '';
-  const stripe = /^sk_(test|live)_/.test(secretKey) ? new Stripe(secretKey) : null;
   const origin =
     event.headers?.origin ||
     (event.headers?.host ? `https://${event.headers.host}` : 'https://sentaient.com');
@@ -155,6 +171,19 @@ exports.handler = async (event) => {
       const body = parsedBody.data;
       const auth = await verifyBearerAuth(event);
 
+      // Multi-tenant client checkout support (client:* routes directly through client's Stripe account)
+      const bodyTenant = typeof body.tenantId === 'string' && body.tenantId.startsWith('client:') ? body.tenantId.trim() : null;
+      if (bodyTenant && bodyTenant !== effectiveTenantId) {
+        effectiveTenantId = bodyTenant;
+        tenantState = await loadTenantPricingState({ tenantId: effectiveTenantId, supabaseCfg });
+        resolvedStripe = resolveStripeClientForTenant({ tenantId: effectiveTenantId, tenantState, env: process.env });
+        stripe = resolvedStripe.stripe;
+        stripeOpts = resolvedStripe.stripeOpts || {};
+      }
+      const postCatalog = effectiveTenantId === 'sentaient'
+        ? catalog
+        : buildEffectiveCatalog({ tenantId: effectiveTenantId, tenantState });
+
       const isPyramidCreate = reqPath.includes('/api/checkout/create');
       let effectivePrice = 0;
       let effectiveMode = 'payment';
@@ -183,25 +212,47 @@ exports.handler = async (event) => {
         extraMetadata = { venture_type: verticalId, tier_id: String(tierIndex) };
       } else {
         effectiveProductKey = typeof body.productKey === 'string' ? body.productKey.trim() : '';
-        item = effectiveProductKey ? catalog[effectiveProductKey] : null;
+        item = effectiveProductKey ? postCatalog[effectiveProductKey] : null;
         if (!item) {
           return jsonResponse(400, {
             error: 'Invalid or unknown productKey. Client-defined pricing is not permitted.',
           });
         }
 
+        const requestedAnnual = body.billingInterval === 'year' && item.mode === 'subscription' && Number(item.annualPrice) > 0;
         effectiveMode = item.mode === 'subscription' ? 'subscription' : 'payment';
-        effectiveInterval = item.interval === 'year' ? 'year' : 'month';
+        effectiveInterval = requestedAnnual ? 'year' : (item.interval === 'year' ? 'year' : 'month');
         effectiveName = item.name || effectiveProductKey;
         effectiveDesc = item.description || '';
         effectiveCurrency = (item.currency || 'usd').toLowerCase();
 
-        const basePrice = Number(item.price || 0);
+        const basePrice = requestedAnnual ? Number(item.annualPrice) : Number(item.price || 0);
         if (effectiveProductKey.startsWith('stack_') && body.teamSize && ['solo', 'growth', 'enterprise'].includes(body.teamSize)) {
           const mult = body.teamSize === 'solo' ? 0.7 : body.teamSize === 'enterprise' ? 1.6 : 1.0;
           effectivePrice = body.teamSize === 'growth' ? basePrice : Math.round((basePrice * mult) / 10) * 10;
         } else {
           effectivePrice = basePrice;
+        }
+
+        // Sticky deterministic A/B price experiment assignment
+        if (!requestedAnnual && item.activeExperimentId) {
+          const exp = (tenantState.experiments || []).find((e) => e.id === item.activeExperimentId && e.status === 'active');
+          if (exp) {
+            const visitorKey = body.visitorId || body.clientReferenceId || auth.uid || getClientIp(event);
+            const variant = assignExperimentVariant(exp, visitorKey);
+            extraMetadata.experimentId = exp.id;
+            extraMetadata.variantId = variant;
+            if (variant === 'variant' && Number(exp.variantPrice) > 0) {
+              effectivePrice = Number(exp.variantPrice);
+              if (exp.variantStripePriceId) {
+                item = { ...item, stripePriceId: exp.variantStripePriceId, price: effectivePrice };
+              }
+            }
+          }
+        }
+        extraMetadata.tenantId = effectiveTenantId;
+        if (requestedAnnual && item.annualStripePriceId) {
+          item = { ...item, stripePriceId: item.annualStripePriceId, price: effectivePrice, interval: 'year' };
         }
         if (body.metadata && typeof body.metadata === 'object') {
           for (const [k, v] of Object.entries(body.metadata)) {
@@ -275,10 +326,25 @@ exports.handler = async (event) => {
         ...(verifiedEmail ? { passport_email: verifiedEmail.toLowerCase() } : {}),
         ...extraMetadata,
       };
+      let discounts = null;
+      const requestedPromoCode = typeof body.promoCode === 'string' ? body.promoCode.trim().toUpperCase() : '';
+      if (requestedPromoCode) {
+        try {
+          const pcList = await stripe.promotionCodes.list({ code: requestedPromoCode, active: true, limit: 1 }, stripeOpts);
+          if (pcList?.data?.[0]?.id) {
+            discounts = [{ promotion_code: pcList.data[0].id }];
+            extraMetadata.promoCode = requestedPromoCode;
+            sessionMetadata.promoCode = requestedPromoCode;
+          }
+        } catch {
+          // Fall back gracefully to allow_promotion_codes UI
+        }
+      }
+
       const session = await stripe.checkout.sessions.create({
         mode: effectiveMode,
         line_items: [lineItem],
-        allow_promotion_codes: true,
+        ...(discounts ? { discounts } : { allow_promotion_codes: true }),
         billing_address_collection: effectiveMode === 'subscription' ? 'required' : 'auto',
         success_url: `${origin}${successPath}${joinChar}session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${origin}${cancelPath}`,
@@ -286,7 +352,7 @@ exports.handler = async (event) => {
         ...(verifiedEmail ? { customer_email: verifiedEmail } : {}),
         ...(effectiveMode === 'subscription' ? { subscription_data: { metadata: sessionMetadata } } : {}),
         metadata: sessionMetadata,
-      });
+      }, stripeOpts);
 
       if (isPyramidCreate) {
         return jsonResponse(200, {

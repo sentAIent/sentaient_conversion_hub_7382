@@ -135,6 +135,11 @@ async function logSupabaseConversionEvent({
     utm_term: metadata?.utm_term || null,
     landingPath: metadata?.landingPath || null,
     stripeSessionId: sessionId || null,
+    experimentId: metadata?.experimentId || null,
+    variantId: metadata?.variantId || null,
+    promoCode: metadata?.promoCode || null,
+    discountAmountCents: Number(metadata?.discountAmountCents || 0),
+    tenantId: metadata?.tenantId || 'sentaient',
   };
 
   try {
@@ -320,7 +325,10 @@ async function handleCheckoutComplete(db, session) {
     currency: session.currency || 'usd',
     email: customerEmail,
     sessionId: session.id || null,
-    metadata: session.metadata || {},
+    metadata: {
+      ...(session.metadata || {}),
+      discountAmountCents: Number(session.total_details?.amount_discount || session.metadata?.discountAmountCents || 0),
+    },
   });
 
   if (session.mode === 'subscription') {
