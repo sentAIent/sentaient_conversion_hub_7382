@@ -104,3 +104,20 @@ export function getGeocodeApiUrl(): string {
   }
   return '/api/geocode';
 }
+
+export function getWeatherModApiUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_WEATHER_MOD_API_URL?.trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  if (typeof window !== 'undefined') {
+    const protocol = window.location.protocol;
+    const isNativeCapacitor =
+      protocol === 'capacitor:' ||
+      protocol === 'ionic:' ||
+      protocol === 'file:' ||
+      Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
+    if (isNativeCapacitor) {
+      return 'https://sentaient.com/api/weather-modification';
+    }
+  }
+  return '/api/weather-modification';
+}

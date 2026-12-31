@@ -1,4 +1,27 @@
 const { dispatchToServerChannels } = require('../alert-dispatch');
+const fs = require('node:fs');
+const path = require('node:path');
+
+let _cachedWeatherModRecords = null;
+function loadWeatherModRecordsSafe() {
+  if (_cachedWeatherModRecords) return _cachedWeatherModRecords;
+  const candidates = [
+    path.resolve(__dirname, '../data/noaa-weather-modification.json'),
+    path.resolve(process.cwd(), 'netlify/functions/data/noaa-weather-modification.json'),
+    path.resolve(process.cwd(), 'sphinx/sphinx-dashboard/public/data/noaa-weather-modification.json'),
+  ];
+  for (const p of candidates) {
+    try {
+      if (fs.existsSync(p)) {
+        const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+        _cachedWeatherModRecords = Array.isArray(parsed?.records) ? parsed.records : [];
+        return _cachedWeatherModRecords;
+      }
+    } catch {}
+  }
+  _cachedWeatherModRecords = [];
+  return _cachedWeatherModRecords;
+}
 
 const SEVERITY_RANK = { low: 1, medium: 2, high: 3, critical: 4 };
 
@@ -96,10 +119,15 @@ function pruneMonitorState(monitorState = {}, timezone = 'UTC', now = Date.now()
     if (v && typeof v === 'object') nextBaselines[k] = v;
   }
 
+  const seenWeatherModIds = Array.isArray(monitorState?.seenWeatherModIds)
+    ? monitorState.seenWeatherModIds.filter((x) => typeof x === 'string' && x).slice(-200)
+    : [];
+
   return {
     cooldownMap: nextCooldown,
     sunMilestonesSent: nextSun,
     gaugeBaselines: nextBaselines,
+    seenWeatherModIds,
     lastEvaluatedAt: monitorState?.lastEvaluatedAt || null,
     lastSummary: monitorState?.lastSummary || null,
     recentBackgroundAlerts: recent,
@@ -968,6 +996,50 @@ async function evaluateProfileInBackground(
       targetCoords: { lat, lng: lon },
       actionText: 'Open SPHINX Air Quality HUD for pollutant breakdown & 5-day outlook',
     });
+  }
+
+  // NOAA Weather Modification & Cloud Seeding Proximity / New-Filing Alerts
+  const wmRule = rules.weather_modification;
+  if (wmRule?.enabled !== false) {
+    const wmRecords = Array.isArray(mockFeeds?.weatherModRecords)
+      ? mockFeeds.weatherModRecords
+      : loadWeatherModRecordsSafe();
+    const wmRadiusKm = Number(wmRule?.radiusKm || 160);
+    const prevSeenSet = new Set(Array.isArray(monitorState.seenWeatherModIds) ? monitorState.seenWeatherModIds : []);
+    const activeNearby = [];
+    const newlySeenNearby = [];
+    for (const r of wmRecords) {
+      if (!r || r.documentType === 'Map' || r.documentType === 'Attachment') continue;
+      if (!Number.isFinite(Number(r.lat)) || !Number.isFinite(Number(r.lon))) continue;
+      const distKm = haversineKm(lat, lon, Number(r.lat), Number(r.lon));
+      if (distKm > wmRadiusKm) continue;
+      const isActive = Boolean(r.startDateIso && r.endDateIso && r.startDateIso <= todayIso && r.endDateIso >= todayIso);
+      if (isActive) {
+        activeNearby.push({ ...r, distKm });
+        if (r.id && !prevSeenSet.has(r.id)) newlySeenNearby.push({ ...r, distKm });
+      }
+    }
+    if (activeNearby.length > 0) {
+      activeNearby.sort((a, b) => a.distKm - b.distKm);
+      const nearest = activeNearby[0];
+      const agentsStr = Array.isArray(nearest.agents) && nearest.agents.length > 0 ? ` • Agents: ${nearest.agents.slice(0, 2).join(', ')}` : '';
+      const isNew = newlySeenNearby.length > 0 && prevSeenSet.size > 0;
+      candidates.push({
+        dedupeKey: isNew
+          ? `wxmod_new:${newlySeenNearby[0].id}`
+          : `wxmod_digest:${todayIso}:${nearest.stateCode || 'US'}`,
+        type: 'weather_modification',
+        title: isNew
+          ? `New NOAA Cloud Seeding Filing: ${newlySeenNearby[0].title}`
+          : `${activeNearby.length} Active NOAA Cloud Seeding Program(s) Nearby`,
+        description: `${nearest.title} (${nearest.noaaNumber}) active within ${Math.round(nearest.distKm)} km (${nearest.rawDateRange || `${nearest.startDateIso}–${nearest.endDateIso}`})${agentsStr}.`,
+        severity: 'low',
+        distanceMeters: Math.round(nearest.distKm * 1000),
+        targetCoords: { lat: Number(nearest.lat), lng: Number(nearest.lon) },
+        actionText: 'Open SPHINX Weather Mod (NOAA) Registry to view target area & PDF',
+      });
+      monitorState.seenWeatherModIds = [...new Set([...prevSeenSet, ...activeNearby.map((x) => x.id).filter(Boolean)])].slice(-200);
+    }
   }
 
   const eqRule = rules.earthquake_seismic;

@@ -287,6 +287,27 @@ export const KNOWN_CHEMICAL_PROFILES: Record<string, ChemicalProfile> = {
     pollinatorToxicity: 'HIGH',
     waterTableLeachingRisk: 'HIGH'
   },
+  silver_iodide: {
+    id: 'silver_iodide',
+    name: 'Silver Iodide (Glaciogenic Cloud-Seeding Nucleating Agent)',
+    commonName: 'Silver Iodide (AgI)',
+    casNumber: '7783-96-2',
+    chemicalFormula: 'AgI',
+    category: 'aerosol_particulate',
+    syntheticEra: 'legacy_historical',
+    primaryVector: 'atmospheric_dispersal',
+    soilHalfLifeDays: 1825,             // Inorganic mineral salt; binds tightly in topsoil/clay rather than biodegrading
+    aquaticHalfLifeDays: 365,           // Extremely low water solubility (~2.6 µg/L); settles into sediment
+    atmosphericHalfLifeDays: 1,         // Washes out in seeded precipitation within hours to days
+    completeEradicationDays: 3650,      // Long-term geochemical dispersion & sediment binding
+    eradicationMechanism: 'Precipitation washout into target watersheds followed by strong adsorption to organic matter and clay minerals; extremely low solubility limits free Ag+ bioavailability.',
+    earthRegenerationRemedy: 'Standard watershed monitoring of background silver vs. EPA secondary drinking-water guideline (0.1 mg/L); organic-matter rich buffer soils bind trace silver ions.',
+    epaToxicityClass: 'Class III (Caution)',
+    iarcCarcinogenRating: 'Group 3 (Not Classifiable)',
+    primaryHealthHazards: ['EPA secondary MCL for silver: 0.1 mg/L (argyria at chronic high exposure)', 'Aquatic invertebrate sensitivity to free Ag+ ions at elevated concentrations', 'Typically deployed at nanogram-to-picogram/L levels in precipitation (WMO/AMS literature)'],
+    pollinatorToxicity: 'LOW',
+    waterTableLeachingRisk: 'LOW'
+  },
   novel_synthetic_generic: {
     id: 'novel_synthetic_generic',
     name: 'Novel Synthetic Agrochemical / Experimental Bio-Toxin',

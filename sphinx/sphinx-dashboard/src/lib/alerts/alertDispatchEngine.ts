@@ -185,6 +185,7 @@ export const LIVE_AUTOMATIC_ALERT_CATEGORIES: AlertCategory[] = [
   'space_weather',
   'weather_update',
   'air_quality',
+  'weather_modification',
   'cbrn_hazard',
   'severe_weather',
   'wildfire_vector',
@@ -1088,6 +1089,16 @@ export function createDefaultRules(): Record<AlertCategory, AlertRuleConfig> {
       true,
       'medium',
       25
+    ),
+    weather_modification: makeRule(
+      'weather_modification',
+      'hazards',
+      '🌧️',
+      'Weather Modification & Cloud Seeding (NOAA)',
+      'Proximity alerts for active NOAA-filed cloud seeding seasons and newly filed weather modification projects (15 U.S.C. § 330).',
+      true,
+      'low',
+      160
     ),
     severe_weather: makeRule(
       'severe_weather',
@@ -3395,6 +3406,30 @@ class AlertDispatchEngine {
         targetCoords: { lat: refLat, lng: refLon },
         actionText: 'Open Weather HUD → SRM & AIR tabs for live optical depth and PM2.5',
       });
+    }
+
+    if (this.prefs.rules.weather_modification?.enabled) {
+      const wmRadiusKm = Number(this.prefs.rules.weather_modification.radiusKm || 160);
+      import('../intelligence/weatherModificationEngine')
+        .then(({ fetchNearbyWeatherModification }) => fetchNearbyWeatherModification(refLat, refLon, wmRadiusKm))
+        .then((summary) => {
+          if (!summary || summary.activeNearbyCount <= 0) return;
+          const nearest = summary.nearestActive;
+          const agentLabel = nearest?.agents?.length ? ` • Agents: ${nearest.agents.slice(0, 2).join(', ')}` : '';
+          this.dispatchBackground({
+            id: `weather_mod_active_${getLocalDateIso()}_${summary.stateCode || 'local'}`,
+            category: 'weather_modification',
+            title: `${summary.activeNearbyCount} Active NOAA Cloud Seeding Program(s) Nearby`,
+            description: nearest
+              ? `${nearest.title} (${nearest.noaaNumber}) is active within ${Math.round(nearest.distanceKm ?? 0)} km${agentLabel}.`
+              : `${summary.activeNearbyCount} active weather modification filing(s) within ${Math.round(wmRadiusKm)} km.`,
+            severity: 'low',
+            distanceMeters: Math.round((nearest?.distanceKm ?? 0) * 1000),
+            targetCoords: nearest ? { lat: nearest.lat, lng: nearest.lon } : { lat: refLat, lng: refLon },
+            actionText: 'Open SPHINX → Weather Mod (NOAA) Registry to inspect filings and PDFs',
+          });
+        })
+        .catch(() => {});
     }
 
     if (

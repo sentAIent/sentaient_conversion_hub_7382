@@ -1439,4 +1439,127 @@ if (!globalThis.CustomEvent) {
   console.log('[PASS] GeocodingEngine (zero US assumption, entity-aware dedup, prefix postal, /api/geocode proxy, radar maxzoom=7, unified app-wide routing) verified');
 }
 
+// ── NOAA Weather Modification Registry & Alerts Tests ────────────────────────
+{
+  const wmJsonPath = path.join(repoRoot, 'netlify/functions/data/noaa-weather-modification.json');
+  const wmPublicPath = path.join(repoRoot, 'sphinx/sphinx-dashboard/public/data/noaa-weather-modification.json');
+  assert.ok(fs.existsSync(wmJsonPath) && fs.existsSync(wmPublicPath), 'Both NOAA weather mod JSON copies must exist');
+  const wmDataset = JSON.parse(fs.readFileSync(wmJsonPath, 'utf8'));
+  assert.ok(wmDataset.records.length >= 1250, `Expected >=1250 NOAA records, got ${wmDataset.records.length}`);
+  assert.ok(wmDataset.stats.minYear <= 1999 && wmDataset.stats.maxYear >= 2026, 'Expected NOAA year range 1999..2026');
+  const badUrl = wmDataset.records.find(
+    (r) => r.noaaUrl && !/^https:\/\/library\.(?:oarcloud\.)?noaa\.gov/i.test(r.noaaUrl)
+  );
+  assert.ok(!badUrl, `Unexpected non-HTTPS NOAA URL: ${badUrl?.noaaUrl}`);
+
+  const {
+    filterWeatherModRecords,
+    computeCrossFilteredFacets,
+    computeEntityLeaderboards,
+    buildPlainEnglishSummary,
+    summarizeNearbyWeatherMod,
+    buildWeatherModGeoJson,
+    exportWeatherModCsv,
+    encodeWeatherModUrlParams,
+    decodeWeatherModUrlParams,
+    US_STATE_WEATHER_MOD_LEGISLATION,
+    linkAgentToChemicalInfo,
+  } = require(path.join(compiledRoot, 'lib/intelligence/weatherModificationEngine.js'));
+
+  const refNow = new Date('2026-12-30T20:00:00Z');
+  const silverRows = filterWeatherModRecords(wmDataset.records, { q: 'silver iodide' }, refNow);
+  assert.ok(silverRows.length > 100, `Expected >100 silver iodide records, got ${silverRows.length}`);
+  assert.ok(linkAgentToChemicalInfo('Silver Iodide')?.chemicalProfileId === 'silver_iodide');
+
+  const facets = computeCrossFilteredFacets(wmDataset.records, { states: ['UT'] }, refNow);
+  assert.ok((facets.stateCounts.CA || 0) > 200, 'Cross-filter state counts should ignore active state filter');
+  assert.ok((facets.yearCounts[2025] || 0) > 0, 'Annual chart counts should include 2025');
+
+  const boards = computeEntityLeaderboards(wmDataset.records);
+  assert.ok(boards.topContractors.length > 0 && boards.topAgents.length > 0, 'Leaderboards should be populated');
+
+  const summaryStr = buildPlainEnglishSummary(silverRows[0]);
+  assert.ok(summaryStr.length > 20 && summaryStr.includes(silverRows[0].stateName), 'Plain-English summary should include state name');
+
+  const slcNearby = summarizeNearbyWeatherMod(wmDataset.records, 40.7608, -111.891, 160, refNow);
+  assert.ok(slcNearby.activeNearbyCount > 0, 'Expected active Utah cloud-seeding filings near Salt Lake City');
+  assert.equal(US_STATE_WEATHER_MOD_LEGISLATION.TN.status, 'ban_enacted');
+  assert.equal(US_STATE_WEATHER_MOD_LEGISLATION.FL.status, 'ban_enacted');
+  assert.equal(US_STATE_WEATHER_MOD_LEGISLATION.ME.status, 'bills_failed');
+
+  const geoJson = buildWeatherModGeoJson(wmDataset.records, refNow);
+  assert.ok(geoJson.features.length > 20, 'GeoJSON should cluster basin target zones');
+
+  const csvOut = exportWeatherModCsv(silverRows.slice(0, 5));
+  assert.ok(csvOut.startsWith('NOAA Number,Project Title,State,') && csvOut.split('\n').length === 6);
+
+  const enc = encodeWeatherModUrlParams({ q: 'silver iodide', states: ['UT', 'CO'], yearFrom: 2020, activeOnly: true });
+  const dec = decodeWeatherModUrlParams(enc);
+  assert.equal(dec.q, 'silver iodide');
+  assert.deepEqual(dec.states, ['UT', 'CO']);
+  assert.equal(dec.yearFrom, 2020);
+  assert.equal(dec.activeOnly, true);
+
+  // Netlify API endpoint handler tests
+  const wmApi = require(path.join(repoRoot, 'netlify/functions/weather-modification.js'));
+  const apiAll = await wmApi.handler({ httpMethod: 'GET', queryStringParameters: { q: 'silver iodide', limit: '10' } });
+  assert.equal(apiAll.statusCode, 200);
+  const apiAllJson = JSON.parse(apiAll.body);
+  assert.ok(apiAllJson.totalMatched > 100 && apiAllJson.records.length === 10);
+
+  const apiNearby = await wmApi.handler({ httpMethod: 'GET', queryStringParameters: { mode: 'nearby', lat: '40.7608', lon: '-111.8910', radiusKm: '160' } });
+  assert.equal(apiNearby.statusCode, 200);
+  const apiNearbyJson = JSON.parse(apiNearby.body);
+  assert.ok(apiNearbyJson.activeNearbyCount > 0);
+
+  const apiCsv = await wmApi.handler({ httpMethod: 'GET', queryStringParameters: { q: 'silver iodide', limit: '3', format: 'csv' } });
+  assert.equal(apiCsv.statusCode, 200);
+  assert.ok(apiCsv.headers['Content-Type'].includes('text/csv') && apiCsv.body.startsWith('NOAA Number,'));
+
+  // Background alert monitors trigger 'weather_modification'
+  const wmMockProfile = {
+    profileId: 'wm-test-prof',
+    backgroundMonitoringEnabled: true,
+    homeLocation: { lat: 40.7608, lon: -111.891 },
+    timezone: 'America/Denver',
+    prefs: {
+      enabled: true,
+      channels: { web_push: { enabled: true, endpoint: 'https://example.test/push', keys: { p256dh: 'x', auth: 'y' } } },
+      rules: { weather_modification: { enabled: true, minSeverity: 'low', radiusKm: 160 } },
+    },
+    monitorState: {},
+  };
+  const wmMockRec = [
+    {
+      id: 'noaa-test-ut-1',
+      noaaNumber: '2027UTSC-1',
+      title: 'Six Creeks Utah',
+      stateCode: 'UT',
+      lat: 40.66,
+      lon: -111.72,
+      startDateIso: '2026-10-01',
+      endDateIso: '2027-05-31',
+      rawDateRange: '10/01/2026-05/31/2027',
+      documentType: 'Initial or interim report',
+      agents: ['Silver Iodide'],
+    },
+  ];
+  const { evaluateProfileInBackground } = require(path.join(repoRoot, 'netlify/functions/lib/alertMonitorEngine.js'));
+  const { evaluateProfileInBackground: evaluateCore } = await import(
+    pathToFileURL(path.join(repoRoot, 'sphinx/sphinx-core/lib/alertMonitor.mjs')).href
+  );
+  for (const [label, fn] of [['netlify', evaluateProfileInBackground], ['sphinx-core', evaluateCore]]) {
+    const out = await fn(JSON.parse(JSON.stringify(wmMockProfile)), {
+      now: refNow,
+      mockFeeds: { weatherModRecords: wmMockRec },
+      dispatchFn: async () => ({ web_push: { status: 'delivered', provider: 'web_push' } }),
+    });
+    assert.ok(
+      out.dispatchedRecords.some((r) => r.category === 'weather_modification'),
+      `${label} monitor should trigger weather_modification alert`
+    );
+  }
+  console.log('[PASS] NOAA Weather Modification Registry (1,298 filings, Form 17-4 agents, legislation, API, GeoJSON, CSV, alerts) verified');
+}
+
 console.log('ALL_SPHINX_CI_TESTS_PASSED');

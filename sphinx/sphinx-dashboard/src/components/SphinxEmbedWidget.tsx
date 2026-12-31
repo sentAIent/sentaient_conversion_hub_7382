@@ -87,6 +87,10 @@ import {
   GlobalSoilIntelligence,
 } from '../lib/intelligence/soilContaminationEngine';
 import {
+  fetchNearbyWeatherModification,
+  WeatherModProximitySummary,
+} from '../lib/intelligence/weatherModificationEngine';
+import {
   sphinxChatbotAnalytics,
   SphinxEmbedEventName,
 } from '../lib/analytics/sphinxChatbotAnalytics';
@@ -118,6 +122,7 @@ interface EmbedLayerToggles {
   airRad: boolean;
   soil: boolean;
   stations: boolean;
+  weatherMod: boolean;
 }
 
 const CARTO_DARK_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
@@ -192,6 +197,7 @@ export function SphinxEmbedWidget() {
     airRad: false,
     soil: embedCfg.preset === 'homebuyer',
     stations: false,
+    weatherMod: false,
   });
   const [rainTileUrl, setRainTileUrl] = useState<string | null>(null);
   const [hmsSmoke, setHmsSmoke] = useState<GeoJSON.FeatureCollection | null>(null);
@@ -214,6 +220,7 @@ export function SphinxEmbedWidget() {
   const [pvWatts, setPvWatts] = useState<number>(400);
 
   const [soilIntel, setSoilIntel] = useState<GlobalSoilIntelligence | null>(null);
+  const [weatherModNearby, setWeatherModNearby] = useState<WeatherModProximitySummary | null>(null);
   const [usgsHydro, setUsgsHydro] = useState<UsgsHydrologyResult | null>(null);
 
   const [radiation, setRadiation] = useState<SafecastRadiationTelemetry | null>(null);
@@ -560,6 +567,7 @@ export function SphinxEmbedWidget() {
         asos,
         srm,
         soil,
+        wxMod,
         usgs,
         rad,
         iono,
@@ -586,6 +594,7 @@ export function SphinxEmbedWidget() {
         fetchNearestNwsWeatherStations(loc.lat, loc.lon, force).catch(() => null),
         fetchSolarRadiationTelemetry(loc.lat, loc.lon, loc.label, force).catch(() => null),
         fetchGlobalSoilIntelligence(loc.lat, loc.lon, force).catch(() => null),
+        fetchNearbyWeatherModification(loc.lat, loc.lon, 200).catch(() => null),
         fetchNearestUsgsStreamGauges(loc.lat, loc.lon, 0.75, force).catch(() => null),
         fetchLiveSafecastRadiation(loc.lat, loc.lon, 250, force).catch(() => null),
         fetchLiveIonosphericTelemetry(loc.lat, loc.lon, force).catch(() => null),
@@ -657,6 +666,7 @@ export function SphinxEmbedWidget() {
           .catch(() => setClimatology(null));
       }
       if (soil) setSoilIntel(soil);
+      setWeatherModNearby(wxMod || null);
       if (usgs) setUsgsHydro(usgs);
       if (rad) setRadiation(rad);
       if (iono) setIonosphere(iono);
@@ -865,8 +875,20 @@ export function SphinxEmbedWidget() {
         });
       });
     }
+    if (layers.weatherMod && weatherModNearby?.nearbyRecords) {
+      weatherModNearby.nearbyRecords.slice(0, 18).forEach((r) => {
+        features.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [r.lon, r.lat] },
+          properties: {
+            color: r.isActiveNow ? '#10b981' : '#818cf8',
+            info: `NOAA ${r.noaaNumber}: ${r.title}${r.isActiveNow ? ' (ACTIVE)' : ''}`,
+          },
+        });
+      });
+    }
     return { type: 'FeatureCollection', features };
-  }, [layers, earthquakes, radiation, groundAir, soilIntel, asosStation, usgsHydro]);
+  }, [layers, earthquakes, radiation, groundAir, soilIntel, asosStation, usgsHydro, weatherModNearby]);
 
   const spectralBands = useMemo(() => {
     if (!location) return null;
@@ -1227,6 +1249,13 @@ export function SphinxEmbedWidget() {
                   { key: 'airRad', label: 'Air & Rad' },
                   { key: 'soil', label: 'Soil' },
                   { key: 'stations', label: 'Stations' },
+                  {
+                    key: 'weatherMod',
+                    label:
+                      weatherModNearby && weatherModNearby.activeNearbyCount > 0
+                        ? `Wx Mod · ${weatherModNearby.activeNearbyCount}`
+                        : 'Wx Mod',
+                  },
                 ] as const).map((chip) => {
                   const on = layers[chip.key];
                   return (
@@ -1425,6 +1454,77 @@ export function SphinxEmbedWidget() {
                     <span className="text-gray-300 truncate flex-1">{q.place}</span>
                   </div>
                 ))}
+                {weatherModNearby && (
+                  <div
+                    data-testid="embed-weather-mod-card"
+                    className="p-2.5 rounded-lg bg-cyan-950/30 border border-cyan-500/35 space-y-1.5 text-[10px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-cyan-200">NOAA Weather Modification Near You</span>
+                      <span className={`px-1.5 py-0.5 rounded font-mono text-[9px] border ${
+                        weatherModNearby.activeNearbyCount > 0
+                          ? 'bg-emerald-950 text-emerald-300 border-emerald-500/60'
+                          : 'bg-slate-900 text-gray-300 border-gray-700'
+                      }`}>
+                        {weatherModNearby.activeNearbyCount > 0
+                          ? `${weatherModNearby.activeNearbyCount} ACTIVE`
+                          : `${weatherModNearby.totalNearby} HIST`}
+                      </span>
+                    </div>
+                    <div className="text-gray-300">
+                      {weatherModNearby.activeNearbyCount > 0
+                        ? `${weatherModNearby.activeNearbyCount} active NOAA-filed cloud seeding program(s) within ${Math.round(weatherModNearby.radiusKm * 0.621)} mi${weatherModNearby.stateCode ? ` (${weatherModNearby.activeInStateCount} active in ${weatherModNearby.stateCode})` : ''}.`
+                        : weatherModNearby.stateLegislation?.status === 'ban_enacted'
+                          ? `${weatherModNearby.stateLegislation.name}: state ban enacted (${weatherModNearby.stateLegislation.bills?.[0] || 'see registry'}).`
+                          : `0 active filings within ${Math.round(weatherModNearby.radiusKm * 0.621)} mi (${weatherModNearby.totalNearby} historical NOAA records nearby).`}
+                    </div>
+                    {weatherModNearby.nearbyRecords.slice(0, 2).map((r) => (
+                      <div key={r.id} className="flex items-center justify-between gap-2 bg-black/30 rounded px-2 py-1 border border-white/5">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-semibold text-white truncate">
+                            {r.title} {r.isActiveNow ? <span className="text-emerald-300 text-[9px]">• ACTIVE</span> : null}
+                          </div>
+                          <div className="text-[9px] text-gray-400 truncate">
+                            {r.noaaNumber} • {r.contractor !== 'Not recorded' ? r.contractor : r.rawDateRange}
+                            {r.agents.length > 0 ? ` • ${r.agents[0]}` : ''}
+                            {r.distanceKm !== undefined ? ` • ${Math.round(r.distanceKm)} km` : ''}
+                          </div>
+                        </div>
+                        {r.noaaUrl && (
+                          <a href={r.noaaUrl} target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline shrink-0 text-[9px]">
+                            PDF ↗
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setLayers((prev) => ({ ...prev, weatherMod: !prev.weatherMod }))}
+                        className="px-2 py-1 rounded bg-cyan-950 hover:bg-cyan-900 border border-cyan-600/60 text-cyan-200 font-bold text-[9px] cursor-pointer"
+                      >
+                        {layers.weatherMod ? 'Hide Map Pins' : 'Show on Map'}
+                      </button>
+                      <a
+                        href={buildSphinxFullLaunchUrl(
+                          {
+                            lat: location?.lat,
+                            lon: location?.lon,
+                            label: location?.label,
+                            openWeatherMod: true,
+                            weatherModState: weatherModNearby.stateCode || undefined,
+                          },
+                          hostOrigin
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-cyan-300 hover:underline text-[9px] font-semibold"
+                      >
+                        Full Registry ↗
+                      </a>
+                    </div>
+                  </div>
+                )}
                 <a
                   href={setupAlertsUrl}
                   target="_blank"
@@ -1486,6 +1586,32 @@ export function SphinxEmbedWidget() {
                         <span className="text-emerald-300">PM2.5 {m.pm25UgM3 ?? '—'}</span>
                       </div>
                     ))}
+                  </div>
+                )}
+                {weatherModNearby && (
+                  <div className="p-2 rounded-lg bg-cyan-950/30 border border-cyan-500/35 flex items-center justify-between gap-2 text-[10px]">
+                    <div className="min-w-0">
+                      <div className="font-bold text-cyan-200">
+                        Cloud Seeding (NOAA):{' '}
+                        <span className={weatherModNearby.activeNearbyCount > 0 ? 'text-emerald-300' : 'text-gray-300'}>
+                          {weatherModNearby.activeNearbyCount > 0
+                            ? `${weatherModNearby.activeNearbyCount} active nearby`
+                            : `${weatherModNearby.totalNearby} historical nearby`}
+                        </span>
+                      </div>
+                      {weatherModNearby.nearestActive && (
+                        <div className="text-[9px] text-gray-300 truncate">
+                          {weatherModNearby.nearestActive.title} ({weatherModNearby.nearestActive.noaaNumber})
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setLayers((prev) => ({ ...prev, weatherMod: !prev.weatherMod }))}
+                      className="shrink-0 px-2 py-1 rounded bg-cyan-950 border border-cyan-600/60 text-cyan-200 text-[9px] font-bold cursor-pointer"
+                    >
+                      {layers.weatherMod ? 'Hide' : 'Map'}
+                    </button>
                   </div>
                 )}
               </>
