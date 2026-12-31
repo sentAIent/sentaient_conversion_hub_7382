@@ -4690,6 +4690,37 @@ test('fetchDirectLinkedInOrgMetrics parses live LinkedIn share statistics and fo
   assert.equal(m.likes, 6);
   assert.equal(m.engagements, 37);
   assert.equal(m.engagementRate, 12.17);
+
+  // Multi-org aggregation sums metrics across SentAIent + app Company Pages and returns byOrg map
+  const multiFetch = async (url) => {
+    if (url.includes('103042291')) {
+      return url.includes('/networkSizes/')
+        ? { ok: true, json: async () => ({ firstDegreeSize: 34 }) }
+        : { ok: true, json: async () => ({ elements: [{ totalShareStatistics: { impressionCount: 200, uniqueImpressionsCount: 40, clickCount: 10, likeCount: 5, commentCount: 1, shareCount: 2 } }] }) };
+    }
+    if (url.includes('144323884')) {
+      return url.includes('/networkSizes/')
+        ? { ok: true, json: async () => ({ firstDegreeSize: 12 }) }
+        : { ok: true, json: async () => ({ elements: [{ totalShareStatistics: { impressionCount: 100, uniqueImpressionsCount: 25, clickCount: 8, likeCount: 4, commentCount: 0, shareCount: 1 } }] }) };
+    }
+    return { ok: false, json: async () => ({}) };
+  };
+  const multi = await fetchDirectLinkedInOrgMetrics(
+    { LINKEDIN_ORG_ACCESS_TOKEN: 'li_valid_token_999' },
+    multiFetch,
+    { orgUrns: ['urn:li:organization:103042291', 'urn:li:organization:144323884'] }
+  );
+  assert.equal(multi.followers, 46);
+  assert.equal(multi.impressions, 300);
+  assert.equal(multi.uniqueImpressions, 65);
+  assert.equal(multi.clicks, 18);
+  assert.equal(multi.likes, 9);
+  assert.equal(multi.comments, 1);
+  assert.equal(multi.shares, 3);
+  assert.equal(multi.engagements, 31);
+  assert.equal(multi.engagementRate, 10.33);
+  assert.equal(multi.byOrg['urn:li:organization:103042291'].followers, 34);
+  assert.equal(multi.byOrg['urn:li:organization:144323884'].followers, 12);
 });
 
 test('editorial cover, carousel slide, and native story render peripheral AutoPilot credit stamp without duplicating AutoPilot icon', async () => {
@@ -5355,6 +5386,25 @@ test('personal LinkedIn posting is hard-paused and per-app LinkedIn company page
     assert.ok(Array.isArray(cfg.brands?.[b]?.linkedinAuthorUrns), `Missing linkedinAuthorUrns array for ${b}`);
   }
   assert.deepEqual(cfg.brands.sentaient.linkedinAuthorUrns, ['urn:li:organization:103042291']);
+  const wiredAppPages = {
+    autopilot: 'urn:li:organization:144323884',
+    elevate: 'urn:li:organization:144339938',
+    sphinx: 'urn:li:organization:144334982',
+    mindwave: 'urn:li:organization:124743960',
+    interstellar: 'urn:li:organization:124713965',
+  };
+  const allConfiguredUrns = Object.values(cfg.brands).flatMap((b) => b?.linkedinAuthorUrns || []);
+  assert.equal(allConfiguredUrns.includes('urn:li:organization:124663973'), false, 'Must not include unrelated CloveH2O page');
+  for (const [brandId, orgUrn] of Object.entries(wiredAppPages)) {
+    assert.deepEqual(cfg.brands[brandId].linkedinAuthorUrns, [orgUrn], `Wrong LinkedIn org URN for ${brandId}`);
+    const resolved = resolveBrandPlatformTargets({
+      platform: 'linkedin',
+      brand: { id: brandId },
+      env: {},
+      useConfigDefaults: true,
+    });
+    assert.deepEqual(resolved.targets, [orgUrn, 'urn:li:organization:103042291'], `Expected dual-org fan-out for ${brandId}`);
+  }
 
   // Default brand with no app LinkedIn page yet -> ONLY SentAIent org page
   const leDefault = resolveBrandPlatformTargets({

@@ -14,6 +14,7 @@ import { loadScheduleConfigSynced } from './schedule-config.mjs';
 import { filterTargetsBySafeCeilings } from './platform-rate-limits.mjs';
 import { generatePlannerSnapshot, writePlannerSnapshot } from './proactive-planner.mjs';
 import { computeDeepContentAnalytics } from './deep-analytics.mjs';
+import { loadBrandAccountsConfig } from './account-routing.mjs';
 
 export const DEFAULT_EVAL_CALIBRATION_PATH = path.join(PUBLISHER_ROOT, 'data', 'eval-calibration.json');
 export const DEFAULT_PUBLIC_EVAL_REPORT_PATH = path.join(REPO_ROOT, 'public', 'data', 'autopilot-eval-report.json');
@@ -410,12 +411,18 @@ export async function syncAnalyticsToSupabaseContent(entries = [], env = process
 
 /**
  * Fetches live LinkedIn Company Page share statistics & follower count
+ * (single org default, or aggregated across multiple `options.orgUrns`)
  * so the LinkedIn row in `platformSummary` reflects real impressions/clicks/likes instead of 0.
  */
-export async function fetchDirectLinkedInOrgMetrics(env = process.env, fetchImpl = fetch) {
+export async function fetchDirectLinkedInOrgMetrics(env = process.env, fetchImpl = fetch, options = {}) {
   const token = String(env.LINKEDIN_ORG_ACCESS_TOKEN || env.LINKEDIN_ACCESS_TOKEN || '').trim();
   if (!token || token.length < 8) return null;
-  const orgUrn = String(env.LINKEDIN_ORG_URN || 'urn:li:organization:103042291').trim();
+  const requestedUrns = Array.isArray(options?.orgUrns)
+    ? Array.from(new Set(options.orgUrns.map((u) => String(u || '').trim()).filter((u) => u.startsWith('urn:li:organization:'))))
+    : [];
+  const targetUrns = requestedUrns.length > 0
+    ? requestedUrns
+    : [String(env.LINKEDIN_ORG_URN || 'urn:li:organization:103042291').trim()];
   const overrideVer = String(env.LINKEDIN_API_VERSION || '').trim();
   const apiVersion = /^\d{6}$/.test(overrideVer)
     ? overrideVer
@@ -439,48 +446,87 @@ export async function fetchDirectLinkedInOrgMetrics(env = process.env, fetchImpl
   let likes = 0;
   let comments = 0;
   let shares = 0;
-  let engagementRate = 0;
+  let singleEngagementRate = 0;
   let ok = false;
+  const byOrg = {};
 
-  try {
-    const netRes = await fetchImpl(
-      `https://api.linkedin.com/rest/networkSizes/${encodeURIComponent(orgUrn)}?edgeType=COMPANY_FOLLOWED_BY_MEMBER`,
-      { headers }
-    );
-    if (netRes.ok) {
-      const net = await netRes.json().catch(() => ({}));
-      followers = Number(net?.firstDegreeSize || 0);
-      ok = true;
-    }
-  } catch {
-    // Non-fatal
-  }
+  for (const orgUrn of targetUrns) {
+    let orgFollowers = 0;
+    let orgImpressions = 0;
+    let orgUnique = 0;
+    let orgClicks = 0;
+    let orgLikes = 0;
+    let orgComments = 0;
+    let orgShares = 0;
+    let orgEngRate = 0;
+    let orgOk = false;
 
-  try {
-    const statsRes = await fetchImpl(
-      `https://api.linkedin.com/rest/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=${encodeURIComponent(orgUrn)}`,
-      { headers }
-    );
-    if (statsRes.ok) {
-      const stats = await statsRes.json().catch(() => ({}));
-      const total = stats?.elements?.[0]?.totalShareStatistics || {};
-      impressions = Number(total.impressionCount || 0);
-      uniqueImpressions = Number(total.uniqueImpressionsCount || 0);
-      clicks = Number(total.clickCount || 0);
-      likes = Number(total.likeCount || 0);
-      comments = Number(total.commentCount || 0);
-      shares = Number(total.shareCount || 0);
-      engagementRate = Math.round(Number(total.engagement || 0) * 10000) / 100;
-      ok = true;
+    try {
+      const netRes = await fetchImpl(
+        `https://api.linkedin.com/rest/networkSizes/${encodeURIComponent(orgUrn)}?edgeType=COMPANY_FOLLOWED_BY_MEMBER`,
+        { headers }
+      );
+      if (netRes.ok) {
+        const net = await netRes.json().catch(() => ({}));
+        orgFollowers = Number(net?.firstDegreeSize || 0);
+        orgOk = true;
+      }
+    } catch {
+      // Non-fatal
     }
-  } catch {
-    // Non-fatal
+
+    try {
+      const statsRes = await fetchImpl(
+        `https://api.linkedin.com/rest/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=${encodeURIComponent(orgUrn)}`,
+        { headers }
+      );
+      if (statsRes.ok) {
+        const stats = await statsRes.json().catch(() => ({}));
+        const total = stats?.elements?.[0]?.totalShareStatistics || {};
+        orgImpressions = Number(total.impressionCount || 0);
+        orgUnique = Number(total.uniqueImpressionsCount || 0);
+        orgClicks = Number(total.clickCount || 0);
+        orgLikes = Number(total.likeCount || 0);
+        orgComments = Number(total.commentCount || 0);
+        orgShares = Number(total.shareCount || 0);
+        orgEngRate = Math.round(Number(total.engagement || 0) * 10000) / 100;
+        orgOk = true;
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    if (orgOk) {
+      ok = true;
+      const orgEngagements = orgLikes + orgComments + orgShares + orgClicks;
+      byOrg[orgUrn] = {
+        followers: orgFollowers,
+        impressions: orgImpressions,
+        uniqueImpressions: orgUnique,
+        clicks: orgClicks,
+        likes: orgLikes,
+        comments: orgComments,
+        shares: orgShares,
+        engagements: orgEngagements,
+        engagementRate: orgEngRate || (orgImpressions > 0 ? Math.round((orgEngagements / orgImpressions) * 10000) / 100 : 0),
+      };
+      followers += orgFollowers;
+      impressions += orgImpressions;
+      uniqueImpressions += orgUnique;
+      clicks += orgClicks;
+      likes += orgLikes;
+      comments += orgComments;
+      shares += orgShares;
+      if (targetUrns.length === 1) singleEngagementRate = orgEngRate;
+    }
   }
 
   if (!ok) return null;
   const engagements = likes + comments + shares + clicks;
+  const computedRate = impressions > 0 ? Math.round((engagements / impressions) * 10000) / 100 : 0;
   return {
-    orgUrn,
+    orgUrn: targetUrns[0],
+    ...(requestedUrns.length > 0 ? { orgUrns: targetUrns, byOrg } : {}),
     followers,
     impressions,
     uniqueImpressions,
@@ -489,7 +535,7 @@ export async function fetchDirectLinkedInOrgMetrics(env = process.env, fetchImpl
     comments,
     shares,
     engagements,
-    engagementRate: engagementRate || (impressions > 0 ? Math.round((engagements / impressions) * 10000) / 100 : 0),
+    engagementRate: targetUrns.length === 1 ? (singleEngagementRate || computedRate) : computedRate,
     source: 'direct_linkedin_rest',
     syncedAt: new Date().toISOString(),
   };
@@ -1448,8 +1494,17 @@ async function main() {
     conversions,
   });
 
-  // Fetch live LinkedIn Organization metrics and merge into platformSummary so LinkedIn never falsely reads 0
-  const linkedinOrgMetrics = await fetchDirectLinkedInOrgMetrics(process.env, fetch).catch(() => null);
+  // Fetch live LinkedIn Organization metrics across all configured Company Pages and merge into platformSummary
+  const accountsCfg = loadBrandAccountsConfig();
+  const configuredLiUrns = Array.from(
+    new Set([
+      ...(accountsCfg?.globalDefaults?.linkedinAuthorUrns || []),
+      ...Object.values(accountsCfg?.brands || {}).flatMap((b) => b?.linkedinAuthorUrns || []),
+    ].filter((u) => String(u || '').startsWith('urn:li:organization:')))
+  );
+  const linkedinOrgMetrics = await fetchDirectLinkedInOrgMetrics(process.env, fetch, {
+    orgUrns: configuredLiUrns,
+  }).catch(() => null);
   if (linkedinOrgMetrics && Array.isArray(calibration.platformSummary)) {
     const liRow = calibration.platformSummary.find((p) => p.platform === 'linkedin');
     if (liRow) {
