@@ -1,7 +1,7 @@
 export const WORLD_ENTERED_EVENT = 'sentaient:world-entered';
 export const EXCLUSIVE_WIDGET_OPEN_EVENT = 'sentaient:exclusive-widget-open';
 
-export const WORLD_AUTO_EXPAND_WIDGETS = new Set(['maya', 'mindwave', 'sphinx']);
+export const WORLD_AUTO_EXPAND_WIDGETS = new Set(['maya', 'mindwave', 'sphinx', 'icebreaker']);
 
 export function normalizeWorldWidgetId(worldName) {
   if (!worldName) return null;
