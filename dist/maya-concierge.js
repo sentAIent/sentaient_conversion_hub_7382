@@ -154,7 +154,7 @@
     maya: 'sentAIent',
   };
 
-  var LEGACY_SUBTITLE_RE = /^(?:sentAIent\s+(?:4D|AI)\s*[\u2022\u00B7-]\s*Voice|4D\s*(?:[\u2022\u00B7-]\s*)?Voice)$/i;
+  var LEGACY_SUBTITLE_RE = /^(?:(?:sentAIent\s*)?[\u2022\u00B7|\-\u2013\u2014]?\s*(?:4D(?:\s*[\u2022\u00B7|\-\u2013\u2014]?\s*(?:AI|Voice|Chat))*|AI(?:\s*[\u2022\u00B7|\-\u2013\u2014]?\s*(?:4D|Voice|Chat))+)|(?:4D|AI)\s*[\u2022\u00B7|\-\u2013\u2014]?\s*Voice)$/i;
 
   function formatBrandAvatarsSubtitle(rawBrand, fallback) {
     var fb = fallback || 'sentAIent Avatars';
