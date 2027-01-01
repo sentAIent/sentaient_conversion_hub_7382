@@ -6,7 +6,6 @@ import {
   Code2,
   Copy,
   ExternalLink,
-  Flame,
   Maximize2,
   Minimize2,
   Minus,
@@ -216,8 +215,12 @@ export function IcebreakerWidgetPanel({
       {/* Top Chrome Header */}
       <div className="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-white/10 bg-black/70 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[#00ffcc] via-amber-400 to-cyan-400 flex items-center justify-center text-black font-black text-xs shrink-0">
-            <Flame className="w-4 h-4" />
+          <div className="w-7 h-7 rounded-full overflow-hidden border border-[#00ffcc]/50 bg-slate-950/90 flex items-center justify-center p-0.5 shrink-0">
+            <img
+              src="/icebreaker_logo.png"
+              alt="Icebreaker"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div className="min-w-0">
             <div className="text-xs font-extrabold tracking-wide text-white truncate">
@@ -785,9 +788,14 @@ export default function IcebreakerEmbedWidget({
                 type="button"
                 onClick={() => transitionMode('compact')}
                 aria-label="Open Icebreaker Widget"
-                className="relative w-11 h-11 rounded-full overflow-hidden bg-gradient-to-tr from-[#00ffcc] via-amber-400 to-cyan-400 text-black flex items-center justify-center shadow-[0_0_20px_rgba(0,255,204,0.45)] border border-white/30 hover:scale-105 transition"
+                className="relative w-11 h-11 rounded-full overflow-hidden bg-slate-950/95 flex items-center justify-center shadow-[0_0_20px_rgba(0,255,204,0.45)] border border-[#00ffcc]/55 hover:scale-105 transition"
               >
-                <Flame className="w-5 h-5" />
+                <img
+                  src="/icebreaker_logo.png"
+                  alt="Icebreaker"
+                  className="w-8 h-8 object-contain"
+                  style={{ filter: 'drop-shadow(0 0 6px rgba(0, 255, 204, 0.45))' }}
+                />
                 <WidgetTintOverlay
                   effectiveTint={effectiveButtonTint}
                   roundedClass="rounded-full"
@@ -811,13 +819,17 @@ export default function IcebreakerEmbedWidget({
                 aria-label="Open Icebreaker Widget"
                 className="flex items-center gap-2.5 pl-3 pr-2.5 py-2 hover:bg-white/5 transition"
               >
-                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[#00ffcc] via-amber-400 to-cyan-400 text-black flex items-center justify-center shrink-0">
-                  <Flame className="w-4 h-4" />
+                <div className="w-8 h-8 rounded-full overflow-hidden border border-[#00ffcc]/60 bg-slate-950/90 flex items-center justify-center p-0.5 shrink-0">
+                  <img
+                    src="/icebreaker_logo.png"
+                    alt="Icebreaker"
+                    className="w-full h-full object-contain"
+                  />
                 </div>
                 <div className="text-left leading-tight">
                   <div className="text-xs font-extrabold text-white">Icebreaker</div>
                   <div className="text-[10px] text-[#00ffcc] font-semibold">
-                    {blueprintPct > 0 ? `${blueprintPct}% Blueprint` : 'Live Swarms • Roulette'}
+                    {blueprintPct > 0 ? `${blueprintPct}% Blueprint` : 'Social Connection'}
                   </div>
                 </div>
               </button>
