@@ -33,6 +33,8 @@ import {
 import { evaluateTrialReels } from '../autopilot/publisher/src/performance-eval.mjs';
 import { buildDailyAnalyticsReport } from '../autopilot/publisher/src/daily-analytics-report.mjs';
 import {
+  DEFAULT_DEMO_DURATION_SEC,
+  auditRecordedDemoVideo,
   computeLiveVideoTrimStartSec,
   shouldDismissModalButton,
 } from '../autopilot/publisher/src/app-media-harvester.mjs';
@@ -537,4 +539,24 @@ test('Track 4: shouldDismissModalButton and computeLiveVideoTrimStartSec handle 
   assert.equal(computeLiveVideoTrimStartSec(0), 0.9);
   assert.equal(computeLiveVideoTrimStartSec(5000), 5.35);
   assert.equal(computeLiveVideoTrimStartSec(12400), 12.75);
+  assert.ok(DEFAULT_DEMO_DURATION_SEC >= 15, `Expected multi-screen demo duration >= 15s, got ${DEFAULT_DEMO_DURATION_SEC}`);
+});
+
+test('Track 4: auditRecordedDemoVideo rejects static/frozen video when minMotionDelta is enforced', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const ffmpegStatic = (await import('../autopilot/publisher/node_modules/ffmpeg-static/index.js')).default;
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'static-qa-'));
+  const staticMp4 = path.join(tmpDir, 'static.mp4');
+  try {
+    execFileSync(ffmpegStatic, [
+      '-y', '-f', 'lavfi', '-i', 'color=c=0x1e3a5f:s=1080x1920:r=24:d=6',
+      '-vf', 'drawbox=x=100:y=200:w=880:h=1520:color=white@0.8:t=fill',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', staticMp4,
+    ], { stdio: 'ignore' });
+    const qa = await auditRecordedDemoVideo({ videoPath: staticMp4, minDurationSec: 5.0, minBytes: 1000, minMotionDelta: 3.0 });
+    assert.equal(qa.passed, false);
+    assert.ok(qa.issues.some((i) => /static\/frozen/i.test(i)), `Expected static/frozen QA issue, got: ${JSON.stringify(qa.issues)}`);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
