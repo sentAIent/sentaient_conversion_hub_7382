@@ -1,0 +1,17 @@
+{
+  "appId": "com.sentaient.snowboardersparadise",
+  "appName": "Elevate: Alpine Freeride & Anarchy",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "ios": {
+    "contentInset": "never",
+    "preferredContentMode": "mobile"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true
+  }
+}

@@ -32,12 +32,19 @@ test('entering Sphinx expands only Sphinx and collapses Maya and MindWave', () =
   assert.equal(resolveWorldWidgetAction('mindwave', 'sphinx', false), 'collapse');
 });
 
+test('entering Icebreaker expands only Icebreaker and collapses Maya, MindWave, and Sphinx', () => {
+  assert.equal(resolveWorldWidgetAction('icebreaker', 'icebreaker', false), 'expand');
+  assert.equal(resolveWorldWidgetAction('maya', 'icebreaker', true), 'collapse');
+  assert.equal(resolveWorldWidgetAction('mindwave', 'icebreaker', false), 'collapse');
+  assert.equal(resolveWorldWidgetAction('sphinx', 'icebreaker', true), 'collapse');
+});
+
 test('leaving a world collapses auto-expanded widgets and preserves manually opened ones', () => {
   assert.equal(resolveWorldWidgetAction('mindwave', null, true), 'collapse');
-  assert.equal(resolveWorldWidgetAction('maya', 'icebreaker', true), 'collapse');
+  assert.equal(resolveWorldWidgetAction('maya', 'elevate', true), 'collapse');
   assert.equal(resolveWorldWidgetAction('sphinx', 'pyramid', true), 'collapse');
 
   assert.equal(resolveWorldWidgetAction('mindwave', null, false), 'noop');
-  assert.equal(resolveWorldWidgetAction('maya', 'icebreaker', false), 'noop');
+  assert.equal(resolveWorldWidgetAction('maya', 'elevate', false), 'noop');
   assert.equal(resolveWorldWidgetAction('sphinx', 'pyramid', false), 'noop');
 });

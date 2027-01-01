@@ -94,7 +94,7 @@ const DEFAULT_PRESET_LAUNCHER = {
   hideOnRoutes: [],
   anchorSelector: '',
   label: 'Ask Maya',
-  subtitle: 'sentAIent AI • Voice',
+  subtitle: 'sentAIent Avatars',
   showSubtitle: true,
   persistUserState: true,
 };
@@ -125,7 +125,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['sentAIent', 'Autopilot', 'Sphinx', 'Contango', 'Liquid', 'Legal Eagle', 'Matrix'],
     gpuFriendlyDefault: false,
     audioDucking: false,
-    launcher: makePresetLauncher(),
+    launcher: makePresetLauncher({ subtitle: 'sentAIent Avatars' }),
     features: { ...FIRST_PARTY_BASE_FEATURES, personalityEvaluation: true },
   },
   sphinx: {
@@ -149,7 +149,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Sphinx', 'OSINT', 'Geospatial', 'ADS-B', 'FIRMS', 'SIGINT', 'Parcel Recon'],
     gpuFriendlyDefault: false,
     audioDucking: false,
-    launcher: makePresetLauncher({ offsetY: 62 }),
+    launcher: makePresetLauncher({ offsetY: 62, subtitle: 'Sphinx Avatars' }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   contango: {
@@ -173,7 +173,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Contango', 'Sharpe', 'Basis Arbitrage', 'VIX', 'GAAP', 'Tax-Loss Harvesting'],
     gpuFriendlyDefault: false,
     audioDucking: false,
-    launcher: makePresetLauncher(),
+    launcher: makePresetLauncher({ subtitle: 'Contango Avatars' }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   liquid: {
@@ -197,7 +197,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['GAAP', 'EBITDA', 'CAPEX', 'Treasury', 'ROI', 'Tax-Loss Harvesting'],
     gpuFriendlyDefault: false,
     audioDucking: false,
-    launcher: makePresetLauncher(),
+    launcher: makePresetLauncher({ subtitle: 'Liquid Avatars' }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   legal: {
@@ -221,7 +221,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['NDA', 'Redline', 'SOC2', 'HIPAA', 'Liability Cap', 'Indemnification'],
     gpuFriendlyDefault: false,
     audioDucking: false,
-    launcher: makePresetLauncher(),
+    launcher: makePresetLauncher({ subtitle: 'Legal Eagle Avatars' }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   autopilot: {
@@ -245,7 +245,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Autopilot', 'UGC', 'Conversion Funnel', 'A/B Hook', 'ROI', 'Clip Vault'],
     gpuFriendlyDefault: false,
     audioDucking: false,
-    launcher: makePresetLauncher(),
+    launcher: makePresetLauncher({ subtitle: 'Autopilot Avatars' }),
     features: { ...FIRST_PARTY_BASE_FEATURES, leadCapture: true },
   },
   pyramid: {
@@ -269,7 +269,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['ROI', 'EBITDA', 'LTV:CAC', 'Unit Economics', 'AI Dubbing'],
     gpuFriendlyDefault: false,
     audioDucking: false,
-    launcher: makePresetLauncher(),
+    launcher: makePresetLauncher({ subtitle: 'Pyramid Avatars' }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   matrix: {
@@ -293,7 +293,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['SaaS', 'API', 'Zero-Trust', 'CI/CD', 'Type Safety', 'Architecture'],
     gpuFriendlyDefault: false,
     audioDucking: false,
-    launcher: makePresetLauncher(),
+    launcher: makePresetLauncher({ subtitle: 'Matrix Avatars' }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   lightspeed: {
@@ -317,7 +317,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Zero-Trust', 'CSP', 'SSRF', 'SOC2', 'HIPAA', 'Edge Runtime'],
     gpuFriendlyDefault: false,
     audioDucking: false,
-    launcher: makePresetLauncher(),
+    launcher: makePresetLauncher({ subtitle: 'LightSpeed Avatars' }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   fantasy: {
@@ -334,15 +334,28 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     roleInstructions:
       'Act as Director of Quantitative Risk & Analytics inside FantasyQuant. Explain Kelly bankroll sizing, implied vs. model probability edges, variance control, and slate correlation cleanly.',
     quickPrompts: [
-      'Calculate optimal Kelly fraction for tonight’s edge',
-      'Compare line movement vs. projection confidence',
-      'Cut a quick 9:16 slate breakdown clip for Autopilot',
+      'Run a 4-analyst Studio Panel on Week 17 start/sit debates',
+      'Record a Quant & Film Podcast on Blake Corum vs TB IRs & Chase Brown/Perine split',
+      'Publish a Sports Editorial Dispatch with Play-by-Play booth highlights',
     ],
-    terminology: ['Kelly', 'EV Edge', 'Sharpe', 'Bankroll Sizing', 'Variance'],
+    terminology: ['Kelly', 'EV Edge', 'Sharpe', 'Bankroll Sizing', 'Variance', 'Broadcast Studio'],
+    broadcastArchetypes: [
+      'former_player',
+      'data_quant',
+      'play_by_play',
+      'sideline_courtside',
+      'sharp_bettor',
+      'studio_journalist',
+    ],
     gpuFriendlyDefault: false,
     audioDucking: false,
-    launcher: makePresetLauncher({ mobileOffsetY: 68 }),
-    features: { ...FIRST_PARTY_BASE_FEATURES },
+    launcher: makePresetLauncher({ mobileOffsetY: 68, subtitle: 'FantasyQuant Avatars' }),
+    features: {
+      ...FIRST_PARTY_BASE_FEATURES,
+      broadcastStudio: true,
+      multiAnalystPanels: true,
+      sportsNetworkRoute: '/maya-network',
+    },
   },
   mindwave: {
     appId: 'mindwave',
@@ -365,7 +378,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['MindWave', 'Binaural', 'Flow State', 'Alpha Wave', 'Gamma Focus'],
     gpuFriendlyDefault: false,
     audioDucking: true,
-    launcher: makePresetLauncher(),
+    launcher: makePresetLauncher({ subtitle: 'MindWave Avatars' }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   elevate: {
@@ -389,7 +402,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Recovery & HIIT', 'Backcountry', 'HRV', 'Zone 2', 'Acclimatization'],
     gpuFriendlyDefault: false,
     audioDucking: true,
-    launcher: makePresetLauncher(),
+    launcher: makePresetLauncher({ subtitle: 'Elevate Avatars' }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   icebreaker: {
@@ -413,7 +426,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Icebreaker', 'Venue Perks', 'Host Intro', 'UGC', 'Direct Clip Share'],
     gpuFriendlyDefault: false,
     audioDucking: false,
-    launcher: makePresetLauncher(),
+    launcher: makePresetLauncher({ subtitle: 'Icebreaker Avatars' }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   interstellar: {
@@ -437,7 +450,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Fleet Strategy', 'Orbital Logistics', 'Sector Recon', 'Tactical Comms'],
     gpuFriendlyDefault: true,
     audioDucking: true,
-    launcher: makePresetLauncher({ defaultState: 'minimized' }),
+    launcher: makePresetLauncher({ defaultState: 'minimized', subtitle: 'Interstellar Avatars' }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   maya: {
@@ -461,7 +474,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Clip Vault', 'Zero-Gap Director', 'CEFR', 'Digital Admin', 'Autopilot'],
     gpuFriendlyDefault: false,
     audioDucking: false,
-    launcher: makePresetLauncher(),
+    launcher: makePresetLauncher({ subtitle: 'sentAIent Avatars' }),
     features: {
       ...FIRST_PARTY_BASE_FEATURES,
       languageLearning: true,

@@ -1257,3 +1257,398 @@ test('E2E Flow 28: Automated Weekly Model Diagnostics, Shadow Weight Proposals &
     '/api/cron/weekly-autopilot must support standalone diagnostics mode'
   );
 });
+
+test('E2E Flow 29: Week 15 Final 16/16, Week 16 Settled Analytics & Live Week 17 Slate Ingestion', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const weeklyApiTxt = fs.readFileSync(
+    path.join(rootDir, 'src/app/api/quant-ledger/weekly/route.ts'),
+    'utf8'
+  );
+  assert.ok(
+    weeklyApiTxt.includes('isAdminRequest') &&
+      weeklyApiTxt.includes('buildPublicAutonomousWeekSlate'),
+    '/api/quant-ledger/weekly must enforce strict public redaction via isAdminRequest'
+  );
+
+  const storeTxt = fs.readFileSync(
+    path.join(rootDir, 'src/lib/quant/quantLedgerStore.ts'),
+    'utf8'
+  );
+  assert.ok(
+    storeTxt.includes('applyVerifiedWeek15MnfActual') &&
+      storeTxt.includes('buildVerifiedWeek16SettledSlate') &&
+      storeTxt.includes('buildVerifiedWeek17LiveSlate'),
+    'quantLedgerStore must seed Week 15 16/16, Week 16 settled, and Week 17 live slates'
+  );
+
+  const consoleTxt = fs.readFileSync(
+    path.join(rootDir, 'src/components/admin/AdminAnalysisLedgerConsole.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    consoleTxt.includes("id: 'weeklySlates'") &&
+      consoleTxt.includes('Week 17 Live & Week 16 Final'),
+    'AdminAnalysisLedgerConsole must expose Week 17 Live & Week 16 Final tab'
+  );
+});
+
+test('E2E Flow 30: GitHub Actions + Netlify Scheduled Function Hands-Off Weekly Automation', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+  const repoRoot = path.resolve(rootDir, '..');
+  const rootWorkflow = path.join(
+    repoRoot,
+    '.github/workflows/fantasy-quant-weekly-autopilot.yml'
+  );
+  const netlifyFn = path.join(repoRoot, 'netlify/functions/fantasy-quant-weekly-cron.js');
+  const runnerScript = path.join(rootDir, 'scripts/run-weekly-nfl-autopilot.mjs');
+  const rootNetlifyToml = path.join(repoRoot, 'netlify.toml');
+
+  assert.ok(fs.existsSync(rootWorkflow), 'Root GitHub Actions workflow must exist');
+  assert.ok(fs.existsSync(netlifyFn), 'Netlify scheduled function must exist');
+  assert.ok(fs.existsSync(runnerScript), 'Standalone weekly autopilot script must exist');
+
+  const workflowTxt = fs.readFileSync(rootWorkflow, 'utf8');
+  assert.ok(!/^\s*push:/m.test(workflowTxt), 'Root workflow must not trigger on push');
+  assert.ok(workflowTxt.includes('[skip ci]'), 'Root workflow must skip CI on snapshot commits');
+
+  const tomlTxt = fs.readFileSync(rootNetlifyToml, 'utf8');
+  assert.ok(
+    tomlTxt.includes('[functions."fantasy-quant-weekly-cron"]'),
+    'Root netlify.toml must register fantasy-quant-weekly-cron'
+  );
+
+  const storeTxt = fs.readFileSync(
+    path.join(rootDir, 'src/lib/quant/quantLedgerStore.ts'),
+    'utf8'
+  );
+  assert.ok(
+    storeTxt.includes('loadExternalAutopilotSnapshot') &&
+      storeTxt.includes('latestDeltaSummary'),
+    'quantLedgerStore must hydrate external weekly autopilot snapshot deltas'
+  );
+
+  const vercelJson = JSON.parse(
+    fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8')
+  );
+  assert.equal(vercelJson.crons.length, 19, 'vercel.json crons must stay at 19');
+});
+
+test('E2E Flow 31: Connected SentAIent Maya Sports Broadcast Network (12 Analysts · 6 Formats)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'src/lib/maya/mayaSportsNetworkEngine.ts',
+    'src/app/api/maya/sports-network/route.ts',
+    'src/app/api/maya/tts-bridge/route.ts',
+    'src/components/maya/MayaBroadcastStage.tsx',
+    'src/components/maya/MayaSportsNetworkStudio.tsx',
+    'src/app/maya-network/page.tsx',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing Maya Network file: ${rel}`);
+  }
+
+  const navTxt = fs.readFileSync(
+    path.join(rootDir, 'src/lib/navigation/navigationCatalog.ts'),
+    'utf8'
+  );
+  assert.ok(
+    navTxt.includes("href: '/maya-network'"),
+    'navigationCatalog.ts must register /maya-network'
+  );
+
+  // Strict admin isolation check on new public components
+  for (const rel of [
+    'src/app/maya-network/page.tsx',
+    'src/components/maya/MayaBroadcastStage.tsx',
+    'src/components/maya/MayaSportsNetworkStudio.tsx',
+  ]) {
+    const content = fs.readFileSync(path.join(rootDir, rel), 'utf8');
+    assert.ok(!content.includes('/admin'), `${rel} must not contain /admin references`);
+  }
+});
+
+test('E2E Flow 32: Scheduled Avatar Updates & Cross-App Maya Sports Broadcast Feed Sync', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const fqRoot = path.resolve(new URL('..', import.meta.url).pathname);
+  const repoRoot = path.resolve(fqRoot, '..');
+
+  const requiredFiles = [
+    'fantasy-quant/supabase/migrations/20261230000001_maya_sports_broadcast_feed.sql',
+    'fantasy-quant/scripts/produce-scheduled-maya-broadcasts.mjs',
+    'fantasy-quant/src/lib/maya/scheduledBroadcastFeedStore.ts',
+    'fantasy-quant/src/app/api/maya/sports-network/feed/route.ts',
+    'fantasy-quant/data/maya-sports-broadcast-feed.json',
+    'netlify/functions/maya-sports-feed.js',
+    'public/data/maya-sports-broadcast-feed.json',
+    'src/services/mayaSportsFeedService.js',
+    'src/components/ecosystem/MayaSportsNetworkDrawer.jsx',
+    'maya/public/data/maya-sports-broadcast-feed.json',
+    'maya/src/lib/maya-sports-feed.ts',
+    'maya/src/components/maya-sports-network-modal.tsx',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(repoRoot, rel)), `Missing scheduled broadcast artifact: ${rel}`);
+  }
+
+  const autopilotCron = fs.readFileSync(
+    path.join(fqRoot, 'src/app/api/cron/weekly-autopilot/route.ts'),
+    'utf8'
+  );
+  const preKickoffCron = fs.readFileSync(
+    path.join(fqRoot, 'src/app/api/cron/pre-kickoff-refresh/route.ts'),
+    'utf8'
+  );
+  assert.ok(autopilotCron.includes('refreshScheduledMayaBroadcastFeed'));
+  assert.ok(preKickoffCron.includes('refreshScheduledMayaBroadcastFeed'));
+});
+
+test('E2E Flow 33: On-Demand Game / Player / Player-Set Analyzer with Talking Avatars, Text, Tables & Charts', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const fqRoot = path.resolve(new URL('..', import.meta.url).pathname);
+  const repoRoot = path.resolve(fqRoot, '..');
+
+  assert.ok(
+    fs.existsSync(path.join(fqRoot, 'src/lib/maya/onDemandTargetAnalyzer.ts')),
+    'Missing onDemandTargetAnalyzer.ts'
+  );
+  const studioTxt = fs.readFileSync(
+    path.join(fqRoot, 'src/components/maya/MayaSportsNetworkStudio.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    studioTxt.includes('custom-target-analyzer-builder') &&
+      studioTxt.includes('complete-briefing-view') &&
+      !studioTxt.includes('/admin'),
+    'MayaSportsNetworkStudio must include custom builder, complete briefing view, and zero /admin links'
+  );
+
+  const drawerTxt = fs.readFileSync(
+    path.join(repoRoot, 'src/components/ecosystem/MayaSportsNetworkDrawer.jsx'),
+    'utf8'
+  );
+  assert.ok(drawerTxt.includes('maya-drawer-analyze-tab'));
+
+  const modalTxt = fs.readFileSync(
+    path.join(repoRoot, 'maya/src/components/maya-sports-network-modal.tsx'),
+    'utf8'
+  );
+  assert.ok(modalTxt.includes('maya-modal-analyze-tab'));
+});
+
+test('E2E Flow 34: Stadium Weather & Wind-Vector Integration Across Engines, Broadcasts & Maya Apps', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const fqRoot = path.resolve(new URL('..', import.meta.url).pathname);
+  const repoRoot = path.resolve(fqRoot, '..');
+
+  assert.ok(fs.existsSync(path.join(fqRoot, 'src/lib/quant/stadiumWeatherEngine.ts')));
+  assert.ok(
+    fs.readFileSync(path.join(fqRoot, 'src/components/maya/MayaSportsNetworkStudio.tsx'), 'utf8')
+      .includes('game-weather-wind-panel')
+  );
+  assert.ok(
+    fs.readFileSync(path.join(repoRoot, 'src/components/ecosystem/MayaSportsNetworkDrawer.jsx'), 'utf8')
+      .includes('maya-drawer-weather-watch')
+  );
+  assert.ok(
+    fs.readFileSync(path.join(repoRoot, 'maya/src/components/maya-sports-network-modal.tsx'), 'utf8')
+      .includes('maya-modal-weather-watch')
+  );
+});
+
+test('E2E Flow 35: 1-Click Full-Season Starter Defense Injury Severity Audit (Modal, Page, API & Nav)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const fqRoot = path.resolve(new URL('..', import.meta.url).pathname);
+
+  for (const rel of [
+    'src/lib/quant/defenseInjuryAuditEngine.ts',
+    'src/app/api/defense-injury-audit/route.ts',
+    'src/components/analytics/DefenseInjuryAuditView.tsx',
+    'src/app/defense-injury-audit/page.tsx',
+    'tests/defense-injury-audit.test.mjs',
+  ]) {
+    assert.ok(fs.existsSync(path.join(fqRoot, rel)), `Missing defense IR audit artifact: ${rel}`);
+  }
+
+  const appShellTxt = fs.readFileSync(path.join(fqRoot, 'src/components/AppShell.tsx'), 'utf8');
+  assert.ok(
+    appShellTxt.includes('open-defense-ir-audit-btn') &&
+      appShellTxt.includes('DefenseInjuryAuditModal'),
+    'AppShell must expose 1-click Defense IR Audit button and modal'
+  );
+
+  const studioTxt = fs.readFileSync(
+    path.join(fqRoot, 'src/components/maya/MayaSportsNetworkStudio.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    studioTxt.includes('studio-defense-ir-audit-btn') &&
+      studioTxt.includes('DefenseInjuryAuditModal') &&
+      !studioTxt.includes('/admin'),
+    'MayaSportsNetworkStudio must expose 1-click Defense IR Audit button with zero /admin leaks'
+  );
+
+  const navTxt = fs.readFileSync(path.join(fqRoot, 'src/lib/navigation/navigationCatalog.ts'), 'utf8');
+  assert.ok(navTxt.includes('/defense-injury-audit'), 'navigationCatalog must register /defense-injury-audit');
+});
+
+test('E2E Flow 36: Canonical Vegas Game-Script & Prop-Market Engine (Modal, Page, API, Analyzer & Nav)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const fqRoot = path.resolve(new URL('..', import.meta.url).pathname);
+
+  for (const rel of [
+    'src/lib/quant/gameScriptEngine.ts',
+    'src/app/api/game-scripts/route.ts',
+    'src/components/analytics/GameScriptBoardView.tsx',
+    'src/app/game-scripts/page.tsx',
+    'tests/game-script-engine.test.mjs',
+  ]) {
+    assert.ok(fs.existsSync(path.join(fqRoot, rel)), `Missing game-script artifact: ${rel}`);
+  }
+
+  const appShellTxt = fs.readFileSync(path.join(fqRoot, 'src/components/AppShell.tsx'), 'utf8');
+  assert.ok(
+    appShellTxt.includes('open-game-scripts-btn') && appShellTxt.includes('GameScriptModal'),
+    'AppShell must expose 1-click Game Scripts button and modal'
+  );
+
+  const studioTxt = fs.readFileSync(
+    path.join(fqRoot, 'src/components/maya/MayaSportsNetworkStudio.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    studioTxt.includes('studio-game-scripts-btn') &&
+      studioTxt.includes('GameScriptModal') &&
+      !studioTxt.includes('/admin'),
+    'MayaSportsNetworkStudio must expose 1-click Game Scripts button with zero /admin leaks'
+  );
+
+  const navTxt = fs.readFileSync(path.join(fqRoot, 'src/lib/navigation/navigationCatalog.ts'), 'utf8');
+  assert.ok(navTxt.includes('/game-scripts'), 'navigationCatalog must register /game-scripts');
+});
+
+test('E2E Flow 37: Composable Analytical Perspectives Menu (Toggle, Solo, Presets & Broadcast Pass-Through)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const fqRoot = path.resolve(new URL('..', import.meta.url).pathname);
+
+  for (const rel of [
+    'src/lib/quant/analyticalPerspectivesEngine.ts',
+    'src/hooks/useAnalyticalPerspectives.ts',
+    'src/components/analytics/AnalyticalPerspectivesMenu.tsx',
+    'tests/analytical-perspectives.test.mjs',
+  ]) {
+    assert.ok(fs.existsSync(path.join(fqRoot, rel)), `Missing analytical perspectives artifact: ${rel}`);
+  }
+
+  const appShellTxt = fs.readFileSync(path.join(fqRoot, 'src/components/AppShell.tsx'), 'utf8');
+  assert.ok(appShellTxt.includes('AnalyticalPerspectivesMenu'));
+
+  const studioTxt = fs.readFileSync(
+    path.join(fqRoot, 'src/components/maya/MayaSportsNetworkStudio.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    studioTxt.includes('AnalyticalPerspectivesMenu') &&
+      studioTxt.includes('perspectives: perspectives.config') &&
+      studioTxt.includes('briefing-perspectives-badge') &&
+      !studioTxt.includes('/admin')
+  );
+
+  const apiTxt = fs.readFileSync(
+    path.join(fqRoot, 'src/app/api/maya/sports-network/route.ts'),
+    'utf8'
+  );
+  assert.ok(apiTxt.includes('perspectives: body.perspectives'));
+});
+
+test('E2E Flow 38: Interactive Week 17 Maya Broadcast Video Player (Authentic Maya Avatars, Rock-Steady & Player/Team/Matchup Skip)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const fqRoot = path.resolve(new URL('..', import.meta.url).pathname);
+
+  for (const rel of [
+    'public/avatars/maya/maya-vance.png',
+    'public/avatars/maya/darius-knox.png',
+    'public/avatars/maya/camille-hart.png',
+    'public/avatars/maya/viktor-kaine.png',
+    'public/downloads/fantasyquant-week17-championship-demo.mp4',
+    'public/downloads/fantasyquant-week17-championship-chapters.json',
+    'src/lib/maya/interactiveBroadcastTypes.ts',
+    'src/components/maya/InteractiveBroadcastPlayer.tsx',
+    'src/app/week17-broadcast/page.tsx',
+    'tests/interactive-broadcast-video.test.mjs',
+  ]) {
+    assert.ok(fs.existsSync(path.join(fqRoot, rel)), `Missing interactive broadcast artifact: ${rel}`);
+  }
+
+  const playerTxt = fs.readFileSync(
+    path.join(fqRoot, 'src/components/maya/InteractiveBroadcastPlayer.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    playerTxt.includes('broadcast-jump-search') &&
+      playerTxt.includes('broadcast-tab-${item.id}') &&
+      playerTxt.includes("id: 'players'") &&
+      playerTxt.includes("id: 'matchups'") &&
+      playerTxt.includes("id: 'teams'") &&
+      playerTxt.includes("id: 'chapters'") &&
+      playerTxt.includes("id: 'transcript'") &&
+      !playerTxt.includes('/admin'),
+    'InteractiveBroadcastPlayer must expose search + players/matchups/teams/chapters/transcript jump tabs with zero /admin leaks'
+  );
+
+  const navTxt = fs.readFileSync(path.join(fqRoot, 'src/lib/navigation/navigationCatalog.ts'), 'utf8');
+  const studioTxt = fs.readFileSync(
+    path.join(fqRoot, 'src/components/maya/MayaSportsNetworkStudio.tsx'),
+    'utf8'
+  );
+  const appShellTxt = fs.readFileSync(path.join(fqRoot, 'src/components/AppShell.tsx'), 'utf8');
+  assert.ok(navTxt.includes('/week17-broadcast'), 'navigationCatalog must register /week17-broadcast');
+  assert.ok(studioTxt.includes('/week17-broadcast'), 'MayaSportsNetworkStudio must link to /week17-broadcast');
+  assert.ok(appShellTxt.includes('/week17-broadcast'), 'AppShell must link to /week17-broadcast');
+});
+
+test('E2E Flow 39: Adult-Only Locker Room Mode & Guardian PIN Parental Controls Across App, API & Broadcast Players', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const fqRoot = path.resolve(new URL('..', import.meta.url).pathname);
+
+  for (const rel of [
+    'src/lib/compliance/contentRatingEngine.ts',
+    'src/hooks/useParentalControls.ts',
+    'src/components/compliance/ParentalControlsPanel.tsx',
+    'src/app/parental-controls/page.tsx',
+    'tests/parental-controls-locker-room.test.mjs',
+  ]) {
+    assert.ok(fs.existsSync(path.join(fqRoot, rel)), `Missing parental controls artifact: ${rel}`);
+  }
+
+  const navTxt = fs.readFileSync(path.join(fqRoot, 'src/lib/navigation/navigationCatalog.ts'), 'utf8');
+  assert.ok(navTxt.includes('/parental-controls'), 'navigationCatalog must register /parental-controls');
+
+  const appShellTxt = fs.readFileSync(path.join(fqRoot, 'src/components/AppShell.tsx'), 'utf8');
+  const studioTxt = fs.readFileSync(
+    path.join(fqRoot, 'src/components/maya/MayaSportsNetworkStudio.tsx'),
+    'utf8'
+  );
+  const playerTxt = fs.readFileSync(
+    path.join(fqRoot, 'src/components/maya/InteractiveBroadcastPlayer.tsx'),
+    'utf8'
+  );
+  assert.ok(appShellTxt.includes('ContentRatingTriggerButton') && appShellTxt.includes('ParentalControlsModal'));
+  assert.ok(studioTxt.includes('lockerRoomMode: parental.lockerRoomActive') && studioTxt.includes('ParentalControlsModal'));
+  assert.ok(playerTxt.includes('applyParentalAutoSkip') && playerTxt.includes('unlock-locker-room-cta'));
+});

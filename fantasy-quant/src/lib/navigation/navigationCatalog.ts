@@ -89,6 +89,15 @@ export const PUBLIC_NAVIGATION_ITEMS: readonly NavigationItem[] = [
     description: 'DC scheme, coverage shells, OL YBC/PBWR & 5-chart P10–P90 player dossiers',
   },
   {
+    title: 'Full-Season Defense IR Audit',
+    href: '/defense-injury-audit',
+    category: 'scouting',
+    categoryLabel: 'Scouting & Matchups',
+    badge: 'IR Audit',
+    featured: true,
+    description: '1-click 2026 starter IR/PUP & Week 17 injury severity audit with star highlights',
+  },
+  {
     title: 'Advanced Football Performance Analytics',
     href: '/football-analytics',
     category: 'scouting',
@@ -418,6 +427,15 @@ export const PUBLIC_NAVIGATION_ITEMS: readonly NavigationItem[] = [
   },
 
   // ================= ODDS & BETTING =================
+  {
+    title: 'Week 17 Vegas Game Scripts',
+    href: '/game-scripts',
+    category: 'odds',
+    categoryLabel: 'Odds & Betting',
+    badge: 'Vegas Script',
+    featured: true,
+    description: 'Live spreads, O/Us, implied team totals, 1H→2H score scripts & prop alignment',
+  },
   {
     title: 'Quant Bet & Fantasy Ledger (Wk 15)',
     href: '/quant-ledger',
@@ -751,6 +769,24 @@ export const PUBLIC_NAVIGATION_ITEMS: readonly NavigationItem[] = [
 
   // ================= QUANT LAB & TELEMETRY =================
   {
+    title: 'Week 17 Interactive Maya Broadcast',
+    href: '/week17-broadcast',
+    category: 'quant',
+    categoryLabel: 'Quant Lab & Telemetry',
+    badge: 'VIDEO',
+    featured: true,
+    description: 'Interactive Maya 3D avatar broadcast with instant skip to every player, team, matchup & prop',
+  },
+  {
+    title: 'Maya Sports Broadcast Network',
+    href: '/maya-network',
+    category: 'quant',
+    categoryLabel: 'Quant Lab & Telemetry',
+    badge: 'LIVE STUDIO',
+    featured: true,
+    description: '12 sports media analysts across Podcasts, Debate Panels, Play-by-Play Booths, Sideline & Publications',
+  },
+  {
     title: '100k WebGPU Simulator',
     href: '/webgpu-sim',
     category: 'quant',
@@ -968,6 +1004,15 @@ export const PUBLIC_NAVIGATION_ITEMS: readonly NavigationItem[] = [
     category: 'account',
     categoryLabel: 'Home, Directory & Account',
     description: 'Complete password update with recovery token',
+  },
+  {
+    title: 'Parental Controls & Locker Room Mode',
+    href: '/parental-controls',
+    category: 'account',
+    categoryLabel: 'Home, Directory & Account',
+    badge: 'Safety',
+    featured: true,
+    description: 'Age-appropriate content ratings, Guardian PIN lock & 18+ Locker Room Mode verification',
   },
   {
     title: 'Account Deletion & Portability',

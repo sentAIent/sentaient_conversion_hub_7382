@@ -9,12 +9,24 @@ const ScenarioEngine = dynamic(
   () => import('@/components/analytics/ScenarioEngine').then(mod => mod.ScenarioEngine),
   { ssr: false, loading: () => <div className="p-8 text-center text-white">Loading Scenario Engine...</div> }
 );
-import { Activity, Target, ChevronDown, Trophy, User, Sparkles } from 'lucide-react';
+import { Activity, Target, ChevronDown, Trophy, User, Sparkles, ShieldAlert, TrendingUp } from 'lucide-react';
 import { useSubscription, SubscriptionTier } from '@/components/SubscriptionContext';
 import Link from 'next/link';
+import { DefenseInjuryAuditModal } from '@/components/analytics/DefenseInjuryAuditView';
+import { GameScriptModal } from '@/components/analytics/GameScriptBoardView';
+import { AnalyticalPerspectivesMenu } from '@/components/analytics/AnalyticalPerspectivesMenu';
+import { useAnalyticalPerspectives } from '@/hooks/useAnalyticalPerspectives';
+import {
+  ContentRatingTriggerButton,
+  ParentalControlsModal,
+} from '@/components/compliance/ParentalControlsPanel';
 
 export default function AppShell() {
   const [mode, setMode] = useState<'draft' | 'dfs' | 'scenario'>('dfs');
+  const [irAuditOpen, setIrAuditOpen] = useState(false);
+  const [scriptsOpen, setScriptsOpen] = useState(false);
+  const [parentalOpen, setParentalOpen] = useState(false);
+  const perspectives = useAnalyticalPerspectives();
   const { tier, setTier, isLoading } = useSubscription();
 
   return (
@@ -72,6 +84,9 @@ export default function AppShell() {
           <Link href="/quant-ledger" className="text-gray-400 hover:text-cyan-300 text-xs font-semibold transition-colors">
             Quant Ledger
           </Link>
+          <Link href="/week17-broadcast" className="text-emerald-300 hover:text-emerald-200 text-xs font-semibold transition-colors">
+            Week 17 Video
+          </Link>
           <Link href="/football-analytics" className="text-gray-400 hover:text-cyan-300 text-xs font-semibold transition-colors">
             Football Analytics
           </Link>
@@ -89,7 +104,37 @@ export default function AppShell() {
           </Link>
         </div>
 
-        <div className="flex gap-3 items-center">
+        <div className="flex flex-wrap gap-2 items-center">
+          <AnalyticalPerspectivesMenu
+            config={perspectives.config}
+            activeIds={perspectives.activeIds}
+            disabledIds={perspectives.disabledIds}
+            soloId={perspectives.soloId}
+            summaryLabel={perspectives.summaryLabel}
+            onToggle={perspectives.toggle}
+            onSolo={perspectives.solo}
+            onApplyPreset={perspectives.applyPreset}
+            onResetAll={perspectives.resetAll}
+          />
+          <button
+            type="button"
+            data-testid="open-defense-ir-audit-btn"
+            onClick={() => setIrAuditOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 transition-all"
+          >
+            <ShieldAlert size={14} />
+            Defense IR Audit
+          </button>
+          <button
+            type="button"
+            data-testid="open-game-scripts-btn"
+            onClick={() => setScriptsOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25 transition-all"
+          >
+            <TrendingUp size={14} />
+            Game Scripts
+          </button>
+          <ContentRatingTriggerButton onClick={() => setParentalOpen(true)} compact />
           <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
             mode === 'draft'
               ? 'bg-blue-500/10 border-blue-500/20 text-blue-400'
@@ -140,6 +185,18 @@ export default function AppShell() {
           </div>
         )}
       </div>
+      <DefenseInjuryAuditModal
+        open={irAuditOpen}
+        onClose={() => setIrAuditOpen(false)}
+      />
+      <GameScriptModal
+        open={scriptsOpen}
+        onClose={() => setScriptsOpen(false)}
+      />
+      <ParentalControlsModal
+        open={parentalOpen}
+        onClose={() => setParentalOpen(false)}
+      />
     </div>
   );
 }

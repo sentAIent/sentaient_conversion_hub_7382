@@ -1,3 +1,6 @@
+# DEPRECATED MIRROR — GitHub Actions only executes workflows from the repo root.
+# Authoritative workflow: /.github/workflows/fantasy-quant-weekly-autopilot.yml
+# Runner script: /fantasy-quant/scripts/run-weekly-nfl-autopilot.mjs
 name: FantasyQuant Autonomous Weekly NFL Autopilot
 
 on:

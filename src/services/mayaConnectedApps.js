@@ -1157,9 +1157,9 @@ export const MAYA_CONNECTION_BUNDLES = [
     appIds: ['plaid_banking', 'mercury_banking', 'stripe_billing', 'quickbooks_xero', 'hubspot', 'linear'],
   },
   {
-    id: 'bundle_muse_wellness',
+    id: 'bundle_flow_wellness',
     icon: '💓',
-    title: 'Daily Muse & Wellness',
+    title: 'Daily Flow & Wellness',
     description: 'Combine Oura Ring, Apple Health, Apple Calendar, Todoist, and Spotify so Maya paces habits to your recovery.',
     appIds: ['oura_ring', 'apple_health', 'apple_calendar', 'todoist', 'spotify'],
   },

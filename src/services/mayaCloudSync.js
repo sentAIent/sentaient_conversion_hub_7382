@@ -15,6 +15,7 @@ const SYNC_KEY_MAP = {
   clipVault: 'sentaient_avatar_clips_v1',
   autopilotQueue: 'sentaient_autopilot_campaign_queue_v1',
   smartPlaylists: 'sentaient_smart_playlists_v1',
+  worlds: 'sentaient_maya_worlds_v1',
 };
 
 export function collectLocalSyncState() {

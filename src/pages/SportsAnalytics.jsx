@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import MayaSportsNetworkDrawer from '../components/ecosystem/MayaSportsNetworkDrawer';
 
 export default function SportsAnalytics() {
   const [data, setData] = useState([]);
@@ -182,6 +183,15 @@ export default function SportsAnalytics() {
               }`}
             >
               LEAGUE SYNC
+            </button>
+            <button
+              onClick={() => setActiveTab('network')}
+              data-testid="sports-analytics-network-tab"
+              className={`px-4 py-2 rounded-lg font-bold transition-all ${
+                activeTab === 'network' ? 'bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/20' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              MAYA SPORTS NETWORK
             </button>
           </div>
         </header>
@@ -448,6 +458,11 @@ export default function SportsAnalytics() {
               ))}
             </div>
           </div>
+        )}
+
+        {/* TAB 4: LIVE SCHEDULED MAYA SPORTS BROADCAST NETWORK */}
+        {activeTab === 'network' && (
+          <MayaSportsNetworkDrawer inline isOpen />
         )}
       </div>
     </div>

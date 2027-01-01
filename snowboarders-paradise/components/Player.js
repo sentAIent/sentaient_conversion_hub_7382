@@ -8,6 +8,15 @@ import { soundEngine } from './SoundEngine';
 import { getNearestRail } from './Rails';
 import { getBoardConfig, getActiveBoardId, SnowboardModel } from './BoardQuiver';
 import { recordSkierKO } from './GameModeManager';
+import { createPowderSpriteTexture } from '../services/alpineVisuals';
+import {
+  getAnarchyRuntime,
+  setAnarchyRuntime,
+  computePlayerAttack,
+  resolveMeleeHit,
+  registerPlayerHitSuccess,
+  tickAnarchyTimers,
+} from '../services/anarchyCombatEngine';
 
 export function Player() {
   const bodyRef = useRef();
@@ -17,6 +26,11 @@ export function Player() {
   const flipGroupRef = useRef();
   const particlesRef = useRef();
   const weaponRef = useRef();
+  const handBoardRef = useRef();
+  const skiPoleRef = useRef();
+  const droppedBoardRef = useRef();
+  const anarchyClickQueue = useRef(null);
+  const powderSpriteTex = useMemo(() => createPowderSpriteTexture(128), []);
   
   // Safe load the local Soldier model as the player avatar
   const { scene, animations } = useGLTF("/models/Soldier.glb");
@@ -51,18 +65,55 @@ export function Player() {
     cameraInitialized: false,
   });
 
-  // Bulletproof particle geometry
-  const particleCount = 100;
-  const particlesGeo = useMemo(() => {
+  // Bulletproof volumetric powder plume geometry + per-particle velocity
+  const particleCount = 140;
+  const { particlesGeo, particleVels } = useMemo(() => {
     const pos = new Float32Array(particleCount * 3);
-    for(let i=0; i<particleCount; i++) {
-        pos[i*3] = (Math.random() - 0.5);
-        pos[i*3+1] = Math.random();
-        pos[i*3+2] = (Math.random() - 0.5);
+    const vels = [];
+    for (let i = 0; i < particleCount; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 0.8;
+      pos[i * 3 + 1] = Math.random() * 0.8;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 0.8;
+      vels.push({
+        vx: (Math.random() - 0.5) * 4.5,
+        vy: 1.8 + Math.random() * 4.2,
+        vz: (Math.random() - 0.5) * 4.5,
+        life: Math.random(),
+      });
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    return geo;
+    return { particlesGeo: geo, particleVels: vels };
+  }, []);
+
+  // Expose click/HUD combat action triggers for GTA unstrapped fighting
+  useEffect(() => {
+    const onPointerDown = (e) => {
+      if (typeof window === 'undefined') return;
+      const a = getAnarchyRuntime();
+      if (!a.isUnstrapped || a.status === 'WASTED') return;
+      // Ignore clicks on UI buttons/overlays (only canvas clicks)
+      if (e.target && e.target.tagName !== 'CANVAS') return;
+      anarchyClickQueue.current = e.button === 2 ? 'HEAVY' : 'LIGHT';
+    };
+    const onContextMenu = (e) => {
+      const a = getAnarchyRuntime();
+      if (a.isUnstrapped && e.target && e.target.tagName === 'CANVAS') {
+        e.preventDefault();
+      }
+    };
+    if (typeof window !== 'undefined') {
+      window.triggerAnarchyAttack = (kind = 'LIGHT') => {
+        anarchyClickQueue.current = kind;
+      };
+      window.addEventListener('pointerdown', onPointerDown);
+      window.addEventListener('contextmenu', onContextMenu);
+      return () => {
+        window.removeEventListener('pointerdown', onPointerDown);
+        window.removeEventListener('contextmenu', onContextMenu);
+        delete window.triggerAnarchyAttack;
+      };
+    }
   }, []);
 
   useEffect(() => {
@@ -191,10 +242,277 @@ export function Player() {
     const melee = Boolean(rawKeys.melee || gp.melee);
     const throwProjectile = Boolean(rawKeys.throwProjectile || gp.throwProjectile);
     const nitro = Boolean(rawKeys.nitro || gp.nitro);
+    const dodge = Boolean(rawKeys.dodge || gp.dodge);
     const { uber1, uber2, uber3 } = rawKeys;
     const st = stateRef.current;
     const activeBoardId = (typeof window !== 'undefined' && window.activeBoardId) ? window.activeBoardId : getActiveBoardId();
     const boardCfg = getBoardConfig(activeBoardId);
+
+    // ─── GTA-Style Unstrap & Mountain Anarchy On-Foot Free-For-All Mode ───
+    let anarchy = getAnarchyRuntime();
+    const prevStatus = anarchy.status;
+    anarchy = tickAnarchyTimers(anarchy, dt);
+    if (anarchy.status !== prevStatus || (anarchy.isUnstrapped && Math.floor(state.clock.elapsedTime * 10) !== st.lastAnarchyNotify)) {
+      st.lastAnarchyNotify = Math.floor(state.clock.elapsedTime * 10);
+      setAnarchyRuntime(anarchy, true);
+    } else if (anarchy !== getAnarchyRuntime()) {
+      setAnarchyRuntime(anarchy, false);
+    }
+
+    if (anarchy.isUnstrapped) {
+      // Sync dropped snowboard upright in snow when not wielding it as a weapon
+      const showDropped = anarchy.weaponMode !== 'SNOWBOARD' && anarchy.droppedBoardPos;
+      if (droppedBoardRef.current) {
+        droppedBoardRef.current.visible = Boolean(showDropped);
+        if (showDropped) {
+          const db = anarchy.droppedBoardPos;
+          const dbGround = getTerrainHeight(db.x, db.z);
+          droppedBoardRef.current.position.set(db.x - currentPos.x, dbGround - currentPos.y + 0.65, db.z - currentPos.z);
+          droppedBoardRef.current.rotation.set(Math.PI / 2 - 0.18, db.rotY || 0, 0.12);
+        }
+      }
+      if (boardGroupRef.current) boardGroupRef.current.visible = false;
+      if (handBoardRef.current) handBoardRef.current.visible = anarchy.weaponMode === 'SNOWBOARD';
+      if (skiPoleRef.current) skiPoleRef.current.visible = anarchy.weaponMode === 'SKI_POLE';
+      if (weaponRef.current) weaponRef.current.visible = false;
+
+      if (anarchy.status === 'WASTED') {
+        // Dramatic slow-mo collapse pose during WASTED timer
+        modelRef.current.rotation.x = THREE.MathUtils.lerp(modelRef.current.rotation.x, -Math.PI * 0.45, dt * 5);
+        bodyRef.current.setNextKinematicTranslation(currentPos);
+        const orbitAngle = state.clock.elapsedTime * 0.8;
+        idealCamPos.set(
+          currentPos.x + Math.sin(orbitAngle) * 6.5,
+          currentPos.y + 4.5,
+          currentPos.z + Math.cos(orbitAngle) * 6.5
+        );
+        lookAtPos.set(currentPos.x, currentPos.y + 0.4, currentPos.z);
+        state.camera.position.lerp(idealCamPos, dt * 4);
+        state.camera.lookAt(lookAtPos);
+        if (typeof window !== 'undefined') {
+          window.playerWorldPos = {
+            ...(window.playerWorldPos || {}),
+            x: currentPos.x,
+            y: currentPos.y,
+            z: currentPos.z,
+            rotationY: st.rotationY,
+            speed: 0,
+            isUnstrapped: true,
+            weaponMode: anarchy.weaponMode,
+            hp: 0,
+            wantedStars: anarchy.wantedStars,
+          };
+        }
+        return;
+      }
+
+      modelRef.current.rotation.x = THREE.MathUtils.lerp(modelRef.current.rotation.x, 0, dt * 10);
+
+      // Update block/dodge stance
+      if (anarchy.isBlocking !== dodge) {
+        anarchy = { ...anarchy, isBlocking: dodge };
+        setAnarchyRuntime(anarchy, true);
+      }
+
+      // 360° On-Foot Slope Movement (can run uphill, strafe, sprint into crowds!)
+      const turnInput = (left ? 1 : 0) - (right ? 1 : 0);
+      st.rotationY += turnInput * 3.4 * dt;
+
+      const fwdX = Math.sin(st.rotationY);
+      const fwdZ = Math.cos(st.rotationY);
+      const moveInput = (forward ? 1 : 0) - (backward ? 1 : 0);
+      const runSpeed = jump ? 20.5 : (dodge ? 9.0 : 14.0);
+      const moveSpeed = moveInput * runSpeed;
+
+      currentPos.x += fwdX * moveSpeed * dt;
+      currentPos.z += fwdZ * moveSpeed * dt;
+      const footGround = getTerrainHeight(currentPos.x, currentPos.z);
+      currentPos.y = THREE.MathUtils.lerp(currentPos.y, footGround + 0.5, Math.min(1, dt * 16));
+      if (st.velocity) st.velocity.set(fwdX * moveSpeed, 0, fwdZ * moveSpeed);
+
+      // Animation toggle (Run vs Idle)
+      const targetFootAnim = Math.abs(moveInput) > 0.05 ? 'Run' : 'Idle';
+      if (st.currentAnimation !== targetFootAnim) {
+        if (actions && actions[targetFootAnim] && actions[st.currentAnimation]) {
+          actions[st.currentAnimation].fadeOut(0.15);
+          actions[targetFootAnim].reset().fadeIn(0.15).play();
+        } else if (actions && actions[targetFootAnim]) {
+          actions[targetFootAnim].reset().fadeIn(0.15).play();
+        }
+        st.currentAnimation = targetFootAnim;
+      }
+
+      // Combat Attack Input (Light: M / Left-Click | Heavy: Shift / Right-Click)
+      let requestedAttack = anarchyClickQueue.current;
+      anarchyClickQueue.current = null;
+      if (!requestedAttack && melee) requestedAttack = 'LIGHT';
+      if (!requestedAttack && grab) requestedAttack = 'HEAVY';
+
+      if (requestedAttack) {
+        const res = computePlayerAttack(anarchy, requestedAttack);
+        if (res.performed && res.attackSpec) {
+          anarchy = res.nextState;
+          setAnarchyRuntime(anarchy, true);
+          st.brawlSwingTimer = res.attackSpec.cooldown;
+          st.brawlSwingTotal = res.attackSpec.cooldown;
+          st.brawlSwingKind = res.attackSpec.kind;
+          st.brawlSwingWeapon = res.attackSpec.weapon;
+          // Forward lunge step on punch/smash for crisp GTA impact feel
+          currentPos.x += fwdX * (res.attackSpec.kind === 'HEAVY' ? 1.05 : 0.45);
+          currentPos.z += fwdZ * (res.attackSpec.kind === 'HEAVY' ? 1.05 : 0.45);
+          soundEngine.playPunch?.(anarchy.comboStep || 0);
+
+          // Resolve hits against all active NPCs
+          if (typeof window !== 'undefined' && Array.isArray(window.npcList)) {
+            let landedAny = false;
+            window.npcList.forEach((npc) => {
+              const hit = resolveMeleeHit(
+                { x: currentPos.x, y: currentPos.y, z: currentPos.z, rotY: st.rotationY, rage: anarchy.rage },
+                npc,
+                res.attackSpec
+              );
+              if (hit.hit) {
+                landedAny = true;
+                npc.hp = hit.remainingHp;
+                npc.staggerTimer = 0.45;
+                npc.isBrawling = true;
+                if (hit.ko) {
+                  npc.knockedOut = true;
+                  npc.knockoutVelocity.set(hit.knockback.x, hit.knockback.y, hit.knockback.z);
+                  npc.knockoutRotation.set(Math.random() * 12, Math.random() * 12, Math.random() * 12);
+                  soundEngine.playSmackdownHit?.();
+                  recordSkierKO(res.attackSpec.score + 200);
+                } else {
+                  npc.x += hit.knockback.x * 0.08;
+                  npc.z += hit.knockback.z * 0.08;
+                  soundEngine.playSmackdownHit?.();
+                }
+
+                // Trigger 3D powder/impact burst at contact point
+                if (typeof window !== 'undefined' && window.spawnBrawlImpact) {
+                  window.spawnBrawlImpact(npc.x, getTerrainHeight(npc.x, npc.z) + 1.1, npc.z, hit.ko ? '#f59e0b' : '#38bdf8');
+                }
+
+                const targetName = npc.faction === 'PATROL' ? 'SKI PATROL' : (npc.isSkier ? 'SKIER' : 'RIDER');
+                anarchy = registerPlayerHitSuccess(anarchy, res.attackSpec, hit.ko, targetName);
+                setAnarchyRuntime(anarchy, true);
+              }
+            });
+
+            if (landedAny) {
+              st.cameraShake = res.attackSpec.kind === 'HEAVY' ? 0.55 : 0.25;
+              setComboDisplay(`${res.attackSpec.label}! x${anarchy.comboHits}`);
+              if (comboTimeout.current) clearTimeout(comboTimeout.current);
+              comboTimeout.current = setTimeout(() => setComboDisplay(null), 1500);
+              if (res.attackSpec.hitStopMs > 0 && typeof window !== 'undefined') {
+                window.timeScale = 0.25;
+                setTimeout(() => { window.timeScale = 1.0; }, res.attackSpec.hitStopMs);
+              }
+            }
+          }
+        }
+      }
+
+      // Animate held weapons (Snowboard smash arc / Ski pole thrust / Fists lunge)
+      if (st.brawlSwingTimer > 0) {
+        st.brawlSwingTimer = Math.max(0, st.brawlSwingTimer - dt);
+        const p = 1 - st.brawlSwingTimer / Math.max(0.05, st.brawlSwingTotal || 0.3);
+        const arc = Math.sin(p * Math.PI);
+        if (handBoardRef.current && anarchy.weaponMode === 'SNOWBOARD') {
+          handBoardRef.current.rotation.y = -0.8 + arc * (st.brawlSwingKind === 'HEAVY' ? 2.6 : 1.7);
+          handBoardRef.current.rotation.z = st.brawlSwingKind === 'HEAVY' ? 0.25 + arc * 0.65 : 0.1;
+        }
+        if (skiPoleRef.current && anarchy.weaponMode === 'SKI_POLE') {
+          skiPoleRef.current.position.z = 0.35 + arc * 0.95;
+          skiPoleRef.current.rotation.x = Math.PI * 0.48 - arc * 0.35;
+        }
+        modelRef.current.rotation.y = st.rotationY + arc * (st.brawlSwingKind === 'HEAVY' ? 0.55 : 0.28);
+      } else {
+        if (handBoardRef.current) {
+          handBoardRef.current.rotation.set(0.15, -0.4, 0.2);
+        }
+        if (skiPoleRef.current) {
+          skiPoleRef.current.position.set(0.45, 0.95, 0.35);
+          skiPoleRef.current.rotation.set(Math.PI * 0.42, 0, 0);
+        }
+        modelRef.current.rotation.y = st.rotationY;
+      }
+
+      // Allow snowball throw even while brawling
+      if (throwProjectile && !st.isThrowing) {
+        st.isThrowing = true;
+        if (!window.projectiles) window.projectiles = [];
+        window.projectiles.push({
+          id: Math.random().toString(),
+          x: currentPos.x,
+          y: currentPos.y + 1.8,
+          z: currentPos.z,
+          vx: fwdX * 70,
+          vy: 10,
+          vz: fwdZ * 70,
+          dead: false,
+        });
+        setTimeout(() => { st.isThrowing = false; }, 280);
+      }
+
+      bodyRef.current.setNextKinematicTranslation(currentPos);
+
+      // GTA Over-the-Shoulder Brawl Camera
+      const rightX = Math.cos(st.rotationY);
+      const rightZ = -Math.sin(st.rotationY);
+      st.camY = THREE.MathUtils.lerp(st.camY, currentPos.y, dt * 8);
+      state.camera.fov = THREE.MathUtils.lerp(state.camera.fov, 52, dt * 5);
+      state.camera.updateProjectionMatrix();
+
+      idealCamPos.set(
+        currentPos.x - fwdX * 4.8 + rightX * 1.15,
+        st.camY + 2.4,
+        currentPos.z - fwdZ * 4.8 + rightZ * 1.15
+      );
+      lookAtPos.set(
+        currentPos.x + fwdX * 3.2 + rightX * 0.2,
+        st.camY + 1.1,
+        currentPos.z + fwdZ * 3.2 + rightZ * 0.2
+      );
+      state.camera.position.lerp(idealCamPos, dt * 10);
+      state.camera.lookAt(lookAtPos);
+      if (st.cameraShake && st.cameraShake > 0) {
+        st.cameraShake = Math.max(0, st.cameraShake - dt * 2.5);
+        state.camera.position.x += (Math.random() - 0.5) * st.cameraShake * 0.7;
+        state.camera.position.y += (Math.random() - 0.5) * st.cameraShake * 0.7;
+      }
+
+      if (typeof window !== 'undefined') {
+        window.playerCurrentSpeed = Math.abs(moveSpeed) * 3.6;
+        window.playerIsAirborne = false;
+        window.playerWorldPos = {
+          x: currentPos.x,
+          y: currentPos.y,
+          z: currentPos.z,
+          rotationY: st.rotationY,
+          speed: Math.abs(moveSpeed),
+          isAirborne: false,
+          isGrinding: false,
+          isUnstrapped: true,
+          weaponMode: anarchy.weaponMode,
+          hp: anarchy.hp,
+          wantedStars: anarchy.wantedStars,
+          trickMultiplier: 1,
+          score: window.totalScore || 0,
+          skiersKO: window.skiersKO || 0,
+          skiersBuried: window.skiersBuried || 0,
+          gearLooted: window.gearLooted || 0,
+        };
+      }
+      return;
+    }
+
+    // Strapped in: hide hand weapons & dropped board
+    if (handBoardRef.current) handBoardRef.current.visible = false;
+    if (skiPoleRef.current) skiPoleRef.current.visible = false;
+    if (droppedBoardRef.current) droppedBoardRef.current.visible = false;
+    if (boardGroupRef.current) boardGroupRef.current.visible = true;
+    modelRef.current.rotation.x = 0;
     
     // Smooth procedural board flex decay
     st.boardFlex = THREE.MathUtils.lerp(st.boardFlex || 0, 0, dt * 6);
@@ -820,18 +1138,25 @@ export function Player() {
         }
     }
 
-    // --- Snow Spray Particles ---
+    // --- Volumetric Travis Rice Powder Rooster-Tail Spray ---
     if (particlesRef.current && particlesRef.current.geometry.attributes.position) {
         const pArr = particlesRef.current.geometry.attributes.position.array;
-        for(let i=0; i<particleCount; i++) {
-            pArr[i*3+1] += (Math.random() * 2) * dt; // rise up
-            pArr[i*3] += (Math.random() - 0.5) * dt;
-            pArr[i*3+2] += (Math.random() - 0.5) * dt;
-            // Reset particle
-            if (pArr[i*3+1] > st.sprayIntensity * 2) {
-                pArr[i*3+1] = 0;
-                pArr[i*3] = (Math.random() - 0.5) * st.sprayIntensity;
-                pArr[i*3+2] = (Math.random() - 0.5) * st.sprayIntensity;
+        const intensity = Math.max(0.15, st.sprayIntensity || 0);
+        for (let i = 0; i < particleCount; i++) {
+            const pv = particleVels[i];
+            pv.life += dt * (1.2 + intensity * 0.45);
+            pArr[i * 3] += pv.vx * dt * (0.4 + intensity * 0.55);
+            pArr[i * 3 + 1] += pv.vy * dt * (0.5 + intensity * 0.65);
+            pArr[i * 3 + 2] += pv.vz * dt * (0.4 + intensity * 0.55);
+            pv.vy -= 5.8 * dt;
+            if (pv.life > 1.0 || pArr[i * 3 + 1] < -0.2) {
+                pv.life = 0;
+                pv.vx = (Math.random() - 0.5) * (2.6 + intensity * 1.4);
+                pv.vy = 1.6 + Math.random() * (2.4 + intensity * 1.6);
+                pv.vz = (Math.random() - 0.5) * 2.2 - 1.4;
+                pArr[i * 3] = (Math.random() - 0.5) * 0.7;
+                pArr[i * 3 + 1] = 0.05;
+                pArr[i * 3 + 2] = (Math.random() - 0.5) * 0.7;
             }
         }
         particlesRef.current.geometry.attributes.position.needsUpdate = true;
@@ -1017,6 +1342,34 @@ export function Player() {
             <meshStandardMaterial color="#8b5a2b" roughness={0.9} />
           </mesh>
         </group>
+
+        {/* Handheld Snowboard Weapon (GTA Anarchy Mode — Weapon 2) */}
+        <group ref={handBoardRef} visible={false} position={[0.55, 0.85, 0.45]} rotation={[0.15, -0.4, 0.2]}>
+          <group rotation={[Math.PI * 0.5, 0, 0]} scale={[0.92, 0.92, 0.92]}>
+            <SnowboardModel archetype={activeBoardId} flexAmount={0} />
+          </group>
+        </group>
+
+        {/* Handheld Aluminum Ski Pole Weapon (GTA Anarchy Mode — Weapon 3) */}
+        <group ref={skiPoleRef} visible={false} position={[0.45, 0.95, 0.35]} rotation={[Math.PI * 0.42, 0, 0]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.025, 0.018, 1.9, 8]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.92} roughness={0.18} />
+          </mesh>
+          <mesh position={[0, -0.82, 0]}>
+            <cylinderGeometry args={[0.09, 0.09, 0.025, 10]} />
+            <meshStandardMaterial color="#ef4444" roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 0.82, 0]}>
+            <cylinderGeometry args={[0.04, 0.036, 0.22, 8]} />
+            <meshStandardMaterial color="#111827" roughness={0.8} />
+          </mesh>
+        </group>
+      </group>
+
+      {/* Dropped Snowboard Planted Upright in the Powder (while brawling with Fists or Ski Pole) */}
+      <group ref={droppedBoardRef} visible={false}>
+        <SnowboardModel archetype={activeBoardId} flexAmount={0} />
       </group>
 
       {/* Board and Particles (Yaw + Pitch/Roll for terrain) */}
@@ -1026,9 +1379,17 @@ export function Player() {
           <SnowboardModel archetype={activeBoardId} flexAmount={stateRef.current.boardFlex || 0} />
         </group>
         
-        {/* Snow Spray Particles */}
-        <points ref={particlesRef} geometry={particlesGeo} position={[0, -0.5, 0.5]}>
-            <pointsMaterial size={0.1} color="#ffffff" transparent opacity={0.6} depthWrite={false} />
+        {/* Volumetric Travis Rice Powder Rooster-Tail Spray */}
+        <points ref={particlesRef} geometry={particlesGeo} position={[0, -0.35, 0.45]}>
+            <pointsMaterial
+              map={powderSpriteTex || undefined}
+              size={powderSpriteTex ? 1.55 : 0.35}
+              color="#f0f9ff"
+              transparent
+              opacity={0.72}
+              depthWrite={false}
+              sizeAttenuation
+            />
         </points>
       </group>
 

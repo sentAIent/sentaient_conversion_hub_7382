@@ -136,6 +136,43 @@
     'Hi! Ask ' + siteName + ' anything.'
   );
 
+  var APP_BRAND_NAMES = {
+    sentaient: 'sentAIent',
+    sphinx: 'Sphinx',
+    contango: 'Contango',
+    liquid: 'Liquid',
+    legal: 'Legal Eagle',
+    autopilot: 'Autopilot',
+    pyramid: 'Pyramid',
+    matrix: 'Matrix',
+    lightspeed: 'LightSpeed',
+    fantasy: 'FantasyQuant',
+    mindwave: 'MindWave',
+    elevate: 'Elevate',
+    icebreaker: 'Icebreaker',
+    interstellar: 'Interstellar',
+    maya: 'sentAIent',
+  };
+
+  var LEGACY_SUBTITLE_RE = /^(?:sentAIent\s+(?:4D|AI)\s*[\u2022\u00B7-]\s*Voice|4D\s*(?:[\u2022\u00B7-]\s*)?Voice)$/i;
+
+  function formatBrandAvatarsSubtitle(rawBrand, fallback) {
+    var fb = fallback || 'sentAIent Avatars';
+    var clean = cleanText(rawBrand, 40, '').replace(/^(?:maya\s*[\u2022\u00B7-]\s*|ask\s+)/i, '').trim();
+    if (!clean || /^(?:ai concierge|maya|my website|sentaient ecosystem hub|website)$/i.test(clean)) {
+      return fb;
+    }
+    clean = clean.replace(/\s+avatars$/i, '').trim();
+    if (!clean) return fb;
+    return (clean + ' Avatars').slice(0, 48);
+  }
+
+  var defaultBrandSubtitle = parsedConfig.brandName
+    ? formatBrandAvatarsSubtitle(parsedConfig.brandName)
+    : (normalizedAppId && APP_BRAND_NAMES[normalizedAppId]
+      ? formatBrandAvatarsSubtitle(APP_BRAND_NAMES[normalizedAppId])
+      : formatBrandAvatarsSubtitle(parsedConfig.siteName || siteName));
+
   function getLauncherDisplayName(name) {
     var clean = cleanText(name, 80, 'Maya');
     if (/^maya\b/i.test(clean) || /^ai concierge$/i.test(clean)) return 'Maya';
@@ -166,7 +203,7 @@
       hideOnRoutes: [],
       anchorSelector: '',
       label: 'Ask ' + getLauncherDisplayName(siteName),
-      subtitle: 'sentAIent AI \u2022 Voice',
+      subtitle: defaultBrandSubtitle,
       showSubtitle: true,
       persistUserState: true,
     };
@@ -204,8 +241,9 @@
       anchorSelector: src.anchorSelector !== undefined ? sanitizeSelector(src.anchorSelector) : sanitizeSelector(base.anchorSelector),
       label: cleanText(src.label !== undefined ? src.label : base.label, 40, base.label),
       subtitle: (function () {
-        var s = cleanText(src.subtitle !== undefined ? src.subtitle : base.subtitle, 48, base.subtitle);
-        return /^sentAIent 4D\s*[\u2022\u00B7]\s*Voice$/i.test(s) ? 'sentAIent AI \u2022 Voice' : s;
+        var fb = base.subtitle || defaultBrandSubtitle;
+        var s = cleanText(src.subtitle !== undefined ? src.subtitle : fb, 48, fb);
+        return LEGACY_SUBTITLE_RE.test(s) ? fb : s;
       })(),
       showSubtitle: typeof src.showSubtitle === 'boolean' ? src.showSubtitle : Boolean(base.showSubtitle),
       persistUserState: typeof src.persistUserState === 'boolean' ? src.persistUserState : Boolean(base.persistUserState),

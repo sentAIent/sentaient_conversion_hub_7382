@@ -1432,6 +1432,27 @@ export function applyVerifiedWeek15CompletedScores(
   return state;
 }
 
+export const VERIFIED_WEEK15_MNF_ACTUAL: VerifiedWeek15GameActual = {
+  gameId: '2026_15_NE_KC',
+  awayScore: 23,
+  homeScore: 20,
+  completedDateLabel: 'Mon Dec 21 · MNF',
+};
+
+export function applyVerifiedWeek15MnfActual(
+  state: Week15MultiModelState
+): Week15MultiModelState {
+  const existing = state.gameComparisons.find(
+    (g) => g.gameId === VERIFIED_WEEK15_MNF_ACTUAL.gameId
+  );
+  if (!existing || existing.status === 'FINAL') return state;
+  return gradeWeek15MultiModelGame(state, {
+    gameId: VERIFIED_WEEK15_MNF_ACTUAL.gameId,
+    awayScore: VERIFIED_WEEK15_MNF_ACTUAL.awayScore,
+    homeScore: VERIFIED_WEEK15_MNF_ACTUAL.homeScore,
+  });
+}
+
 export function gradeWeek15MultiModelGame(
   state: Week15MultiModelState,
   input: {

@@ -69,6 +69,13 @@ import {
   buildAutopilotDripSchedule,
   dispatchToAutopilotEngine,
 } from '../../services/autopilotBridge';
+import {
+  buildAutopilotCastPayloadFromWorldPerson,
+  getAllWorldPeople,
+  loadMayaWorldsState,
+  stageWorldCastForAutopilot,
+} from '../../services/mayaWorlds';
+import { architectPersonalityWithAI } from '../../services/mayaPersonalityArchitect';
 
 const ASPECT_OPTIONS = ['9:16', '16:9', '1:1'];
 const LAYOUT_OPTIONS = [
@@ -158,6 +165,11 @@ export default function MayaConvoVideoStudio({
   const [publishSummary, setPublishSummary] = useState(null);
   const [apRoleId, setApRoleId] = useState('spokesperson');
   const [apDripPresetId, setApDripPresetId] = useState('flash_social_blitz');
+  const worldCastList = useMemo(() => getAllWorldPeople(loadMayaWorldsState()), []);
+  const [selectedWorldPersonId, setSelectedWorldPersonId] = useState('');
+  const [nlStyleTweak, setNlStyleTweak] = useState('');
+  const [nlStyleBusy, setNlStyleBusy] = useState(false);
+  const [nlStyleNote, setNlStyleNote] = useState('');
   const [apIncludeAbPack, setApIncludeAbPack] = useState(true);
   const [apScheduledAt, setApScheduledAt] = useState('');
   const [isDispatchingAutopilot, setIsDispatchingAutopilot] = useState(false);
@@ -876,6 +888,97 @@ export default function MayaConvoVideoStudio({
           {/* TAB B: Character, Voice & Wardrobe Controls */}
           {studioTab === 'character' && (
             <div className="rounded-xl border border-slate-800 bg-slate-900/75 p-2.5 space-y-2.5">
+              {worldCastList.length > 0 && (
+                <div className="space-y-1">
+                  <label className="text-[10px] font-mono text-violet-300 font-bold uppercase block">
+                    Cast from Maya Worlds ({worldCastList.length} Specialists, Creators &amp; Friends)
+                  </label>
+                  <select
+                    aria-label="Cast from Maya Worlds"
+                    value={selectedWorldPersonId}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setSelectedWorldPersonId(id);
+                      const person = worldCastList.find((w) => w.id === id);
+                      if (!person) return;
+                      const cast = buildAutopilotCastPayloadFromWorldPerson(person, {
+                        id: person.worldId,
+                        name: person.worldName,
+                      });
+                      onChangeAvatarUrl?.(cast.avatarUrl);
+                      setApRoleId(cast.roleId || apRoleId);
+                      applyProjectUpdate({
+                        avatarUrl: cast.avatarUrl,
+                        avatarName: cast.avatarName,
+                        voiceName: cast.voiceName,
+                        lowerThirdTitle: cast.lowerThirdTitle,
+                        lowerThirdSubtitle: cast.lowerThirdSubtitle,
+                        directorPrompt: cast.directorPrompt,
+                      });
+                      stageWorldCastForAutopilot(cast);
+                    }}
+                    className="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-violet-500/40 text-white text-[11px]"
+                  >
+                    <option value="">— Optional: Pick a Maya World Person —</option>
+                    {worldCastList.map((wp) => (
+                      <option key={wp.id} value={wp.id}>
+                        {wp.worldEmoji} {wp.name} — {wp.roleTitle} ({wp.worldName})
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex gap-1.5 pt-1">
+                    <input
+                      type="text"
+                      data-testid="convo-studio-nl-style-input"
+                      value={nlStyleTweak}
+                      onChange={(e) => setNlStyleTweak(e.target.value)}
+                      placeholder="✨ Style tweak (e.g. warmer, faster UGC hooks, less formal)..."
+                      className="flex-1 px-2 py-1 rounded-lg bg-slate-950 border border-cyan-500/35 text-[10px] text-white"
+                    />
+                    <button
+                      type="button"
+                      disabled={nlStyleBusy || !nlStyleTweak.trim()}
+                      onClick={async () => {
+                        const clean = nlStyleTweak.trim();
+                        if (!clean) return;
+                        setNlStyleBusy(true);
+                        try {
+                          const activeWorldPerson = worldCastList.find((w) => w.id === selectedWorldPersonId) || null;
+                          const res = await architectPersonalityWithAI({
+                            mode: activeWorldPerson ? 'refine' : 'create',
+                            description: clean,
+                            existingPerson: activeWorldPerson,
+                          });
+                          if (res?.person) {
+                            const cast = buildAutopilotCastPayloadFromWorldPerson(res.person, {
+                              id: activeWorldPerson?.worldId || 'content_studio',
+                              name: activeWorldPerson?.worldName || 'Content Studio',
+                            });
+                            onChangeAvatarUrl?.(cast.avatarUrl);
+                            applyProjectUpdate({
+                              avatarUrl: cast.avatarUrl,
+                              avatarName: cast.avatarName,
+                              voiceName: cast.voiceName,
+                              lowerThirdTitle: cast.lowerThirdTitle,
+                              lowerThirdSubtitle: cast.lowerThirdSubtitle,
+                              directorPrompt: cast.directorPrompt,
+                            });
+                            stageWorldCastForAutopilot(cast);
+                            setNlStyleNote((res.diffSummary || []).slice(0, 2).join(' • '));
+                            setNlStyleTweak('');
+                          }
+                        } finally {
+                          setNlStyleBusy(false);
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 text-[10px] font-extrabold cursor-pointer"
+                    >
+                      {nlStyleBusy ? '…' : 'Apply'}
+                    </button>
+                  </div>
+                  {nlStyleNote && <div className="text-[9px] text-emerald-300">✓ {nlStyleNote}</div>}
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] font-mono text-slate-400 block mb-1">
@@ -1390,6 +1493,29 @@ export default function MayaConvoVideoStudio({
                     <Rocket className="w-3.5 h-3.5" /> ⚡ Launch Autopilot Campaign ({apIncludeAbPack ? '3 A/B Variants' : '1 Cut'} • {apDripPreview.steps.length} Drip Steps)
                   </>
                 )}
+              </button>
+
+              <button
+                type="button"
+                data-testid="open-in-autopilot-studio-btn"
+                onClick={() => {
+                  stageClipForAutopilot(project, { roleId: apRoleId, channelId: 'social_short' });
+                  const chosen = worldCastList.find((w) => w.id === selectedWorldPersonId);
+                  if (chosen) {
+                    stageWorldCastForAutopilot(
+                      buildAutopilotCastPayloadFromWorldPerson(chosen, {
+                        id: chosen.worldId,
+                        name: chosen.worldName,
+                      })
+                    );
+                  }
+                  if (typeof window !== 'undefined') {
+                    window.open('/autopilot/studio?from=content_studio', '_blank', 'noopener,noreferrer');
+                  }
+                }}
+                className="w-full py-1.5 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/45 text-cyan-100 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                Open &amp; Film in Autopilot Studio →
               </button>
 
               {autopilotReceipt && (

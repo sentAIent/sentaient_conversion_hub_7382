@@ -38,7 +38,7 @@ describe('Maya Habits — JS / TS Parity & Engine', () => {
     expect(tsHabits.HABIT_FREQUENCIES.map((f) => f.id)).toEqual(
       jsHabits.HABIT_FREQUENCIES.map((f) => f.id)
     );
-    expect(tsHabits.MAYA_HABIT_TEMPLATES).toHaveLength(16);
+    expect(tsHabits.MAYA_HABIT_TEMPLATES).toHaveLength(20);
     expect(tsHabits.MAYA_HABIT_TEMPLATES.map((t) => t.id)).toEqual(
       jsHabits.MAYA_HABIT_TEMPLATES.map((t) => t.id)
     );
@@ -142,7 +142,7 @@ describe('Maya Habits — JS / TS Parity & Engine', () => {
     ).toBeNull();
   });
 
-  it('parses natural-language Muse habit prompts accurately', () => {
+  it('parses natural-language Flow habit prompts accurately', () => {
     const parsed = tsHabits.parseNaturalLanguageHabit(
       'Every weekday at 8:30 AM give me an executive pulse on Contango and Liquid',
       new Date(2026, 0, 5, 7, 0, 0)

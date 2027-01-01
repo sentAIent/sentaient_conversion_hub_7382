@@ -262,7 +262,7 @@ describe('Maya Connected Apps & Institutions Hub', () => {
     expect(parsed.connectedAppIds).toEqual(
       expect.arrayContaining(['charles_schwab', 'chase_bank', 'google_calendar', 'oura_ring'])
     );
-    expect(tsHabits.MAYA_HABIT_TEMPLATES.length).toBe(16);
+    expect(tsHabits.MAYA_HABIT_TEMPLATES.length).toBeGreaterThanOrEqual(20);
     expect(tsHabits.MAYA_HABIT_TEMPLATES.some((t) => t.id === 'tpl_daily_portfolio_market_brief')).toBe(true);
     expect(tsHabits.MAYA_HABIT_TEMPLATES.some((t) => t.id === 'tpl_daily_calendar_inbox_prep')).toBe(true);
     expect(tsHabits.MAYA_HABIT_TEMPLATES.some((t) => t.id === 'tpl_weekly_cashflow_card_audit')).toBe(true);

@@ -311,15 +311,28 @@ export const SENTAIENT_APP_EMBED_PRESETS = {
     roleInstructions:
       'Act as Director of Quantitative Risk & Analytics inside FantasyQuant. Explain Kelly bankroll sizing, implied vs. model probability edges, variance control, and slate correlation cleanly.',
     quickPrompts: [
-      'Calculate optimal Kelly fraction for tonight’s edge',
-      'Compare line movement vs. projection confidence',
-      'Cut a quick 9:16 slate breakdown clip for Autopilot',
+      'Run a 4-analyst Studio Panel on Week 17 start/sit debates',
+      'Record a Quant & Film Podcast on Blake Corum vs TB IRs & Chase Brown/Perine split',
+      'Publish a Sports Editorial Dispatch with Play-by-Play booth highlights',
     ],
-    terminology: ['Kelly', 'EV Edge', 'Sharpe', 'Bankroll Sizing', 'Variance'],
+    terminology: ['Kelly', 'EV Edge', 'Sharpe', 'Bankroll Sizing', 'Variance', 'Broadcast Studio'],
+    broadcastArchetypes: [
+      'former_player',
+      'data_quant',
+      'play_by_play',
+      'sideline_courtside',
+      'sharp_bettor',
+      'studio_journalist',
+    ],
     gpuFriendlyDefault: false,
     audioDucking: false,
     launcher: getAppLauncherDefaults('fantasy'),
-    features: { ...FIRST_PARTY_BASE_FEATURES },
+    features: {
+      ...FIRST_PARTY_BASE_FEATURES,
+      broadcastStudio: true,
+      multiAnalystPanels: true,
+      sportsNetworkRoute: '/maya-network',
+    },
   },
   mindwave: {
     appId: 'mindwave',

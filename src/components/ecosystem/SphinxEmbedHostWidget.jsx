@@ -17,6 +17,9 @@ import {
   emitExclusiveWidgetOpen,
   resolveWorldWidgetAction,
 } from '../../services/worldWidgetCoordinator';
+import { useWidgetTint } from '../../hooks/useWidgetTint';
+import WidgetTintOverlay from '../ui/WidgetTintOverlay';
+import { WidgetTintHeaderControl } from '../ui/WidgetTintControls';
 
 const COLLAPSE_STORAGE_KEY = 'sentaient_sphinx_launcher_collapsed_v1';
 const LEGACY_COLLAPSE_STORAGE_KEY = 'sentaient_sphinx_launcher_collapsed';
@@ -61,6 +64,7 @@ export default function SphinxEmbedHostWidget({
   const [iframeMounted, setIframeMounted] = useState(defaultMode !== 'minimized');
   const [activeTab, setActiveTab] = useState('alerts');
   const [locationLabel, setLocationLabel] = useState(null);
+  const { effectiveButtonTint, effectiveWindowTint } = useWidgetTint('sphinx');
   const [viewportHeight, setViewportHeight] = useState(() =>
     typeof window !== 'undefined' ? window.innerHeight || 900 : 900
   );
@@ -344,7 +348,7 @@ export default function SphinxEmbedHostWidget({
                 onClick={() => transitionMode('compact')}
                 aria-label="Open Sphinx Threat Intelligence Window"
                 title="Open Sphinx Threat Intelligence Window"
-                className="absolute inset-0 rounded-full flex items-center justify-center cursor-pointer"
+                className="absolute inset-0 rounded-full overflow-hidden flex items-center justify-center cursor-pointer"
               >
                 <img
                   src="/sphinx_logo_final.png"
@@ -354,6 +358,11 @@ export default function SphinxEmbedHostWidget({
                     transform: dockEdge === 'right' ? 'translateX(1px)' : 'translateX(-1px)',
                     filter: 'drop-shadow(0 0 6px rgba(6, 182, 212, 0.48))',
                   }}
+                />
+                <WidgetTintOverlay
+                  effectiveTint={effectiveButtonTint}
+                  roundedClass="rounded-full"
+                  testId="sphinx-button-tint-overlay"
                 />
               </button>
 
@@ -417,8 +426,13 @@ export default function SphinxEmbedHostWidget({
                 boxShadow: '0 10px 30px rgba(6, 182, 212, 0.25), 0 4px 16px rgba(2, 6, 23, 0.5)',
                 flexDirection: dockEdge === 'left' ? 'row-reverse' : 'row',
               }}
-              className="group flex items-stretch overflow-hidden p-0 rounded-full border backdrop-blur-xl text-white transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+              className="group relative flex items-stretch overflow-hidden p-0 rounded-full border backdrop-blur-xl text-white transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
             >
+              <WidgetTintOverlay
+                effectiveTint={effectiveButtonTint}
+                roundedClass="rounded-full"
+                testId="sphinx-button-tint-overlay"
+              />
               <button
                 type="button"
                 onClick={() => transitionMode('compact')}
@@ -576,6 +590,7 @@ export default function SphinxEmbedHostWidget({
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
+              <WidgetTintHeaderControl widgetId="sphinx" />
               <a
                 href="/sphinx/"
                 target="_blank"
@@ -659,6 +674,11 @@ export default function SphinxEmbedHostWidget({
             allow="geolocation; clipboard-write"
             style={{ backgroundColor: '#040914' }}
             className="flex-1 w-full border-0 bg-[#040914]"
+          />
+          <WidgetTintOverlay
+            effectiveTint={effectiveWindowTint}
+            roundedClass={isFullscreen ? '' : 'rounded-2xl'}
+            testId="sphinx-window-tint-overlay"
           />
         </div>
       )}

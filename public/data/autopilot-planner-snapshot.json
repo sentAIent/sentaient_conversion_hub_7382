@@ -1,35 +1,21 @@
 {
-  "generatedAt": "2026-12-28T19:40:29.952Z",
-  "totalHistoricalRuns": 52,
+  "generatedAt": "2026-12-30T05:24:33.662Z",
+  "totalHistoricalRuns": 54,
   "latestCheckin": null,
   "trailing7d": {
     "windowDays": 7,
-    "totalRuns": 15,
-    "livePublished": 6,
+    "totalRuns": 10,
+    "livePublished": 2,
     "partialPublished": 1,
-    "dryRuns": 8,
-    "avgScore": 94.7,
+    "dryRuns": 7,
+    "avgScore": 96.5,
     "brandBreakdown": [
-      {
-        "id": "elevate",
-        "label": "elevate",
-        "count": 5,
-        "liveCount": 3,
-        "avgScore": 91
-      },
-      {
-        "id": "sphinx",
-        "label": "Sphinx",
-        "count": 3,
-        "liveCount": 2,
-        "avgScore": 93.3
-      },
       {
         "id": "legaleagle",
         "label": "Legal Eagle",
-        "count": 2,
+        "count": 3,
         "liveCount": 1,
-        "avgScore": 100
+        "avgScore": 96.7
       },
       {
         "id": "mindwave",
@@ -39,20 +25,34 @@
         "avgScore": 100
       },
       {
+        "id": "maya",
+        "label": "Maya",
+        "count": 1,
+        "liveCount": 1,
+        "avgScore": 90
+      },
+      {
         "id": "pyramid",
         "label": "pyramid",
         "count": 3,
         "liveCount": 0,
         "avgScore": 95
+      },
+      {
+        "id": "sphinx",
+        "label": "Sphinx",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 100
       }
     ],
     "formatBreakdown": [
       {
-        "id": "editorial_poster",
-        "label": "editorial_poster",
-        "count": 5,
-        "liveCount": 4,
-        "avgScore": 89
+        "id": "editorial_motion_reel",
+        "label": "editorial_motion_reel",
+        "count": 4,
+        "liveCount": 2,
+        "avgScore": 97.5
       },
       {
         "id": "product_demo_reel",
@@ -62,48 +62,48 @@
         "avgScore": 100
       },
       {
-        "id": "editorial_motion_reel",
-        "label": "editorial_motion_reel",
-        "count": 3,
-        "liveCount": 1,
-        "avgScore": 100
+        "id": "editorial_poster",
+        "label": "editorial_poster",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 90
       },
       {
         "id": "editorial_carousel",
         "label": "editorial_carousel",
-        "count": 3,
-        "liveCount": 1,
-        "avgScore": 91.7
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 85
       }
     ],
     "platformBreakdown": [
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 15,
-        "liveCount": 7,
-        "avgScore": 94.7
+        "count": 10,
+        "liveCount": 3,
+        "avgScore": 96.5
       },
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 15,
-        "liveCount": 7,
-        "avgScore": 94.7
+        "count": 10,
+        "liveCount": 3,
+        "avgScore": 96.5
       },
       {
         "id": "telegram",
         "label": "telegram",
-        "count": 15,
-        "liveCount": 7,
-        "avgScore": 94.7
+        "count": 10,
+        "liveCount": 3,
+        "avgScore": 96.5
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 10,
-        "liveCount": 4,
-        "avgScore": 93.5
+        "count": 6,
+        "liveCount": 1,
+        "avgScore": 94.2
       },
       {
         "id": "x",
@@ -131,45 +131,45 @@
         "liveRuns": 0
       },
       {
-        "id": "maya",
-        "name": "Maya",
-        "category": "Conversational 3D AI Concierge",
-        "weight": 1,
-        "recentRuns": 0,
-        "liveRuns": 0
-      },
-      {
         "id": "interstellar",
         "name": "Interstellar",
         "category": "Interactive Space Exploration Web App",
         "weight": 1,
         "recentRuns": 0,
         "liveRuns": 0
+      },
+      {
+        "id": "sphinx",
+        "name": "Sphinx",
+        "category": "AI Geospatial & Intelligence Radar",
+        "weight": 1,
+        "recentRuns": 1,
+        "liveRuns": 0
       }
     ],
     "topBrand": {
-      "id": "elevate",
-      "label": "elevate",
-      "count": 5,
-      "liveCount": 3,
-      "avgScore": 91
+      "id": "legaleagle",
+      "label": "Legal Eagle",
+      "count": 3,
+      "liveCount": 1,
+      "avgScore": 96.7
     },
     "topFormat": {
-      "id": "editorial_poster",
-      "label": "editorial_poster",
-      "count": 5,
-      "liveCount": 4,
-      "avgScore": 89
+      "id": "editorial_motion_reel",
+      "label": "editorial_motion_reel",
+      "count": 4,
+      "liveCount": 2,
+      "avgScore": 97.5
     },
-    "focusSummary": "15 total runs (6 live, 1 partial, 8 dry-run) averaging 94.7/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: SentAIent, Icebreaker, Maya."
+    "focusSummary": "10 total runs (2 live, 1 partial, 7 dry-run) averaging 96.5/100. Top focus: Legal Eagle via editorial_motion_reel. Under-covered apps needing spotlight: SentAIent, Icebreaker, Interstellar."
   },
   "trailing30d": {
     "windowDays": 30,
-    "totalRuns": 52,
-    "livePublished": 9,
+    "totalRuns": 54,
+    "livePublished": 10,
     "partialPublished": 3,
-    "dryRuns": 35,
-    "avgScore": 97.3,
+    "dryRuns": 36,
+    "avgScore": 97,
     "brandBreakdown": [
       {
         "id": "elevate",
@@ -200,6 +200,13 @@
         "avgScore": 97.5
       },
       {
+        "id": "maya",
+        "label": "Maya",
+        "count": 6,
+        "liveCount": 1,
+        "avgScore": 96.7
+      },
+      {
         "id": "fantasyquant",
         "label": "fantasyquant",
         "count": 4,
@@ -209,9 +216,9 @@
       {
         "id": "legaleagle",
         "label": "Legal Eagle",
-        "count": 2,
+        "count": 3,
         "liveCount": 1,
-        "avgScore": 100
+        "avgScore": 96.7
       },
       {
         "id": "interstellar",
@@ -235,13 +242,6 @@
         "avgScore": 100
       },
       {
-        "id": "maya",
-        "label": "Maya",
-        "count": 5,
-        "liveCount": 0,
-        "avgScore": 98
-      },
-      {
         "id": "pyramid",
         "label": "pyramid",
         "count": 3,
@@ -253,9 +253,9 @@
       {
         "id": "editorial_poster",
         "label": "editorial_poster",
-        "count": 5,
+        "count": 6,
         "liveCount": 4,
-        "avgScore": 89
+        "avgScore": 89.2
       },
       {
         "id": "library_editorial_card",
@@ -272,16 +272,16 @@
         "avgScore": 99.2
       },
       {
+        "id": "editorial_motion_reel",
+        "label": "editorial_motion_reel",
+        "count": 4,
+        "liveCount": 2,
+        "avgScore": 97.5
+      },
+      {
         "id": "product_demo_reel",
         "label": "product_demo_reel",
         "count": 4,
-        "liveCount": 1,
-        "avgScore": 100
-      },
-      {
-        "id": "editorial_motion_reel",
-        "label": "editorial_motion_reel",
-        "count": 3,
         "liveCount": 1,
         "avgScore": 100
       },
@@ -325,30 +325,30 @@
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 47,
-        "liveCount": 12,
-        "avgScore": 97.4
+        "count": 49,
+        "liveCount": 13,
+        "avgScore": 97.1
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 46,
-        "liveCount": 11,
-        "avgScore": 97.5
+        "count": 48,
+        "liveCount": 12,
+        "avgScore": 97.2
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 41,
-        "liveCount": 8,
-        "avgScore": 97.4
+        "count": 43,
+        "liveCount": 9,
+        "avgScore": 97.1
       },
       {
         "id": "telegram",
         "label": "telegram",
-        "count": 15,
-        "liveCount": 7,
-        "avgScore": 94.7
+        "count": 17,
+        "liveCount": 8,
+        "avgScore": 94.1
       },
       {
         "id": "youtube",
@@ -394,14 +394,6 @@
         "weight": 2,
         "recentRuns": 8,
         "liveRuns": 0
-      },
-      {
-        "id": "maya",
-        "name": "Maya",
-        "category": "Conversational 3D AI Concierge",
-        "weight": 1,
-        "recentRuns": 5,
-        "liveRuns": 0
       }
     ],
     "topBrand": {
@@ -414,14 +406,130 @@
     "topFormat": {
       "id": "editorial_poster",
       "label": "editorial_poster",
-      "count": 5,
+      "count": 6,
       "liveCount": 4,
-      "avgScore": 89
+      "avgScore": 89.2
     },
-    "focusSummary": "52 total runs (9 live, 3 partial, 35 dry-run) averaging 97.3/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, Maya."
+    "focusSummary": "54 total runs (10 live, 3 partial, 36 dry-run) averaging 97/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker."
   },
   "calendar": {
     "byDay": {
+      "2026-12-29": {
+        "key": "2026-12-29",
+        "label": "2026-12-29",
+        "count": 1,
+        "liveCount": 1,
+        "avgScore": 90,
+        "brands": [
+          {
+            "id": "maya",
+            "name": "Maya",
+            "count": 1
+          }
+        ],
+        "formats": [
+          {
+            "id": "editorial_motion_reel",
+            "name": "editorial_motion_reel",
+            "count": 1
+          }
+        ],
+        "platforms": [
+          "instagram",
+          "facebook",
+          "linkedin",
+          "telegram"
+        ],
+        "topFocusSummary": "1 run (1 live) led by Maya (editorial_motion_reel).",
+        "runs": [
+          {
+            "id": "ap_maya_1798503796491",
+            "timestamp": "2026-12-29T00:23:16.491Z",
+            "dayKey": "2026-12-29",
+            "weekKey": "2026-W53",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "maya",
+            "brandName": "Maya",
+            "formatId": "editorial_motion_reel",
+            "formatLabel": "Cinematic Action Poster",
+            "avatarId": "dr_maya_lin",
+            "avatarName": "Dr. Maya Lin — Chief Scientist",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 90,
+            "hook": "Meet your expressive 3D AI concierge",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=maya&topic=Meet%20your%20expressive%203D%20AI%20concierge",
+            "websiteUrl": "https://sentaient.com/maya"
+          }
+        ]
+      },
+      "2026-12-28": {
+        "key": "2026-12-28",
+        "label": "2026-12-28",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 90,
+        "brands": [
+          {
+            "id": "legaleagle",
+            "name": "Legal Eagle",
+            "count": 1
+          }
+        ],
+        "formats": [
+          {
+            "id": "editorial_poster",
+            "name": "editorial_poster",
+            "count": 1
+          }
+        ],
+        "platforms": [
+          "instagram",
+          "facebook",
+          "linkedin",
+          "telegram"
+        ],
+        "topFocusSummary": "1 run (0 live) led by Legal Eagle (editorial_poster).",
+        "runs": [
+          {
+            "id": "ap_legaleagle_1798490586743",
+            "timestamp": "2026-12-28T20:43:06.743Z",
+            "dayKey": "2026-12-28",
+            "weekKey": "2026-W53",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "legaleagle",
+            "brandName": "Legal Eagle",
+            "formatId": "editorial_poster",
+            "formatLabel": "Bold Manifesto Quote",
+            "avatarId": "julian_mercer",
+            "avatarName": "Julian Mercer — Chief Legal Counsel",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 90,
+            "hook": "Plain-English Red Flags on Demand",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=legaleagle&topic=Active%20clause%20analysis%20and%20redlining%20for%20business%20founders",
+            "websiteUrl": "https://sentaient.com/legaleagle"
+          }
+        ]
+      },
       "2026-12-27": {
         "key": "2026-12-27",
         "label": "2026-12-27",
@@ -2440,6 +2548,102 @@
       }
     },
     "byWeek": {
+      "2026-W53": {
+        "key": "2026-W53",
+        "label": "Week 2026-W53",
+        "count": 2,
+        "liveCount": 1,
+        "avgScore": 90,
+        "brands": [
+          {
+            "id": "maya",
+            "name": "Maya",
+            "count": 1
+          },
+          {
+            "id": "legaleagle",
+            "name": "Legal Eagle",
+            "count": 1
+          }
+        ],
+        "formats": [
+          {
+            "id": "editorial_motion_reel",
+            "name": "editorial_motion_reel",
+            "count": 1
+          },
+          {
+            "id": "editorial_poster",
+            "name": "editorial_poster",
+            "count": 1
+          }
+        ],
+        "platforms": [
+          "instagram",
+          "facebook",
+          "linkedin",
+          "telegram"
+        ],
+        "topFocusSummary": "2 runs (1 live) led by Maya (editorial_motion_reel).",
+        "runs": [
+          {
+            "id": "ap_maya_1798503796491",
+            "timestamp": "2026-12-29T00:23:16.491Z",
+            "dayKey": "2026-12-29",
+            "weekKey": "2026-W53",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "maya",
+            "brandName": "Maya",
+            "formatId": "editorial_motion_reel",
+            "formatLabel": "Cinematic Action Poster",
+            "avatarId": "dr_maya_lin",
+            "avatarName": "Dr. Maya Lin — Chief Scientist",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 90,
+            "hook": "Meet your expressive 3D AI concierge",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=maya&topic=Meet%20your%20expressive%203D%20AI%20concierge",
+            "websiteUrl": "https://sentaient.com/maya"
+          },
+          {
+            "id": "ap_legaleagle_1798490586743",
+            "timestamp": "2026-12-28T20:43:06.743Z",
+            "dayKey": "2026-12-28",
+            "weekKey": "2026-W53",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "legaleagle",
+            "brandName": "Legal Eagle",
+            "formatId": "editorial_poster",
+            "formatLabel": "Bold Manifesto Quote",
+            "avatarId": "julian_mercer",
+            "avatarName": "Julian Mercer — Chief Legal Counsel",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 90,
+            "hook": "Plain-English Red Flags on Demand",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=legaleagle&topic=Active%20clause%20analysis%20and%20redlining%20for%20business%20founders",
+            "websiteUrl": "https://sentaient.com/legaleagle"
+          }
+        ]
+      },
       "2026-W52": {
         "key": "2026-W52",
         "label": "Week 2026-W52",
@@ -4178,14 +4382,19 @@
       "2026-12": {
         "key": "2026-12",
         "label": "2026-12",
-        "count": 52,
-        "liveCount": 12,
-        "avgScore": 97.3,
+        "count": 54,
+        "liveCount": 13,
+        "avgScore": 97,
         "brands": [
+          {
+            "id": "maya",
+            "name": "Maya",
+            "count": 6
+          },
           {
             "id": "legaleagle",
             "name": "Legal Eagle",
-            "count": 2
+            "count": 3
           },
           {
             "id": "sphinx",
@@ -4228,11 +4437,6 @@
             "count": 4
           },
           {
-            "id": "maya",
-            "name": "Maya",
-            "count": 5
-          },
-          {
             "id": "icebreaker",
             "name": "Icebreaker",
             "count": 8
@@ -4240,24 +4444,24 @@
         ],
         "formats": [
           {
+            "id": "editorial_motion_reel",
+            "name": "editorial_motion_reel",
+            "count": 4
+          },
+          {
+            "id": "editorial_poster",
+            "name": "editorial_poster",
+            "count": 6
+          },
+          {
             "id": "product_demo_reel",
             "name": "product_demo_reel",
             "count": 4
           },
           {
-            "id": "editorial_motion_reel",
-            "name": "editorial_motion_reel",
-            "count": 3
-          },
-          {
             "id": "editorial_carousel",
             "name": "editorial_carousel",
             "count": 3
-          },
-          {
-            "id": "editorial_poster",
-            "name": "editorial_poster",
-            "count": 5
           },
           {
             "id": "library_editorial_card",
@@ -4293,16 +4497,72 @@
         "platforms": [
           "instagram",
           "facebook",
-          "telegram",
           "linkedin",
+          "telegram",
           "x",
           "tiktok",
           "youtube",
           "threads",
           "reddit"
         ],
-        "topFocusSummary": "52 runs (12 live) led by SentAIent (Maya Avatar 9:16 Reel).",
+        "topFocusSummary": "54 runs (13 live) led by SentAIent (Maya Avatar 9:16 Reel).",
         "runs": [
+          {
+            "id": "ap_maya_1798503796491",
+            "timestamp": "2026-12-29T00:23:16.491Z",
+            "dayKey": "2026-12-29",
+            "weekKey": "2026-W53",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "maya",
+            "brandName": "Maya",
+            "formatId": "editorial_motion_reel",
+            "formatLabel": "Cinematic Action Poster",
+            "avatarId": "dr_maya_lin",
+            "avatarName": "Dr. Maya Lin — Chief Scientist",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 90,
+            "hook": "Meet your expressive 3D AI concierge",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=maya&topic=Meet%20your%20expressive%203D%20AI%20concierge",
+            "websiteUrl": "https://sentaient.com/maya"
+          },
+          {
+            "id": "ap_legaleagle_1798490586743",
+            "timestamp": "2026-12-28T20:43:06.743Z",
+            "dayKey": "2026-12-28",
+            "weekKey": "2026-W53",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "legaleagle",
+            "brandName": "Legal Eagle",
+            "formatId": "editorial_poster",
+            "formatLabel": "Bold Manifesto Quote",
+            "avatarId": "julian_mercer",
+            "avatarName": "Julian Mercer — Chief Legal Counsel",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 90,
+            "hook": "Plain-English Red Flags on Demand",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=legaleagle&topic=Active%20clause%20analysis%20and%20redlining%20for%20business%20founders",
+            "websiteUrl": "https://sentaient.com/legaleagle"
+          },
           {
             "id": "ap_legaleagle_1798414748821",
             "timestamp": "2026-12-27T23:39:08.821Z",
@@ -5940,62 +6200,6 @@
       "webUrl": "https://sentaient.com"
     },
     {
-      "id": "maya__vertical_avatar_reel",
-      "brandId": "maya",
-      "brandName": "Maya",
-      "brandCategory": "Conversational 3D AI Concierge",
-      "accentHex": "#22D3EE",
-      "formatId": "vertical_avatar_reel",
-      "formatLabel": "Maya Avatar 9:16 Reel",
-      "avatarId": "nadia_al_mansoor",
-      "avatarName": "Nadia Al-Mansoor",
-      "angleId": "founder_build_in_public",
-      "angleLabel": "Build in Public / Ecosystem Velocity",
-      "suggestedHook": "Use Maya Live on Web Today",
-      "platforms": [
-        "instagram",
-        "facebook",
-        "youtube",
-        "linkedin"
-      ],
-      "potentialScore": 89,
-      "reasons": [
-        "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d",
-        "Fresh format gap (Maya Avatar 9:16 Reel)"
-      ],
-      "trendTitle": null,
-      "webUrl": "https://sentaient.com/maya"
-    },
-    {
-      "id": "maya__ugc_creator_short",
-      "brandId": "maya",
-      "brandName": "Maya",
-      "brandCategory": "Conversational 3D AI Concierge",
-      "accentHex": "#22D3EE",
-      "formatId": "ugc_creator_short",
-      "formatLabel": "UGC Creator Short",
-      "avatarId": "nadia_al_mansoor",
-      "avatarName": "Nadia Al-Mansoor",
-      "angleId": "web_launch_no_wait",
-      "angleLabel": "Live on Web Now — Zero App Store Wait",
-      "suggestedHook": "I Tried Maya in Safari — No Download",
-      "platforms": [
-        "instagram",
-        "facebook",
-        "youtube",
-        "linkedin"
-      ],
-      "potentialScore": 87,
-      "reasons": [
-        "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d",
-        "Fresh format gap (UGC Creator Short)"
-      ],
-      "trendTitle": null,
-      "webUrl": "https://sentaient.com/maya"
-    },
-    {
       "id": "interstellar__vertical_avatar_reel",
       "brandId": "interstellar",
       "brandName": "Interstellar",
@@ -6021,6 +6225,33 @@
       ],
       "trendTitle": null,
       "webUrl": "https://sentaient.com/interstellar"
+    },
+    {
+      "id": "sphinx__vertical_avatar_reel",
+      "brandId": "sphinx",
+      "brandName": "Sphinx",
+      "brandCategory": "AI Geospatial & Intelligence Radar",
+      "accentHex": "#10B981",
+      "formatId": "vertical_avatar_reel",
+      "formatLabel": "Maya Avatar 9:16 Reel",
+      "avatarId": "marcus_cole",
+      "avatarName": "Marcus Cole",
+      "angleId": "problem_solution_hook",
+      "angleLabel": "Problem -> Instant Web Solution",
+      "suggestedHook": "Skip App Store Delays With Sphinx",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin"
+      ],
+      "potentialScore": 83,
+      "reasons": [
+        "Zero live posts in trailing 7d",
+        "Fresh format gap (Maya Avatar 9:16 Reel)"
+      ],
+      "trendTitle": null,
+      "webUrl": "https://sentaient.com/sphinx"
     },
     {
       "id": "interstellar__ugc_creator_short",
@@ -6050,6 +6281,33 @@
       "webUrl": "https://sentaient.com/interstellar"
     },
     {
+      "id": "sphinx__ugc_creator_short",
+      "brandId": "sphinx",
+      "brandName": "Sphinx",
+      "brandCategory": "AI Geospatial & Intelligence Radar",
+      "accentHex": "#10B981",
+      "formatId": "ugc_creator_short",
+      "formatLabel": "UGC Creator Short",
+      "avatarId": "marcus_cole",
+      "avatarName": "Marcus Cole",
+      "angleId": "feature_spotlight",
+      "angleLabel": "Core Feature Spotlight",
+      "suggestedHook": "I Tried Sphinx in Safari — No Download",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin"
+      ],
+      "potentialScore": 81,
+      "reasons": [
+        "Zero live posts in trailing 7d",
+        "Fresh format gap (UGC Creator Short)"
+      ],
+      "trendTitle": null,
+      "webUrl": "https://sentaient.com/sphinx"
+    },
+    {
       "id": "legaleagle__vertical_avatar_reel",
       "brandId": "legaleagle",
       "brandName": "Legal Eagle",
@@ -6077,18 +6335,18 @@
       "webUrl": "https://sentaient.com/legaleagle"
     },
     {
-      "id": "mindwave__vertical_avatar_reel",
-      "brandId": "mindwave",
-      "brandName": "MindWave",
-      "brandCategory": "Neuroscience & Focus Audio",
-      "accentHex": "#8B5CF6",
+      "id": "maya__vertical_avatar_reel",
+      "brandId": "maya",
+      "brandName": "Maya",
+      "brandCategory": "Conversational 3D AI Concierge",
+      "accentHex": "#22D3EE",
       "formatId": "vertical_avatar_reel",
       "formatLabel": "Maya Avatar 9:16 Reel",
-      "avatarId": "dr_maya_lin",
-      "avatarName": "Dr. Maya Lin",
-      "angleId": "feature_spotlight",
-      "angleLabel": "Core Feature Spotlight",
-      "suggestedHook": "Use MindWave Live on Web Today",
+      "avatarId": "nadia_al_mansoor",
+      "avatarName": "Nadia Al-Mansoor",
+      "angleId": "founder_build_in_public",
+      "angleLabel": "Build in Public / Ecosystem Velocity",
+      "suggestedHook": "Use Maya Live on Web Today",
       "platforms": [
         "instagram",
         "facebook",
@@ -6101,7 +6359,7 @@
         "Fresh format gap (Maya Avatar 9:16 Reel)"
       ],
       "trendTitle": null,
-      "webUrl": "https://sentaient.com/mindwave"
+      "webUrl": "https://sentaient.com/maya"
     }
   ],
   "presetPlans": {
@@ -6113,7 +6371,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-28",
+          "date": "2026-12-30",
           "timeUtc": "09:00",
           "optionId": "icebreaker__vertical_avatar_reel",
           "brandId": "icebreaker",
@@ -6135,7 +6393,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-28",
+          "date": "2026-12-30",
           "timeUtc": "12:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -6157,7 +6415,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-28",
+          "date": "2026-12-30",
           "timeUtc": "16:00",
           "optionId": "sentaient__vertical_avatar_reel",
           "brandId": "sentaient",
@@ -6179,7 +6437,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-28",
+          "date": "2026-12-30",
           "timeUtc": "19:30",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -6209,7 +6467,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-28",
+          "date": "2026-12-30",
           "timeUtc": "09:30",
           "optionId": "icebreaker__vertical_avatar_reel",
           "brandId": "icebreaker",
@@ -6231,7 +6489,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-28",
+          "date": "2026-12-30",
           "timeUtc": "16:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -6253,7 +6511,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-29",
+          "date": "2026-12-31",
           "timeUtc": "09:30",
           "optionId": "sentaient__vertical_avatar_reel",
           "brandId": "sentaient",
@@ -6275,7 +6533,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-29",
+          "date": "2026-12-31",
           "timeUtc": "16:30",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -6297,51 +6555,7 @@
         },
         {
           "slotNumber": 5,
-          "date": "2026-12-30",
-          "timeUtc": "09:30",
-          "optionId": "maya__vertical_avatar_reel",
-          "brandId": "maya",
-          "brandName": "Maya",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "Use Maya Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 6,
-          "date": "2026-12-30",
-          "timeUtc": "16:30",
-          "optionId": "maya__ugc_creator_short",
-          "brandId": "maya",
-          "brandName": "Maya",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "web_launch_no_wait",
-          "suggestedHook": "I Tried Maya in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 7,
-          "date": "2026-12-31",
+          "date": "2027-01-01",
           "timeUtc": "09:30",
           "optionId": "interstellar__vertical_avatar_reel",
           "brandId": "interstellar",
@@ -6362,9 +6576,31 @@
           "status": "planned"
         },
         {
-          "slotNumber": 8,
-          "date": "2026-12-31",
+          "slotNumber": 6,
+          "date": "2027-01-01",
           "timeUtc": "16:30",
+          "optionId": "sphinx__vertical_avatar_reel",
+          "brandId": "sphinx",
+          "brandName": "Sphinx",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "marcus_cole",
+          "avatarName": "Marcus Cole",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "Skip App Store Delays With Sphinx",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 83,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 7,
+          "date": "2027-01-02",
+          "timeUtc": "09:30",
           "optionId": "interstellar__ugc_creator_short",
           "brandId": "interstellar",
           "brandName": "Interstellar",
@@ -6384,8 +6620,30 @@
           "status": "planned"
         },
         {
+          "slotNumber": 8,
+          "date": "2027-01-02",
+          "timeUtc": "16:30",
+          "optionId": "sphinx__ugc_creator_short",
+          "brandId": "sphinx",
+          "brandName": "Sphinx",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "marcus_cole",
+          "avatarName": "Marcus Cole",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "I Tried Sphinx in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 81,
+          "status": "planned"
+        },
+        {
           "slotNumber": 9,
-          "date": "2027-01-01",
+          "date": "2027-01-03",
           "timeUtc": "09:30",
           "optionId": "legaleagle__vertical_avatar_reel",
           "brandId": "legaleagle",
@@ -6407,17 +6665,17 @@
         },
         {
           "slotNumber": 10,
-          "date": "2027-01-01",
+          "date": "2027-01-03",
           "timeUtc": "16:30",
-          "optionId": "mindwave__vertical_avatar_reel",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
+          "optionId": "maya__vertical_avatar_reel",
+          "brandId": "maya",
+          "brandName": "Maya",
           "formatId": "vertical_avatar_reel",
           "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use MindWave Live on Web Today",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "Use Maya Live on Web Today",
           "platforms": [
             "instagram",
             "facebook",
@@ -6429,7 +6687,7 @@
         },
         {
           "slotNumber": 11,
-          "date": "2027-01-02",
+          "date": "2027-01-04",
           "timeUtc": "09:30",
           "optionId": "icebreaker__vertical_avatar_reel",
           "brandId": "icebreaker",
@@ -6451,7 +6709,7 @@
         },
         {
           "slotNumber": 12,
-          "date": "2027-01-02",
+          "date": "2027-01-04",
           "timeUtc": "16:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -6473,7 +6731,7 @@
         },
         {
           "slotNumber": 13,
-          "date": "2027-01-03",
+          "date": "2027-01-05",
           "timeUtc": "09:30",
           "optionId": "sentaient__vertical_avatar_reel",
           "brandId": "sentaient",
@@ -6495,7 +6753,7 @@
         },
         {
           "slotNumber": 14,
-          "date": "2027-01-03",
+          "date": "2027-01-05",
           "timeUtc": "16:30",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -6525,7 +6783,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-28",
+          "date": "2026-12-30",
           "timeUtc": "10:00",
           "optionId": "icebreaker__vertical_avatar_reel",
           "brandId": "icebreaker",
@@ -6547,7 +6805,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-29",
+          "date": "2026-12-31",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -6569,7 +6827,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-30",
+          "date": "2027-01-01",
           "timeUtc": "10:00",
           "optionId": "sentaient__vertical_avatar_reel",
           "brandId": "sentaient",
@@ -6591,7 +6849,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-31",
+          "date": "2027-01-02",
           "timeUtc": "10:00",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -6613,50 +6871,6 @@
         },
         {
           "slotNumber": 5,
-          "date": "2027-01-01",
-          "timeUtc": "10:00",
-          "optionId": "maya__vertical_avatar_reel",
-          "brandId": "maya",
-          "brandName": "Maya",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "Use Maya Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 6,
-          "date": "2027-01-02",
-          "timeUtc": "10:00",
-          "optionId": "maya__ugc_creator_short",
-          "brandId": "maya",
-          "brandName": "Maya",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "web_launch_no_wait",
-          "suggestedHook": "I Tried Maya in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 7,
           "date": "2027-01-03",
           "timeUtc": "10:00",
           "optionId": "interstellar__vertical_avatar_reel",
@@ -6678,8 +6892,30 @@
           "status": "planned"
         },
         {
-          "slotNumber": 8,
+          "slotNumber": 6,
           "date": "2027-01-04",
+          "timeUtc": "10:00",
+          "optionId": "sphinx__vertical_avatar_reel",
+          "brandId": "sphinx",
+          "brandName": "Sphinx",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "marcus_cole",
+          "avatarName": "Marcus Cole",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "Skip App Store Delays With Sphinx",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 83,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 7,
+          "date": "2027-01-05",
           "timeUtc": "10:00",
           "optionId": "interstellar__ugc_creator_short",
           "brandId": "interstellar",
@@ -6700,8 +6936,30 @@
           "status": "planned"
         },
         {
+          "slotNumber": 8,
+          "date": "2027-01-06",
+          "timeUtc": "10:00",
+          "optionId": "sphinx__ugc_creator_short",
+          "brandId": "sphinx",
+          "brandName": "Sphinx",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "marcus_cole",
+          "avatarName": "Marcus Cole",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "I Tried Sphinx in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 81,
+          "status": "planned"
+        },
+        {
           "slotNumber": 9,
-          "date": "2027-01-05",
+          "date": "2027-01-07",
           "timeUtc": "10:00",
           "optionId": "legaleagle__vertical_avatar_reel",
           "brandId": "legaleagle",
@@ -6723,17 +6981,17 @@
         },
         {
           "slotNumber": 10,
-          "date": "2027-01-06",
+          "date": "2027-01-08",
           "timeUtc": "10:00",
-          "optionId": "mindwave__vertical_avatar_reel",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
+          "optionId": "maya__vertical_avatar_reel",
+          "brandId": "maya",
+          "brandName": "Maya",
           "formatId": "vertical_avatar_reel",
           "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use MindWave Live on Web Today",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "Use Maya Live on Web Today",
           "platforms": [
             "instagram",
             "facebook",
@@ -6745,7 +7003,7 @@
         },
         {
           "slotNumber": 11,
-          "date": "2027-01-07",
+          "date": "2027-01-09",
           "timeUtc": "10:00",
           "optionId": "icebreaker__vertical_avatar_reel",
           "brandId": "icebreaker",
@@ -6767,7 +7025,7 @@
         },
         {
           "slotNumber": 12,
-          "date": "2027-01-08",
+          "date": "2027-01-10",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -6789,7 +7047,7 @@
         },
         {
           "slotNumber": 13,
-          "date": "2027-01-09",
+          "date": "2027-01-11",
           "timeUtc": "10:00",
           "optionId": "sentaient__vertical_avatar_reel",
           "brandId": "sentaient",
@@ -6811,7 +7069,7 @@
         },
         {
           "slotNumber": 14,
-          "date": "2027-01-10",
+          "date": "2027-01-12",
           "timeUtc": "10:00",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -6833,50 +7091,6 @@
         },
         {
           "slotNumber": 15,
-          "date": "2027-01-11",
-          "timeUtc": "10:00",
-          "optionId": "maya__vertical_avatar_reel",
-          "brandId": "maya",
-          "brandName": "Maya",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "Use Maya Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 16,
-          "date": "2027-01-12",
-          "timeUtc": "10:00",
-          "optionId": "maya__ugc_creator_short",
-          "brandId": "maya",
-          "brandName": "Maya",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "web_launch_no_wait",
-          "suggestedHook": "I Tried Maya in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 17,
           "date": "2027-01-13",
           "timeUtc": "10:00",
           "optionId": "interstellar__vertical_avatar_reel",
@@ -6898,8 +7112,30 @@
           "status": "planned"
         },
         {
-          "slotNumber": 18,
+          "slotNumber": 16,
           "date": "2027-01-14",
+          "timeUtc": "10:00",
+          "optionId": "sphinx__vertical_avatar_reel",
+          "brandId": "sphinx",
+          "brandName": "Sphinx",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "marcus_cole",
+          "avatarName": "Marcus Cole",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "Skip App Store Delays With Sphinx",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 83,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 17,
+          "date": "2027-01-15",
           "timeUtc": "10:00",
           "optionId": "interstellar__ugc_creator_short",
           "brandId": "interstellar",
@@ -6920,8 +7156,30 @@
           "status": "planned"
         },
         {
+          "slotNumber": 18,
+          "date": "2027-01-16",
+          "timeUtc": "10:00",
+          "optionId": "sphinx__ugc_creator_short",
+          "brandId": "sphinx",
+          "brandName": "Sphinx",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "marcus_cole",
+          "avatarName": "Marcus Cole",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "I Tried Sphinx in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 81,
+          "status": "planned"
+        },
+        {
           "slotNumber": 19,
-          "date": "2027-01-15",
+          "date": "2027-01-17",
           "timeUtc": "10:00",
           "optionId": "legaleagle__vertical_avatar_reel",
           "brandId": "legaleagle",
@@ -6943,17 +7201,17 @@
         },
         {
           "slotNumber": 20,
-          "date": "2027-01-16",
+          "date": "2027-01-18",
           "timeUtc": "10:00",
-          "optionId": "mindwave__vertical_avatar_reel",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
+          "optionId": "maya__vertical_avatar_reel",
+          "brandId": "maya",
+          "brandName": "Maya",
           "formatId": "vertical_avatar_reel",
           "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use MindWave Live on Web Today",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "Use Maya Live on Web Today",
           "platforms": [
             "instagram",
             "facebook",
@@ -6965,7 +7223,7 @@
         },
         {
           "slotNumber": 21,
-          "date": "2027-01-17",
+          "date": "2027-01-19",
           "timeUtc": "10:00",
           "optionId": "icebreaker__vertical_avatar_reel",
           "brandId": "icebreaker",
@@ -6987,7 +7245,7 @@
         },
         {
           "slotNumber": 22,
-          "date": "2027-01-18",
+          "date": "2027-01-20",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -7009,7 +7267,7 @@
         },
         {
           "slotNumber": 23,
-          "date": "2027-01-19",
+          "date": "2027-01-21",
           "timeUtc": "10:00",
           "optionId": "sentaient__vertical_avatar_reel",
           "brandId": "sentaient",
@@ -7031,7 +7289,7 @@
         },
         {
           "slotNumber": 24,
-          "date": "2027-01-20",
+          "date": "2027-01-22",
           "timeUtc": "10:00",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -7053,50 +7311,6 @@
         },
         {
           "slotNumber": 25,
-          "date": "2027-01-21",
-          "timeUtc": "10:00",
-          "optionId": "maya__vertical_avatar_reel",
-          "brandId": "maya",
-          "brandName": "Maya",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "Use Maya Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 26,
-          "date": "2027-01-22",
-          "timeUtc": "10:00",
-          "optionId": "maya__ugc_creator_short",
-          "brandId": "maya",
-          "brandName": "Maya",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "web_launch_no_wait",
-          "suggestedHook": "I Tried Maya in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 27,
           "date": "2027-01-23",
           "timeUtc": "10:00",
           "optionId": "interstellar__vertical_avatar_reel",
@@ -7118,8 +7332,30 @@
           "status": "planned"
         },
         {
-          "slotNumber": 28,
+          "slotNumber": 26,
           "date": "2027-01-24",
+          "timeUtc": "10:00",
+          "optionId": "sphinx__vertical_avatar_reel",
+          "brandId": "sphinx",
+          "brandName": "Sphinx",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "marcus_cole",
+          "avatarName": "Marcus Cole",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "Skip App Store Delays With Sphinx",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 83,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 27,
+          "date": "2027-01-25",
           "timeUtc": "10:00",
           "optionId": "interstellar__ugc_creator_short",
           "brandId": "interstellar",
@@ -7140,8 +7376,30 @@
           "status": "planned"
         },
         {
+          "slotNumber": 28,
+          "date": "2027-01-26",
+          "timeUtc": "10:00",
+          "optionId": "sphinx__ugc_creator_short",
+          "brandId": "sphinx",
+          "brandName": "Sphinx",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "marcus_cole",
+          "avatarName": "Marcus Cole",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "I Tried Sphinx in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 81,
+          "status": "planned"
+        },
+        {
           "slotNumber": 29,
-          "date": "2027-01-25",
+          "date": "2027-01-27",
           "timeUtc": "10:00",
           "optionId": "legaleagle__vertical_avatar_reel",
           "brandId": "legaleagle",
@@ -7163,17 +7421,17 @@
         },
         {
           "slotNumber": 30,
-          "date": "2027-01-26",
+          "date": "2027-01-28",
           "timeUtc": "10:00",
-          "optionId": "mindwave__vertical_avatar_reel",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
+          "optionId": "maya__vertical_avatar_reel",
+          "brandId": "maya",
+          "brandName": "Maya",
           "formatId": "vertical_avatar_reel",
           "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use MindWave Live on Web Today",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "Use Maya Live on Web Today",
           "platforms": [
             "instagram",
             "facebook",

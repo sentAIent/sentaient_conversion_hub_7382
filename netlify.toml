@@ -142,6 +142,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/pricing-manager/*"
+  to = "/.netlify/functions/stripe-pricing-manager"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/webhooks/stripe"
   to = "/.netlify/functions/stripe-webhook"
   status = 200
@@ -440,12 +446,15 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
   external_node_modules = ["livekit-server-sdk", "crawlee"]
-  included_files = ["matrix/server/stripe-catalog.json"]
+  included_files = ["matrix/server/stripe-catalog.json", "fantasy-quant/data/maya-sports-broadcast-feed.json"]
 
 [functions."alert-monitor-scheduled"]
   schedule = "*/5 * * * *"
 
 [functions."autopilot-scheduler-cron"]
+  schedule = "*/30 * * * *"
+
+[functions."fantasy-quant-weekly-cron"]
   schedule = "*/30 * * * *"
 
 [[edge_functions]]

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Sparkles,
@@ -43,6 +43,7 @@ import {
   Clapperboard,
   Film,
   Video,
+  Tv,
   Users,
   Lock,
   History,
@@ -109,6 +110,9 @@ import {
   consumeAutopilotPendingClip,
   peekAutopilotPendingClip,
 } from '../../services/clipStudioLibrary';
+import { useWidgetTint } from '../../hooks/useWidgetTint';
+import WidgetTintOverlay from '../ui/WidgetTintOverlay';
+import { WidgetTintHeaderControl } from '../ui/WidgetTintControls';
 import {
   CLIP_EMOJI_PALETTE,
   CONVERSATIONAL_VOICE_STYLE_PROMPT,
@@ -201,6 +205,7 @@ import {
 import {
   MAYA_LAUNCHER_CONFIG_EVENT,
   computeLauncherPositionStyle,
+  formatBrandAvatarsSubtitle,
   getAppLauncherDefaults,
   getAppLauncherOverride,
   loadLauncherMinimizedState,
@@ -219,6 +224,35 @@ const MayaWardrobeCustomizerPanel = lazy(() => import('./MayaWardrobeCustomizerP
 const MayaContentStudioPanel = lazy(() => import('./MayaContentStudioPanel'));
 const MayaHabitsPanel = lazy(() => import('./MayaHabitsPanel'));
 const MayaConnectionsPanel = lazy(() => import('./MayaConnectionsPanel'));
+const MayaFlowPanel = lazy(() => import('./MayaFlowPanel'));
+const MayaWorldsPanel = lazy(() => import('./MayaWorldsPanel'));
+const MayaSportsNetworkDrawer = lazy(() => import('./MayaSportsNetworkDrawer'));
+import {
+  MAYA_WORLDS_CHANGE_EVENT,
+  MAYA_WORLDS_STORAGE_KEY,
+  buildAutopilotCastPayloadFromWorldPerson,
+  compileWorldPersonSystemPrompt,
+  compileWorldPersonVoicePrompt,
+  getAllWorldPeople,
+  loadMayaWorldsState,
+  recordWorldCall,
+  saveMayaWorldsState,
+  stageWorldCastForAutopilot,
+  updatePersonInWorld,
+} from '../../services/mayaWorlds';
+import {
+  QUICK_PERSONALITY_TWEAK_CHIPS,
+  architectPersonalityWithAI,
+} from '../../services/mayaPersonalityArchitect';
+import {
+  MAYA_FLOW_CHANGE_EVENT,
+  MAYA_FLOW_STORAGE_KEY,
+  addCommitment,
+  buildSafeFlowContextForMaya,
+  extractCommitmentsFromText,
+  getPendingApprovalsCount,
+  loadFlowState,
+} from '../../services/mayaFlowEngine';
 import {
   MAYA_CONNECTED_APPS_CHANGE_EVENT,
   MAYA_CONNECTED_APPS_STORAGE_KEY,
@@ -608,6 +642,7 @@ export function MayaLauncherButton({
   buttonRef = null,
   launcherConfig = null,
   appId = 'sentaient',
+  brandName = '',
   minimized = undefined,
   onMinimizedChange = null,
   disableAutoPosition = false,
@@ -615,6 +650,7 @@ export function MayaLauncherButton({
 }) {
   const scopeKey = String(appId || 'sentaient').trim().toLowerCase() || 'sentaient';
   const [theme, setTheme] = useState(() => loadMayaTheme());
+  const { effectiveButtonTint } = useWidgetTint('maya');
   const [siteLauncher, setSiteLauncher] = useState(() =>
     scopeKey === 'sentaient' ? loadSentaientSiteConfig()?.launcher || null : null
   );
@@ -634,14 +670,19 @@ export function MayaLauncherButton({
   const internalBtnRef = useRef(null);
   const impressionSentRef = useRef(false);
 
+  const defaultLauncherCfg = getAppLauncherDefaults(scopeKey);
+  const launcherFallback = brandName
+    ? { ...defaultLauncherCfg, subtitle: formatBrandAvatarsSubtitle(brandName) }
+    : defaultLauncherCfg;
+
   const cfg = normalizeLauncherConfig(
     {
-      ...getAppLauncherDefaults(scopeKey),
+      ...launcherFallback,
       ...(siteLauncher || {}),
       ...(appOverride || {}),
       ...(launcherConfig && typeof launcherConfig === 'object' ? launcherConfig : {}),
     },
-    getAppLauncherDefaults(scopeKey)
+    launcherFallback
   );
 
   const [internalMinimized, setInternalMinimized] = useState(() =>
@@ -942,7 +983,7 @@ export function MayaLauncherButton({
           onClick={handleMainClick}
           aria-label={`${cfg.label} (minimized lotus) — click to open`}
           title={`Open ${cfg.label}`}
-          className="absolute inset-0 rounded-full flex items-center justify-center cursor-pointer"
+          className="absolute inset-0 rounded-full overflow-hidden flex items-center justify-center cursor-pointer"
         >
           <img
             src="/maya_logo_final.png"
@@ -952,6 +993,11 @@ export function MayaLauncherButton({
               transform: dockEdge === 'right' ? 'translateX(1px)' : 'translateX(-1px)',
               filter: `drop-shadow(0 0 6px ${hexToRgba('#d8b4fe', 0.45)})`,
             }}
+          />
+          <WidgetTintOverlay
+            effectiveTint={effectiveButtonTint}
+            roundedClass="rounded-full"
+            testId="maya-button-tint-overlay"
           />
         </button>
 
@@ -1019,10 +1065,15 @@ export function MayaLauncherButton({
         color: isLight ? '#0f172a' : '#ffffff',
         flexDirection: dockEdge === 'left' ? 'row-reverse' : 'row',
       }}
-      className={`${sanitizedClass} group flex items-stretch overflow-hidden p-0 rounded-full border backdrop-blur-xl transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] ${
+      className={`${sanitizedClass} relative group flex items-stretch overflow-hidden p-0 rounded-full border backdrop-blur-xl transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] ${
         cfg.draggable && !anchorEl ? 'cursor-grab active:cursor-grabbing' : ''
       }`}
     >
+      <WidgetTintOverlay
+        effectiveTint={effectiveButtonTint}
+        roundedClass="rounded-full"
+        testId="maya-button-tint-overlay"
+      />
       <button
         type="button"
         onClick={handleMainClick}
@@ -1150,6 +1201,7 @@ export default function AskMayaConcierge({
 
   // Resolved site & feature capability flags (sentAIent default vs. live admin override vs. external client embed)
   const [storedSiteConfig, setStoredSiteConfig] = useState(() => loadSentaientSiteConfig());
+  const { effectiveWindowTint } = useWidgetTint('maya');
 
   useEffect(() => {
     if (siteConfig || embedded) return undefined;
@@ -1376,6 +1428,62 @@ export default function AskMayaConcierge({
   const [pendingHabitDraft, setPendingHabitDraft] = useState(null);
   const connectedAppsCount = Object.keys(connectionsState?.connections || {}).length;
   const habitEligibleApps = getHabitEligibleApps(connectionsState);
+  const [flowState, setFlowState] = useState(() => loadFlowState());
+  const pendingApprovalsCount = getPendingApprovalsCount(flowState);
+  const flowPaused = Boolean(flowState?.privacy?.masterKillSwitch);
+  const [worldsState, setWorldsState] = useState(() => loadMayaWorldsState());
+  const [activeWorldCall, setActiveWorldCall] = useState(null);
+  const [showLiveTuneBar, setShowLiveTuneBar] = useState(false);
+  const [liveTuneInput, setLiveTuneInput] = useState('');
+  const [liveTuneBusy, setLiveTuneBusy] = useState(false);
+  const [liveTuneDiff, setLiveTuneDiff] = useState(null);
+  const worldsPeopleCount = useMemo(() => getAllWorldPeople(worldsState).length, [worldsState]);
+
+  useEffect(() => {
+    const syncWorlds = (e) => {
+      if (e?.detail && typeof e.detail === 'object') {
+        setWorldsState(e.detail);
+      } else {
+        setWorldsState(loadMayaWorldsState());
+      }
+    };
+    const onWorldsStorage = (e) => {
+      if (e.key === MAYA_WORLDS_STORAGE_KEY) setWorldsState(loadMayaWorldsState());
+    };
+    const onOpenPanelEv = (e) => {
+      const targetPanel = e?.detail?.panel;
+      if (targetPanel && typeof setActivePanel === 'function') {
+        setActivePanel(targetPanel);
+      }
+    };
+    window.addEventListener(MAYA_WORLDS_CHANGE_EVENT, syncWorlds);
+    window.addEventListener('storage', onWorldsStorage);
+    window.addEventListener('sentaient:maya-open-panel', onOpenPanelEv);
+    return () => {
+      window.removeEventListener(MAYA_WORLDS_CHANGE_EVENT, syncWorlds);
+      window.removeEventListener('storage', onWorldsStorage);
+      window.removeEventListener('sentaient:maya-open-panel', onOpenPanelEv);
+    };
+  }, []);
+
+  useEffect(() => {
+    const syncFlow = (e) => {
+      if (e?.detail && typeof e.detail === 'object') {
+        setFlowState(e.detail);
+      } else {
+        setFlowState(loadFlowState());
+      }
+    };
+    const onFlowStorage = (e) => {
+      if (e.key === MAYA_FLOW_STORAGE_KEY) setFlowState(loadFlowState());
+    };
+    window.addEventListener(MAYA_FLOW_CHANGE_EVENT, syncFlow);
+    window.addEventListener('storage', onFlowStorage);
+    return () => {
+      window.removeEventListener(MAYA_FLOW_CHANGE_EVENT, syncFlow);
+      window.removeEventListener('storage', onFlowStorage);
+    };
+  }, []);
 
   useEffect(() => {
     const syncConnections = (e) => {
@@ -1418,6 +1526,7 @@ export default function AskMayaConcierge({
   useEffect(() => {
     const id = window.setInterval(() => {
       if (runningHabitRef.current) return;
+      if (loadFlowState().privacy?.masterKillSwitch) return;
       const due = getDueHabits(loadHabitsState());
       if (due.length > 0) {
         executeHabitNowRef.current?.(due[0], { trigger: 'scheduled' });
@@ -1680,6 +1789,13 @@ export default function AskMayaConcierge({
   const [isRecordingClip, setIsRecordingClip] = useState(false);
   const [recordingElapsedSec, setRecordingElapsedSec] = useState(0);
   const [showClipStudioModal, setShowClipStudioModal] = useState(false);
+  const [showSportsNetworkDrawer, setShowSportsNetworkDrawer] = useState(() => {
+    try {
+      return typeof window !== 'undefined' && window.location.search.includes('sportsNetwork=1');
+    } catch {
+      return false;
+    }
+  });
   const [showRecordModeMenu, setShowRecordModeMenu] = useState(false);
   const [capturedClipBanner, setCapturedClipBanner] = useState(false);
   const recordingOriginRef = useRef('live-stage');
@@ -2695,7 +2811,11 @@ export default function AskMayaConcierge({
     if (resolvedVoice && resolvedVoice !== voiceName) {
       setVoiceName(resolvedVoice);
     }
-    const mergedStylePrompt = [activePreset?.voiceStylePrompt || '', speechOpts?.voiceStylePromptOverride || '']
+    const mergedStylePrompt = [
+      activePreset?.voiceStylePrompt || '',
+      activeWorldCall?.person ? compileWorldPersonVoicePrompt(activeWorldCall.person) : '',
+      speechOpts?.voiceStylePromptOverride || '',
+    ]
       .filter(Boolean)
       .join(' ');
     const res = await sharedMayaVoicePlayer.speak(textToSpeak, {
@@ -3221,6 +3341,16 @@ export default function AskMayaConcierge({
     }
     const activeAvatarForTurn = getMayaAvatarPreset(avatarUrl);
     const activeIdentityForTurn = parseAvatarIdentity(activeAvatarForTurn);
+    if (clean) {
+      const detectedLoops = extractCommitmentsFromText(clean);
+      if (detectedLoops.length > 0) {
+        let nextFlow = loadFlowState();
+        for (const loop of detectedLoops.slice(0, 2)) {
+          nextFlow = addCommitment(nextFlow, loop);
+        }
+        setFlowState(nextFlow);
+      }
+    }
     const result = await sendMayaTurn(
       {
         message: clean || 'Analyze the visual context cleanly.',
@@ -3229,8 +3359,12 @@ export default function AskMayaConcierge({
         hostContext: {
           ...(hostContext && typeof hostContext === 'object' ? hostContext : {}),
           connectedAppsSummary: buildSafeConnectionsContextForMaya(connectionsState).summary,
+          flowContext: buildSafeFlowContextForMaya(flowState).summary,
         },
         hostActions,
+        worldPersonContext: activeWorldCall?.person
+          ? compileWorldPersonSystemPrompt(activeWorldCall.person, activeWorldCall.world)
+          : undefined,
         personaId,
         avatarIdentity: {
           id: activeAvatarForTurn?.id || avatarUrl,
@@ -3959,6 +4093,75 @@ export default function AskMayaConcierge({
             {!isMiniView && (
             <button
               type="button"
+              data-testid="maya-sports-network-btn"
+              onClick={() => setShowSportsNetworkDrawer(true)}
+              title="Maya Sports Broadcast Network — Scheduled Week Summaries, Upcoming Analytics & Live Injury Wire"
+              className="relative px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer transition inline-flex items-center gap-1 border bg-sky-500/15 border-sky-400/35 text-sky-200 hover:bg-sky-500/30 hover:text-white"
+            >
+              <Tv className="w-3 h-3" />
+              <span>Sports TV</span>
+            </button>
+            )}
+
+            {!isMiniView && (
+            <button
+              type="button"
+              data-testid="maya-worlds-btn"
+              onClick={() => togglePanel('worlds')}
+              title="Maya Worlds — Call specialists, mentors, friends & UGC cast anytime"
+              style={activePanel === 'worlds' ? activeNavBtnStyle : undefined}
+              className={`relative px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer transition inline-flex items-center gap-1 border ${
+                activePanel === 'worlds'
+                  ? 'border-cyan-300/60 shadow'
+                  : activeWorldCall?.person
+                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/30'
+                    : 'bg-cyan-500/15 border-cyan-400/35 text-cyan-200 hover:bg-cyan-500/30 hover:text-white'
+              }`}
+            >
+              <Globe className="w-3 h-3" />
+              <span>{activeWorldCall?.person ? 'On Call' : 'Worlds'}</span>
+              {worldsPeopleCount > 0 && !activeWorldCall?.person && (
+                <span
+                  data-testid="maya-worlds-badge"
+                  className="px-1 rounded-full bg-cyan-400 text-slate-950 text-[9px] font-mono font-bold leading-tight"
+                >
+                  {worldsPeopleCount}
+                </span>
+              )}
+            </button>
+            )}
+
+            {!isMiniView && (
+            <button
+              type="button"
+              data-testid="maya-flow-btn"
+              onClick={() => togglePanel('flow')}
+              title="Maya Flow — Today Digest, Approvals, Triggers, Recipes, Missions, Memory, Inbound & Privacy"
+              style={activePanel === 'flow' ? activeNavBtnStyle : undefined}
+              className={`relative px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer transition inline-flex items-center gap-1 border ${
+                activePanel === 'flow'
+                  ? 'border-amber-300/60 shadow'
+                  : flowPaused
+                    ? 'bg-rose-500/15 border-rose-400/40 text-rose-200 hover:bg-rose-500/30'
+                    : 'bg-amber-500/15 border-amber-400/35 text-amber-200 hover:bg-amber-500/30 hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>{flowPaused ? 'Paused' : 'Flow'}</span>
+              {pendingApprovalsCount > 0 && (
+                <span
+                  data-testid="maya-flow-badge"
+                  className="px-1 rounded-full bg-amber-400 text-slate-950 text-[9px] font-mono font-bold leading-tight"
+                >
+                  {pendingApprovalsCount}
+                </span>
+              )}
+            </button>
+            )}
+
+            {!isMiniView && (
+            <button
+              type="button"
               data-testid="maya-connections-btn"
               onClick={() => togglePanel('connections')}
               title="Connected Apps & Financial Institutions (50 Apps)"
@@ -3987,7 +4190,7 @@ export default function AskMayaConcierge({
               type="button"
               data-testid="maya-habits-btn"
               onClick={() => togglePanel('habits')}
-              title="Maya Habits — Scheduled Proactive Rituals & Muse Automations"
+              title="Maya Habits — Scheduled Proactive Rituals & Flow Automations"
               style={activePanel === 'habits' ? activeNavBtnStyle : undefined}
               className={`relative px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer transition inline-flex items-center gap-1 border ${
                 activePanel === 'habits'
@@ -4085,6 +4288,22 @@ export default function AskMayaConcierge({
                   )}
                   <button
                     type="button"
+                    data-testid="maya-flow-menu-btn"
+                    onClick={() => { setShowHeaderMoreMenu(false); togglePanel('flow'); }}
+                    className="w-full px-2.5 py-1.5 rounded-xl text-left flex items-center justify-between hover:bg-white/10 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Maya Flow Command</span>
+                    </span>
+                    {pendingApprovalsCount > 0 && (
+                      <span className="px-1.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-mono font-bold">
+                        {pendingApprovalsCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
                     data-testid="maya-connections-menu-btn"
                     onClick={() => { setShowHeaderMoreMenu(false); togglePanel('connections'); }}
                     className="w-full px-2.5 py-1.5 rounded-xl text-left flex items-center justify-between hover:bg-white/10 cursor-pointer"
@@ -4107,7 +4326,7 @@ export default function AskMayaConcierge({
                   >
                     <span className="flex items-center gap-2">
                       <CalendarClock className="w-3.5 h-3.5 text-violet-300" />
-                      <span>Maya Habits (Muse)</span>
+                      <span>Maya Habits (Flow)</span>
                     </span>
                     {activeHabitsCount > 0 && (
                       <span className="px-1.5 rounded-full bg-cyan-500 text-slate-950 text-[9px] font-mono font-bold">
@@ -4259,6 +4478,10 @@ export default function AskMayaConcierge({
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
             </button>
+            )}
+
+            {!embedded && (
+            <WidgetTintHeaderControl widgetId="maya" icon="droplet" />
             )}
 
             {!embedded && (
@@ -6181,6 +6404,91 @@ export default function AskMayaConcierge({
               />
             </Suspense>
           </div>
+        ) : activePanel === 'worlds' ? (
+          <Suspense fallback={<div className="p-4 text-xs text-cyan-200">Loading Maya Worlds…</div>}>
+            <MayaWorldsPanel
+              worldsState={worldsState}
+              onStateChange={setWorldsState}
+              activeCallPersonId={activeWorldCall?.person?.id || null}
+              onCallPerson={(world, person) => {
+                setActiveWorldCall({ world, person });
+                const updated = saveMayaWorldsState(recordWorldCall(worldsState, world.id, person.id));
+                setWorldsState(updated);
+                if (person.avatarUrl) {
+                  setAvatarUrl(person.avatarUrl);
+                  saveSelectedAvatar(person.avatarUrl);
+                }
+                if (person.voiceName) setVoiceName(person.voiceName);
+                if (person.defaultExpression) setEmotion(person.defaultExpression);
+                if (person.defaultPose) setGesture(person.defaultPose);
+                setMessages((prev) => [
+                  ...prev,
+                  {
+                    role: 'maya',
+                    text: `**[On Call: ${person.name} — ${person.roleTitle}${person.companyName ? ` @ ${person.companyName}` : ''}]**\n${person.greeting}`,
+                    actions: [],
+                  },
+                ]);
+                setActivePanel('none');
+                window.setTimeout(() => speakText(person.greeting, true, { fastStart: true }), 120);
+              }}
+              onStartRoundtable={({ world, people, prompt }) => {
+                setActivePanel('none');
+                setActiveWorldCall(null);
+                sendMessage(prompt);
+              }}
+              onCastInAutopilot={(payload) => {
+                stageWorldCastForAutopilot(payload);
+                if (typeof window !== 'undefined') {
+                  const qs = new URLSearchParams({
+                    from: 'maya_world',
+                    worldId: payload.worldId || '',
+                    personId: payload.personId || '',
+                  });
+                  window.open(`/autopilot/studio?${qs.toString()}`, '_blank', 'noopener,noreferrer');
+                }
+              }}
+              onPreviewVoice={(sampleText, person) => {
+                speakText(sampleText, true, {
+                  fastStart: true,
+                  voiceStylePromptOverride: compileWorldPersonVoicePrompt(person),
+                });
+              }}
+              isLightTheme={isLightTheme}
+              onClose={() => setActivePanel('none')}
+            />
+          </Suspense>
+        ) : activePanel === 'flow' ? (
+          <Suspense fallback={<div className="p-4 text-xs text-amber-200">Loading Maya Flow…</div>}>
+            <MayaFlowPanel
+              flowState={flowState}
+              habitsState={habitsState}
+              connectionsState={connectionsState}
+              onStateChange={setFlowState}
+              onSpeakBriefing={(script) => speakText(script, true)}
+              onSendToChat={(txt) => {
+                setMessages((prev) => [...prev, { role: 'maya', text: txt }]);
+                setActivePanel('none');
+              }}
+              onApproveAndExecute={(item) =>
+                executeConnectedAppAction({
+                  appId: item.appId,
+                  operation: item.operation,
+                  approved: true,
+                  params: { body: item.draftText },
+                  state: connectionsState,
+                })
+              }
+              onPreviewVoice={(sampleText, person) => {
+                speakText(sampleText, true, {
+                  fastStart: true,
+                  voiceStylePromptOverride: compileWorldPersonVoicePrompt(person),
+                });
+              }}
+              isLightTheme={isLightTheme}
+              onClose={() => setActivePanel('none')}
+            />
+          </Suspense>
         ) : activePanel === 'connections' ? (
           <Suspense fallback={<div className="p-4 text-xs text-emerald-200">Loading Connected Apps…</div>}>
             <MayaConnectionsPanel
@@ -6217,6 +6525,12 @@ export default function AskMayaConcierge({
               initialDraft={pendingHabitDraft}
               onConsumeInitialDraft={() => setPendingHabitDraft(null)}
               userId={passport?.email || passport?.id || 'local_default'}
+              onPreviewVoice={(sampleText, person) => {
+                speakText(sampleText, true, {
+                  fastStart: true,
+                  voiceStylePromptOverride: compileWorldPersonVoicePrompt(person),
+                });
+              }}
               isLightTheme={isLightTheme}
               onClose={() => setActivePanel('none')}
             />
@@ -6260,6 +6574,157 @@ export default function AskMayaConcierge({
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3 min-h-[140px]">
+            {activeWorldCall?.person && (
+              <div
+                data-testid="maya-active-world-call-bar"
+                className="px-3 py-2 rounded-xl border border-emerald-400/45 bg-emerald-500/15 space-y-2 text-[11px]"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-emerald-200 truncate">
+                      On Call: {activeWorldCall.person.name} · {activeWorldCall.person.roleTitle}
+                    </div>
+                    <div className="text-[10px] text-emerald-100/80 truncate">
+                      {activeWorldCall.world?.name}{activeWorldCall.person.companyName ? ` • ${activeWorldCall.person.companyName}` : ''}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      data-testid="maya-live-tune-toggle-btn"
+                      onClick={() => setShowLiveTuneBar((v) => !v)}
+                      className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                        showLiveTuneBar
+                          ? 'bg-violet-500 text-white border-violet-300'
+                          : 'bg-violet-500/25 border-violet-400/45 text-violet-100'
+                      }`}
+                    >
+                      ✨ Tune
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const payload = buildAutopilotCastPayloadFromWorldPerson(
+                          activeWorldCall.person,
+                          activeWorldCall.world
+                        );
+                        stageWorldCastForAutopilot(payload);
+                        if (typeof window !== 'undefined') {
+                          window.open(`/autopilot/studio?from=maya_world&worldId=${encodeURIComponent(payload.worldId || '')}&personId=${encodeURIComponent(payload.personId || '')}`, '_blank', 'noopener,noreferrer');
+                        }
+                      }}
+                      className="px-2 py-1 rounded-lg bg-cyan-500/25 border border-cyan-400/45 text-cyan-100 text-[10px] font-bold cursor-pointer"
+                    >
+                      Cast in Autopilot
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActivePanel('worlds')}
+                      className="px-2 py-1 rounded-lg bg-white/10 text-white text-[10px] font-semibold cursor-pointer"
+                    >
+                      Worlds
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveWorldCall(null);
+                        setShowLiveTuneBar(false);
+                        setLiveTuneDiff(null);
+                      }}
+                      className="px-2 py-1 rounded-lg bg-rose-500/25 border border-rose-400/40 text-rose-200 text-[10px] font-bold cursor-pointer"
+                    >
+                      End Call
+                    </button>
+                  </div>
+                </div>
+                {showLiveTuneBar && (
+                  <div data-testid="maya-live-tune-bar" className="pt-2 border-t border-emerald-400/25 space-y-1.5">
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const txt = liveTuneInput.trim();
+                        if (!txt || liveTuneBusy) return;
+                        setLiveTuneBusy(true);
+                        try {
+                          const res = await architectPersonalityWithAI({
+                            mode: 'refine',
+                            description: txt,
+                            existingPerson: activeWorldCall.person,
+                          });
+                          if (res?.person) {
+                            const updatedState = saveMayaWorldsState(
+                              updatePersonInWorld(worldsState, activeWorldCall.world.id, activeWorldCall.person.id, res.person)
+                            );
+                            setWorldsState(updatedState);
+                            setActiveWorldCall({ ...activeWorldCall, person: res.person });
+                            if (res.person.defaultExpression) setEmotion(res.person.defaultExpression);
+                            if (res.person.defaultPose) setGesture(res.person.defaultPose);
+                            setLiveTuneDiff(res.diffSummary || ['Updated personality']);
+                            setLiveTuneInput('');
+                          }
+                        } finally {
+                          setLiveTuneBusy(false);
+                        }
+                      }}
+                      className="flex gap-1.5"
+                    >
+                      <input
+                        type="text"
+                        data-testid="maya-live-tune-input"
+                        value={liveTuneInput}
+                        onChange={(e) => setLiveTuneInput(e.target.value)}
+                        placeholder="Describe a live tweak (e.g. warmer, simpler analogies, more direct)..."
+                        className="flex-1 px-2.5 py-1 rounded-lg bg-slate-950/90 border border-violet-400/40 text-[11px] text-white focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={liveTuneBusy || !liveTuneInput.trim()}
+                        className="px-2.5 py-1 rounded-lg bg-violet-500 hover:bg-violet-400 disabled:opacity-50 text-white text-[10px] font-extrabold cursor-pointer"
+                      >
+                        {liveTuneBusy ? '…' : 'Apply'}
+                      </button>
+                    </form>
+                    <div className="flex flex-wrap gap-1">
+                      {QUICK_PERSONALITY_TWEAK_CHIPS.slice(0, 6).map((chip) => (
+                        <button
+                          key={chip.id}
+                          type="button"
+                          disabled={liveTuneBusy}
+                          onClick={async () => {
+                            setLiveTuneBusy(true);
+                            try {
+                              const res = await architectPersonalityWithAI({
+                                mode: 'refine',
+                                description: chip.prompt,
+                                existingPerson: activeWorldCall.person,
+                              });
+                              if (res?.person) {
+                                const updatedState = saveMayaWorldsState(
+                                  updatePersonInWorld(worldsState, activeWorldCall.world.id, activeWorldCall.person.id, res.person)
+                                );
+                                setWorldsState(updatedState);
+                                setActiveWorldCall({ ...activeWorldCall, person: res.person });
+                                setLiveTuneDiff(res.diffSummary || ['Updated']);
+                              }
+                            } finally {
+                              setLiveTuneBusy(false);
+                            }
+                          }}
+                          className="px-1.5 py-0.5 rounded-full bg-white/10 hover:bg-violet-500/30 text-[9px] text-violet-100 cursor-pointer"
+                        >
+                          + {chip.label}
+                        </button>
+                      ))}
+                    </div>
+                    {liveTuneDiff && (
+                      <div className="text-[10px] text-emerald-200 font-semibold">
+                        ✓ Updated live: {liveTuneDiff.slice(0, 3).join(' • ')}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             {textPaused && (
               <div
                 className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-[11px] ${
@@ -6891,6 +7356,19 @@ export default function AskMayaConcierge({
           />
         </Suspense>
       )}
+      {showSportsNetworkDrawer && (
+        <Suspense fallback={null}>
+          <MayaSportsNetworkDrawer
+            isOpen={showSportsNetworkDrawer}
+            onClose={() => setShowSportsNetworkDrawer(false)}
+          />
+        </Suspense>
+      )}
+      <WidgetTintOverlay
+        effectiveTint={effectiveWindowTint}
+        roundedClass={isFullExpanded ? '' : 'rounded-2xl'}
+        testId="maya-window-tint-overlay"
+      />
     </div>
   );
 

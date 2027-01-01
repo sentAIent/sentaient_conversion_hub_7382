@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "runId": "gha-weekly-daily_delta_refresh-1798730990906",
+  "mode": "daily_delta_refresh",
+  "requestedMode": "daily_delta_refresh",
+  "generatedAtIso": "2026-12-31T15:29:50.906Z",
+  "modelVersion": "v5.1.0-w14-calibrated",
+  "calendar": {
+    "season": 2026,
+    "seasonType": 2,
+    "week": 17,
+    "prevWeek": 16,
+    "nextWeek": 18,
+    "isPostseason": false,
+    "displayWeekLabel": "Week 17",
+    "weekStartIso": "2026-12-29T12:00:00.000Z",
+    "weekEndIso": "2027-01-05T11:59:59.000Z"
+  },
+  "feeds": {
+    "offline": true,
+    "espnPrevOk": false,
+    "espnActiveOk": false,
+    "oddsApiOk": false,
+    "sleeperPlayersOk": false,
+    "sleeperProjectionsOk": false,
+    "weatherOk": false,
+    "errors": []
+  },
+  "sealedPreGameHash": "e3b0c44298fc1c14",
+  "previousWeekSettlement": {
+    "totalTrackedGames": 0,
+    "finalGames": 0,
+    "pendingGames": 0,
+    "allGamesFinal": false,
+    "underCount": 0,
+    "overCount": 0,
+    "pushCount": 0,
+    "vegasTotalMae": null,
+    "vegasSpreadMae": null,
+    "shadowGovernanceMaxDeltaPct": 12
+  },
+  "rosterIntegrity": {
+    "passed": true,
+    "driftCount": 0,
+    "driftErrors": []
+  },
+  "deltaCounts": {
+    "injuryAndRoster": 0,
+    "vegasLines": 0,
+    "fantasyPlatforms": 0,
+    "internalProjections": 0
+  },
+  "deltas": {
+    "injuryAndRosterDeltas": [],
+    "vegasLineDeltas": [],
+    "fantasyPlatformDeltas": [],
+    "internalProjectionDeltas": []
+  },
+  "previousWeekGames": [],
+  "activeWeekGames": [],
+  "internalProjections": [],
+  "players": {},
+  "sleeperProjections": {},
+  "summary": "mode=daily_delta_refresh | 2026 Week 17 | prevFinal=0/0 | activeGames=0 | deltas(inj=0, vegas=0, sleeper=0, internal=0) | rosterDrift=0 | seal=e3b0c44298fc1c14"
+}

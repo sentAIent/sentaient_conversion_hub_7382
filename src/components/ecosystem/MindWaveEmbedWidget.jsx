@@ -46,6 +46,9 @@ import {
   renderMindWaveVisualFrame,
 } from '../../mindwave/embedVisualEngine';
 import { createMindWaveAnalyticsTracker } from '../../mindwave/embedAnalytics';
+import { useWidgetTint } from '../../hooks/useWidgetTint';
+import WidgetTintOverlay from '../ui/WidgetTintOverlay';
+import { WidgetTintHeaderControl } from '../ui/WidgetTintControls';
 
 function hexToRgba(hex, alpha) {
   const clean = String(hex || '').replace('#', '').trim();
@@ -97,6 +100,7 @@ export function MindWaveLauncherButton({
   style = null,
 }) {
   const [internalCollapsed, setInternalCollapsed] = useState(readCollapsedPref);
+  const { effectiveButtonTint } = useWidgetTint('mindwave');
   const isControlled = typeof pillCollapsed === 'boolean';
   const isCollapsed = isControlled ? pillCollapsed : internalCollapsed;
 
@@ -191,7 +195,7 @@ export function MindWaveLauncherButton({
             onClick={onClick}
             aria-label="Open MindWave Binaural Window"
             title={isPlaying ? `MindWave • ${preset.beatHz} Hz Playing — click to open` : 'Open MindWave Binaural Player'}
-            className="absolute inset-0 rounded-full flex items-center justify-center cursor-pointer"
+            className="absolute inset-0 rounded-full overflow-hidden flex items-center justify-center cursor-pointer"
           >
             <img
               src="/mindwave-logo-clean.png"
@@ -203,6 +207,11 @@ export function MindWaveLauncherButton({
                 transform: dockEdge === 'right' ? 'translateX(1px)' : 'translateX(-1px)',
                 filter: `drop-shadow(0 0 6px ${hexToRgba(color, 0.48)})`,
               }}
+            />
+            <WidgetTintOverlay
+              effectiveTint={effectiveButtonTint}
+              roundedClass="rounded-full"
+              testId="mindwave-button-tint-overlay"
             />
           </button>
 
@@ -271,8 +280,13 @@ export function MindWaveLauncherButton({
             boxShadow: `0 10px 30px ${hexToRgba(color, isPlaying ? 0.38 : 0.25)}, 0 4px 16px rgba(2, 6, 23, 0.5)`,
             flexDirection: dockEdge === 'left' ? 'row-reverse' : 'row',
           }}
-          className="group flex items-stretch overflow-hidden p-0 rounded-full border backdrop-blur-xl text-white transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+          className="group relative flex items-stretch overflow-hidden p-0 rounded-full border backdrop-blur-xl text-white transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
         >
+          <WidgetTintOverlay
+            effectiveTint={effectiveButtonTint}
+            roundedClass="rounded-full"
+            testId="mindwave-button-tint-overlay"
+          />
           <button
             type="button"
             onClick={onClick}
@@ -319,7 +333,7 @@ export function MindWaveLauncherButton({
                 style={{ color: hexToRgba(color, 0.92) }}
                 className="text-[10px] font-mono whitespace-nowrap"
               >
-                {isPlaying ? `${preset.beatHz} Hz • Playing` : 'Binaural • Soundscapes'}
+                {isPlaying ? `${preset.beatHz} Hz • Playing` : 'Energy • Frequency • Vibration'}
               </div>
             </div>
           </button>
@@ -408,6 +422,7 @@ export function MindWaveEmbedWindow({
   const [showEmbedCode, setShowEmbedCode] = useState(false);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
+  const { effectiveWindowTint } = useWidgetTint('mindwave');
 
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
@@ -929,6 +944,7 @@ export function MindWaveEmbedWindow({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            <WidgetTintHeaderControl widgetId="mindwave" />
             <button
               type="button"
               onClick={() => setShowEmbedCode((v) => !v)}
@@ -1348,6 +1364,11 @@ export function MindWaveEmbedWindow({
           </section>
         </div>
       )}
+      <WidgetTintOverlay
+        effectiveTint={effectiveWindowTint}
+        roundedClass={isFullscreen ? '' : 'rounded-2xl'}
+        testId="mindwave-window-tint-overlay"
+      />
     </div>
   );
 }

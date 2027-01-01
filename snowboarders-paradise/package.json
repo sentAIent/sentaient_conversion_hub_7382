@@ -29,13 +29,15 @@
   "scripts": {
     "start": "expo start",
     "dev": "expo start --web",
+    "dev:elevate": "vite --config elevate-engine/vite.config.js",
+    "build:elevate": "vite build --config elevate-engine/vite.config.js",
     "build": "expo export -p web",
     "build:bundle": "esbuild index.js --bundle --outfile=dist/bundle.js --platform=browser --loader:.js=jsx --external:react-native",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "eslint .",
-    "test": "node tests/physics.test.js && node tests/soundEngine.test.js && node tests/a11y.test.js && node tests/mountainTracker.test.js",
+    "test": "node tests/physics.test.js && node tests/soundEngine.test.js && node tests/a11y.test.js && node tests/mountainTracker.test.js && node tests/alpineVisuals.test.js && node tests/anarchyCombat.test.js && node elevate-engine/tests/engine.test.js",
     "policy:radar": "node scripts/policyRadar.js",
     "audit": "node scripts/adversarialAudit.js"
   },

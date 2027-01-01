@@ -1,0 +1,94 @@
+name: FantasyQuant Weekly NFL Autopilot
+
+on:
+  schedule:
+    # Mon 6:00 AM ET (11:00 UTC) — post-game grading for Thu/Fri/Sat/Sun games
+    - cron: '0 11 * * 1'
+    # Mon night / Tue 12:30 AM ET (05:30 UTC) — post-MNF final settlement (16/16), Vegas compare & diagnostics
+    - cron: '30 5 * * 2'
+    # Tue 7:00 AM ET (12:00 UTC) — final post-game sweep & bounded shadow-weight update check
+    - cron: '0 12 * * 2'
+    # Tue 10:00 AM ET (15:00 UTC) — formulate upcoming week slate after Vegas/Sleeper open
+    - cron: '0 15 * * 2'
+    # Wed–Mon 10:00 AM ET (15:00 UTC) — daily injury, roster, Vegas, Sleeper & internal projection deltas
+    - cron: '0 15 * * 0,1,3,4,5,6'
+    # Wed–Mon 4:30 PM ET (21:30 UTC) — afternoon injury, Vegas & fantasy platform projection deltas
+    - cron: '30 21 * * 0,1,3,4,5,6'
+    # Pre-kickoff T-90m / T-30m windows: Sun early & afternoon
+    - cron: '30 16,19 * * 0'
+    # Pre-kickoff T-90m / T-30m windows: Thu, Sat, SNF, MNF
+    - cron: '45 23 * * 0,1,4,6'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Autopilot execution mode'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - post_game_sunday
+          - post_game_mnf_final
+          - upcoming_week_formulate
+          - daily_delta_refresh
+          - pre_kickoff_refresh
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fantasy-quant-weekly-autopilot
+  cancel-in-progress: false
+
+jobs:
+  run-weekly-nfl-autopilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run standalone weekly NFL autopilot
+        id: autopilot
+        env:
+          MODE: ${{ github.event.inputs.mode || 'auto' }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          FANTASY_QUANT_APP_URL: ${{ secrets.FANTASY_QUANT_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          mkdir -p fantasy-quant/data
+          node fantasy-quant/scripts/run-weekly-nfl-autopilot.mjs --mode "${MODE}" | tee /tmp/fq-autopilot-result.json
+
+      - name: Commit updated snapshot if changed
+        run: |
+          FILES="fantasy-quant/data/weekly-autopilot-snapshot.json fantasy-quant/data/maya-sports-broadcast-feed.json public/data/maya-sports-broadcast-feed.json maya/public/data/maya-sports-broadcast-feed.json"
+          if git diff --quiet -- ${FILES} && [ -z "$(git ls-files --others --exclude-standard -- ${FILES})" ]; then
+            echo "No snapshot or broadcast feed changes to commit."
+            exit 0
+          fi
+          git config user.name "fantasy-quant-autopilot[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ${FILES}
+          git commit -m "chore(fantasy-quant): automated weekly NFL snapshot & Maya broadcasts (${{ github.event.inputs.mode || 'auto' }}) [skip ci]"
+          git push origin main
+
+      - name: Upload autopilot run artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fantasy-quant-weekly-autopilot-${{ github.run_id }}
+          path: |
+            /tmp/fq-autopilot-result.json
+            fantasy-quant/data/weekly-autopilot-snapshot.json
+            fantasy-quant/data/maya-sports-broadcast-feed.json
+          retention-days: 14

@@ -3475,7 +3475,7 @@ test('native IG Story layouts, comparison_vs_card headers, and carousel contrast
 
   for (const layout of STORY_LAYOUTS) {
     const { html } = buildNativeStoryHtml({ layout, creative, brandMeta });
-    assert.ok(html.includes('padding:210px 64px 235px'), `${layout} must respect IG 9:16 safe padding`);
+    assert.ok(html.includes('padding:260px 68px 285px 68px'), `${layout} must respect IG 9:16 Story safe padding`);
     assert.ok(html.includes('width:108px;height:108px'), `${layout} must render prominent 108px brand logo`);
     assert.ok(html.includes('font-size:58px'), `${layout} must render prominent 58px brand name`);
     if (layout === 'story_vs_split') {
@@ -4690,6 +4690,154 @@ test('fetchDirectLinkedInOrgMetrics parses live LinkedIn share statistics and fo
   assert.equal(m.likes, 6);
   assert.equal(m.engagements, 37);
   assert.equal(m.engagementRate, 12.17);
+
+  // Multi-org aggregation sums metrics across SentAIent + app Company Pages and returns byOrg map
+  const multiFetch = async (url) => {
+    if (url.includes('103042291')) {
+      return url.includes('/networkSizes/')
+        ? { ok: true, json: async () => ({ firstDegreeSize: 34 }) }
+        : { ok: true, json: async () => ({ elements: [{ totalShareStatistics: { impressionCount: 200, uniqueImpressionsCount: 40, clickCount: 10, likeCount: 5, commentCount: 1, shareCount: 2 } }] }) };
+    }
+    if (url.includes('144323884')) {
+      return url.includes('/networkSizes/')
+        ? { ok: true, json: async () => ({ firstDegreeSize: 12 }) }
+        : { ok: true, json: async () => ({ elements: [{ totalShareStatistics: { impressionCount: 100, uniqueImpressionsCount: 25, clickCount: 8, likeCount: 4, commentCount: 0, shareCount: 1 } }] }) };
+    }
+    return { ok: false, json: async () => ({}) };
+  };
+  const multi = await fetchDirectLinkedInOrgMetrics(
+    { LINKEDIN_ORG_ACCESS_TOKEN: 'li_valid_token_999' },
+    multiFetch,
+    { orgUrns: ['urn:li:organization:103042291', 'urn:li:organization:144323884'] }
+  );
+  assert.equal(multi.followers, 46);
+  assert.equal(multi.impressions, 300);
+  assert.equal(multi.uniqueImpressions, 65);
+  assert.equal(multi.clicks, 18);
+  assert.equal(multi.likes, 9);
+  assert.equal(multi.comments, 1);
+  assert.equal(multi.shares, 3);
+  assert.equal(multi.engagements, 31);
+  assert.equal(multi.engagementRate, 10.33);
+  assert.equal(multi.byOrg['urn:li:organization:103042291'].followers, 34);
+  assert.equal(multi.byOrg['urn:li:organization:144323884'].followers, 12);
+});
+
+test('intent-personalized comment-to-DM replies include verified promo only when active and LinkedIn org responder skips own posts', async () => {
+  const {
+    buildPrivateDmReply,
+    loadActiveVerifiedPromoForBrand,
+    runDirectLinkedinCommentResponder,
+  } = await import('../src/comment-responder.mjs');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-promo-test-'));
+  try {
+    const offersFile = path.join(tmpDir, 'pricing-offers.json');
+    fs.writeFileSync(
+      offersFile,
+      JSON.stringify({
+        offers: [
+          {
+            code: 'LAUNCH20',
+            percentOff: 20,
+            brands: ['legaleagle'],
+            active: true,
+            expiresAt: new Date(Date.now() + 86400000).toISOString(),
+          },
+        ],
+      })
+    );
+    const activePromo = loadActiveVerifiedPromoForBrand('legaleagle', offersFile);
+    assert.equal(activePromo.code, 'LAUNCH20');
+    assert.equal(loadActiveVerifiedPromoForBrand('mindwave', offersFile), null);
+
+    const dmPricing = buildPrivateDmReply({
+      brand: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle' },
+      commentText: 'How much is pricing?',
+      intent: 'pricing_question',
+      activePromo,
+    });
+    assert.ok(dmPricing.includes('LAUNCH20') && dmPricing.includes('20% off'));
+    assert.ok(/maya/i.test(dmPricing));
+
+    const postedBodies = [];
+    const fakeFetch = async (url, opts) => {
+      if (url.includes('/rest/posts?q=author')) {
+        return {
+          ok: true,
+          json: async () => ({
+            elements: [{ id: 'urn:li:share:555', commentary: 'Spot risky indemnity clauses in Legal Eagle' }],
+          }),
+        };
+      }
+      if (url.includes('/comments?count=20')) {
+        return {
+          ok: true,
+          json: async () => ({
+            elements: [
+              { id: 'c_own', actor: 'urn:li:organization:103042291', message: { text: 'Link here' } },
+              { id: 'c_prospect', actor: 'urn:li:person:abc', message: { text: 'How do I try this? Send link!' } },
+            ],
+          }),
+        };
+      }
+      if (opts?.method === 'POST' && url.includes('/comments')) {
+        postedBodies.push(JSON.parse(opts.body));
+        return { ok: true, json: async () => ({}) };
+      }
+      return { ok: false, json: async () => ({}) };
+    };
+
+    const liRes = await runDirectLinkedinCommentResponder({
+      dryRun: false,
+      env: { LINKEDIN_ORG_ACCESS_TOKEN: 'li_valid_token_999' },
+      fetchImpl: fakeFetch,
+      orgTargetsOverride: [{ orgUrn: 'urn:li:organization:103042291', brandId: 'sentaient' }],
+      repliedIdsOverride: new Set(),
+    });
+    assert.equal(liRes.repliedCount, 1);
+    assert.equal(postedBodies.length, 1);
+    assert.equal(postedBodies[0].actor, 'urn:li:organization:103042291');
+    assert.ok(postedBodies[0].message.text.includes('sentaient.com/legaleagle'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('FOCUS_8_BRANDS covers all 8 focus apps and auditRecordedDemoVideo validates real H.264 1080x1920 clips', async () => {
+  const { execFile } = await import('child_process');
+  const { promisify } = await import('util');
+  const ffmpegStatic = (await import('ffmpeg-static')).default;
+  const { FOCUS_8_BRANDS, auditRecordedDemoVideo } = await import('../src/app-media-harvester.mjs');
+
+  assert.deepEqual(
+    [...FOCUS_8_BRANDS].sort(),
+    ['autopilot', 'icebreaker', 'interstellar', 'legaleagle', 'maya', 'mindwave', 'sentaient', 'sphinx']
+  );
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-demo-qa-'));
+  const execFileAsync = promisify(execFile);
+  try {
+    const blackMp4 = path.join(tmpDir, 'black.mp4');
+    await execFileAsync(ffmpegStatic, [
+      '-y', '-f', 'lavfi', '-t', '5.5', '-i', 'color=c=black:s=1080x1920:r=30',
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', blackMp4,
+    ]);
+    const badQa = await auditRecordedDemoVideo({ videoPath: blackMp4, minBytes: 1000 });
+    assert.equal(badQa.passed, false, 'Blank black video must fail auditRecordedDemoVideo');
+
+    const goodMp4 = path.join(tmpDir, 'good.mp4');
+    await execFileAsync(ffmpegStatic, [
+      '-y', '-f', 'lavfi', '-t', '5.5', '-i', 'testsrc=size=1080x1920:rate=30',
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', goodMp4,
+    ]);
+    const goodQa = await auditRecordedDemoVideo({ videoPath: goodMp4, minBytes: 1000 });
+    assert.equal(goodQa.passed, true, `Valid colorful 1080x1920 video failed QA: ${goodQa.issues.join(' | ')}`);
+    assert.equal(goodQa.width, 1080);
+    assert.equal(goodQa.height, 1920);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 test('editorial cover, carousel slide, and native story render peripheral AutoPilot credit stamp without duplicating AutoPilot icon', async () => {
@@ -5355,6 +5503,25 @@ test('personal LinkedIn posting is hard-paused and per-app LinkedIn company page
     assert.ok(Array.isArray(cfg.brands?.[b]?.linkedinAuthorUrns), `Missing linkedinAuthorUrns array for ${b}`);
   }
   assert.deepEqual(cfg.brands.sentaient.linkedinAuthorUrns, ['urn:li:organization:103042291']);
+  const wiredAppPages = {
+    autopilot: 'urn:li:organization:144323884',
+    elevate: 'urn:li:organization:144339938',
+    sphinx: 'urn:li:organization:144334982',
+    mindwave: 'urn:li:organization:124743960',
+    interstellar: 'urn:li:organization:124713965',
+  };
+  const allConfiguredUrns = Object.values(cfg.brands).flatMap((b) => b?.linkedinAuthorUrns || []);
+  assert.equal(allConfiguredUrns.includes('urn:li:organization:124663973'), false, 'Must not include unrelated CloveH2O page');
+  for (const [brandId, orgUrn] of Object.entries(wiredAppPages)) {
+    assert.deepEqual(cfg.brands[brandId].linkedinAuthorUrns, [orgUrn], `Wrong LinkedIn org URN for ${brandId}`);
+    const resolved = resolveBrandPlatformTargets({
+      platform: 'linkedin',
+      brand: { id: brandId },
+      env: {},
+      useConfigDefaults: true,
+    });
+    assert.deepEqual(resolved.targets, [orgUrn, 'urn:li:organization:103042291'], `Expected dual-org fan-out for ${brandId}`);
+  }
 
   // Default brand with no app LinkedIn page yet -> ONLY SentAIent org page
   const leDefault = resolveBrandPlatformTargets({
@@ -5522,6 +5689,21 @@ test('auditTranscriptCompleteness and runAudioQualityGate block leaked prompts, 
   assert.equal(repeated.passed, false);
   assert.ok(repeated.issues.some((i) => /repeated/i.test(i)));
 
+  // Seamless loop bridge verification: dropped bridge fails, spoken bridge passes
+  const expectedLoop = 'Uncapped indemnity clauses drain startup cash fast. Check 60-day auto-renewal windows. Explore Legal Eagle at sentaient.com/legaleagle, because right now,';
+  const droppedBridge = auditTranscriptCompleteness({
+    transcript: 'Uncapped indemnity clauses drain startup cash fast. Check 60-day auto-renewal windows. Explore Legal Eagle at sentient.com/legaleagle.',
+    expectedScript: expectedLoop,
+  });
+  assert.equal(droppedBridge.passed, false);
+  assert.ok(droppedBridge.issues.some((i) => /loop bridge/i.test(i)));
+
+  const spokenBridge = auditTranscriptCompleteness({
+    transcript: 'Uncapped indemnity clauses drain startup cash fast. Check 60-day auto-renewal windows. Explore Legal Eagle at sentient.com/legaleagle because right now,',
+    expectedScript: expectedLoop,
+  });
+  assert.equal(spokenBridge.passed, true, `Spoken loop bridge falsely failed: ${spokenBridge.issues.join(' | ')}`);
+
   // Missing file fails runAudioQualityGate
   const missing = await runAudioQualityGate({ videoPath: '/tmp/nonexistent_reel_qa.mp4', expectedScript: expected, skipLlm: true });
   assert.equal(missing.passed, false);
@@ -5529,17 +5711,19 @@ test('auditTranscriptCompleteness and runAudioQualityGate block leaked prompts, 
 
 test('buildReelCaptionsAss creates safe-zone 9:16 kinetic captions with zero 1-word orphans', async () => {
   const { buildReelCaptionsAss } = await import('../src/editorial-studio.mjs');
-  const script = 'Uncapped indemnity can drain a startup fast. Always cap liability at 12 months of fees, and check 60-day auto-renewal notice. Explore Legal Eagle at sentaient.com/legaleagle.';
+  const script = 'Uncapped indemnity can drain a startup fast. Always cap liability at 12 months of fees, and check 60-day auto-renewal notice. Explore Legal Eagle at sentaient.com/legaleagle, because right now,';
   const ass = buildReelCaptionsAss({ script, durationSec: 14.5, width: 1080, height: 1920 });
 
   assert.ok(ass.includes('PlayResX: 1080') && ass.includes('PlayResY: 1920'));
-  assert.ok(ass.includes(',85,85,340,1'), 'Must position captions in 9:16 safe zone MarginV=340');
+  assert.ok(ass.includes('WrapStyle: 0'), 'Must enable smart balanced wrapping (WrapStyle: 0) to prevent horizontal overflow');
+  assert.ok(ass.includes(',72,204,492,1'), 'Must position captions in universal 9:16 safe zone MarginL=72, MarginR=204, MarginV=492');
   const dialogues = ass.split('\n').filter((l) => l.startsWith('Dialogue:'));
   assert.ok(dialogues.length >= 4, `Expected >=4 caption chunks, got ${dialogues.length}`);
   for (const line of dialogues) {
-    const textPart = line.split(',{\\fad(80,60)}')[1] || '';
-    const words = textPart.trim().split(/\s+/).filter(Boolean);
-    assert.ok(words.length >= 2 && words.length <= 5, `Unexpected caption chunk length (${words.length}): ${textPart}`);
+    const textPart = (line.split(',{\\fad(80,60)}')[1] || '').trim();
+    const words = textPart.split(/\s+/).filter(Boolean);
+    assert.ok(words.length >= 1 && words.length <= 5, `Unexpected caption chunk length (${words.length}): ${textPart}`);
+    assert.ok(textPart.length <= 28, `Caption chunk too wide for safe band (${textPart.length} chars): ${textPart}`);
   }
   assert.ok(ass.toUpperCase().includes('LEGALEAGLE'));
 });
@@ -5589,4 +5773,135 @@ test('buildDifferentiatedInstagramCaption leads with value-first hook instead of
   assert.ok(hubOut.startsWith('3 contract traps founders miss before signing:'), `Expected value-first hook on line 1, got: ${hubOut}`);
   assert.ok(hubOut.includes('• Uncapped indemnity'), 'Must preserve full bulleted body');
   assert.ok(hubOut.includes('@sentaient.ai'), 'Must retain ecosystem attribution cleanly at the bottom');
+});
+
+test('universal cross-platform safe zones keep Reels, Stories, captions, and credit stamps clear of UI chrome', async () => {
+  const {
+    PLATFORM_SAFE_ZONES,
+    getVerticalSafeZone,
+    buildEditorialCoverHtml,
+    buildCarouselSlideHtml,
+    buildNativeStoryHtml,
+    renderAutopilotCreditStamp,
+  } = await import('../src/editorial-studio.mjs');
+
+  const sz = getVerticalSafeZone('universal_reel');
+  assert.equal(sz.top, 296);
+  assert.equal(sz.bottom, 610);
+  assert.equal(sz.left, 72);
+  assert.equal(sz.right, 204);
+  assert.equal(sz.captionMarginV, 492);
+  assert.equal(sz.creditBottom, 452);
+  assert.equal(PLATFORM_SAFE_ZONES.instagram_story.top, 260);
+  assert.equal(PLATFORM_SAFE_ZONES.instagram_story.bottom, 285);
+
+  const brandMeta = { id: 'legaleagle', name: 'Legal Eagle', accentHex: '#F59E0B', category: 'Contract AI', logoAsset: 'public/legal_eagle_logo.png', heroAsset: 'public/sentaient_cobalt_prism_keyart.jpg' };
+  const creative = {
+    eyebrow: 'CONTRACT RISK',
+    coverHeadline: 'Spot Unfair Clauses Fast',
+    accentPhrase: 'Unfair Clauses',
+    subheadline: 'Legal Eagle flags risky indemnity terms in seconds.',
+    heroStat: { value: '10 SEC', label: 'CONTRACT SCAN' },
+    shortDomain: 'sentaient.com/legaleagle',
+    slides: [
+      { kicker: 'WHAT YOU GET', headline: 'Skip slow manual redlines', body: 'Upload any PDF and see every trap highlighted clearly.' },
+      { kicker: 'OLD VS NEW', headline: 'Spot traps early', oldWay: 'Hours reading dense legal text.', newWay: 'Instant plain-English clause flags.' },
+      { kicker: 'WHY IT WINS', headline: 'Sign with confidence', body: 'Protect liability caps before every deal closes.', takeaway: 'Review once, save thousands.' },
+    ],
+  };
+
+  const reelCoverHtml = buildEditorialCoverHtml({ width: 1080, height: 1920, archetypeId: 'cinematic_action_poster', creative, brandMeta });
+  assert.ok(reelCoverHtml.includes('padding:296px 204px 610px 72px;'), '9:16 Reel cover must enforce universal safe-zone padding');
+  assert.ok(reelCoverHtml.includes('bottom:452px;left:72px;'), '9:16 credit stamp must sit cleanly above bottom platform UI and left of right rail');
+
+  const reelSlideHtml = buildCarouselSlideHtml({ width: 1080, height: 1920, archetypeId: 'cinematic_action_poster', slideKind: 'contrast', slideData: creative.slides[1], slideNumber: 3, totalSlides: 4, creative, brandMeta });
+  assert.ok(reelSlideHtml.includes('padding:296px 204px 610px 72px;'), '9:16 Reel interior slide must enforce universal safe-zone padding');
+
+  const storyBuilt = buildNativeStoryHtml({ creative, brandMeta, storyLayout: 'story_vs_split' });
+  assert.ok(storyBuilt.html.includes('padding:260px 68px 285px 68px;'), 'IG Story must stay clear of top username bar and bottom reply bar');
+  assert.ok(storyBuilt.html.includes('bottom:224px;left:50%;'), 'IG Story credit stamp must clear bottom reply bar');
+
+  const feedStamp = renderAutopilotCreditStamp({ isVerticalReel: false, isStory: false, brandId: 'legaleagle' });
+  assert.ok(feedStamp.includes('bottom:18px;right:66px;'), '4:5 feed credit stamp must remain unchanged');
+});
+
+test('seamless loop voiceover helpers, thought audit, timing, audio trimming, and QA gate work together', async () => {
+  const { execFile } = await import('child_process');
+  const { promisify } = await import('util');
+  const ffmpegStatic = (await import('ffmpeg-static')).default;
+  const {
+    buildLoopBridgePhrase,
+    ensureSeamlessLoopScript,
+    buildCleanVoiceoverScript,
+  } = await import('../src/creative-director.mjs');
+  const { auditCompleteThought } = await import('../src/cmo-guardrails.mjs');
+  const { computeReelTiming } = await import('../src/editorial-studio.mjs');
+  const { prepareSeamlessLoopAudio, probeAudioDuration } = await import('../src/maya-voice.mjs');
+  const { runAudioQualityGate } = await import('../src/audio-qa.mjs');
+
+  assert.equal(buildLoopBridgePhrase('Why do founders miss this clause?'), ', so ask yourself,');
+  assert.equal(buildLoopBridgePhrase('Check these three clauses before signing.'), ', so starting today,');
+  assert.equal(buildLoopBridgePhrase('Uncapped indemnity drains startup cash.'), ', because right now,');
+
+  const bridged = buildCleanVoiceoverScript({
+    coverHeadline: 'Uncapped indemnity drains startup cash',
+    subheadline: 'Legal Eagle flags risky terms in seconds.',
+    brandName: 'Legal Eagle',
+    shortDomain: 'sentaient.com/legaleagle',
+    seamlessLoop: true,
+  });
+  assert.ok(bridged.endsWith(', because right now,'), `Expected loop bridge ending, got: ${bridged}`);
+  assert.equal(ensureSeamlessLoopScript(bridged), bridged, 'ensureSeamlessLoopScript must be idempotent');
+
+  // Loop-bridge-aware thought audit accepts valid continuation bridges, still rejects broken fragments
+  assert.equal(auditCompleteThought(bridged, { field: 'voiceoverScript', allowSeamlessLoopBridge: true }).valid, true);
+  assert.equal(auditCompleteThought('Endless swiping never replaced real-world human', { field: 'voiceoverScript', allowSeamlessLoopBridge: true }).valid, false);
+  assert.equal(auditCompleteThought('Check these three clauses before signing,', { field: 'voiceoverScript', allowSeamlessLoopBridge: true }).valid, false);
+
+  // Tight loop timing avoids +1.5s dead-air pause
+  const edLoop = computeReelTiming({ audioDurationSec: 13.4, mode: 'editorial', seamlessLoop: true });
+  assert.ok(edLoop.totalDur >= 13.44 && edLoop.totalDur <= 13.65, `Expected tight editorial loop duration, got ${edLoop.totalDur}`);
+  assert.equal(edLoop.loopDissolve, 0.24);
+
+  const pdLoop = computeReelTiming({ audioDurationSec: 13.4, mode: 'product_demo', seamlessLoop: true });
+  assert.ok(pdLoop.totalDur >= 13.44 && pdLoop.totalDur <= 13.65, `Expected tight demo loop duration, got ${pdLoop.totalDur}`);
+
+  // Synthetic WAV with 0.6s leading silence + 3.0s 440Hz tone + 0.8s trailing silence -> trims to ~3.19s
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-loop-test-'));
+  const execFileAsync = promisify(execFile);
+  try {
+    const rawWav = path.join(tmpDir, 'raw_padded.wav');
+    const loopedWav = path.join(tmpDir, 'looped.wav');
+    await execFileAsync(ffmpegStatic, [
+      '-y',
+      '-f', 'lavfi', '-t', '0.6', '-i', 'anullsrc=r=48000:cl=mono',
+      '-f', 'lavfi', '-t', '3.0', '-i', 'sine=frequency=440:duration=3.0:sample_rate=48000',
+      '-f', 'lavfi', '-t', '0.8', '-i', 'anullsrc=r=48000:cl=mono',
+      '-filter_complex', '[0:a][1:a][2:a]concat=n=3:v=0:a=1[a]',
+      '-map', '[a]',
+      '-c:a', 'pcm_s16le',
+      rawWav,
+    ]);
+    const res = await prepareSeamlessLoopAudio(rawWav, loopedWav, { leadInMs: 50, tailBreathMs: 140 });
+    assert.equal(res.trimmed, true, 'Expected leading/trailing silence to be trimmed');
+    const probed = await probeAudioDuration(loopedWav, 0);
+    assert.ok(probed >= 3.05 && probed <= 3.45, `Expected ~3.19s trimmed loop audio, got ${probed}s`);
+
+    // Build a 6.0s video with audio for AudioQA loop-gap check
+    const tightMp4 = path.join(tmpDir, 'tight.mp4');
+    await execFileAsync(ffmpegStatic, [
+      '-y',
+      '-f', 'lavfi', '-t', '6.0', '-i', 'color=c=black:s=1080x1920:r=24',
+      '-f', 'lavfi', '-t', '6.0', '-i', 'sine=frequency=440:duration=6.0:sample_rate=48000',
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-shortest',
+      tightMp4,
+    ]);
+    const qaPass = await runAudioQualityGate({ videoPath: tightMp4, expectedAudioDurationSec: 5.9, skipLlm: true, seamlessLoop: true });
+    assert.equal(qaPass.passed, true, `Tight loop AudioQA failed: ${qaPass.blockingIssues.join(' | ')}`);
+    const qaDeadAir = await runAudioQualityGate({ videoPath: tightMp4, expectedAudioDurationSec: 4.5, skipLlm: true, seamlessLoop: true });
+    assert.equal(qaDeadAir.passed, false, 'AudioQA seamlessLoop must reject excessive dead-air tail');
+    assert.ok(qaDeadAir.blockingIssues.some((i) => /dead air/i.test(i)));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

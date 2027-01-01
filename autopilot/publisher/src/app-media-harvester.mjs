@@ -6,8 +6,20 @@ import { promisify } from 'util';
 import { fileURLToPath } from 'url';
 import sharp from 'sharp';
 import ffmpegStatic from 'ffmpeg-static';
+import ffprobeStatic from 'ffprobe-static';
 import { REPO_ROOT } from './env.mjs';
 import { findChromeExecutable } from './avatar-3d-renderer.mjs';
+
+export const FOCUS_8_BRANDS = [
+  'icebreaker',
+  'mindwave',
+  'autopilot',
+  'maya',
+  'sphinx',
+  'interstellar',
+  'legaleagle',
+  'sentaient',
+];
 
 const execFileAsync = promisify(execFile);
 
@@ -247,15 +259,23 @@ const CLEAN_DEMO_CSS = `
 function parseCliArgs(argv = process.argv.slice(2)) {
   const out = {
     all: false,
+    focus8: false,
     brands: [],
     baseUrl: 'https://sentaient.com',
     worldsOnly: false,
     demosOnly: false,
     force: false,
     useLocalDist: false,
+    liveVideo: false,
   };
   for (const arg of argv) {
     if (arg === '--all') out.all = true;
+    else if (arg === '--focus8') {
+      out.focus8 = true;
+      out.liveVideo = true;
+      out.brands.push(...FOCUS_8_BRANDS);
+    } else if (arg === '--live-video') out.liveVideo = true;
+    else if (arg === '--no-live-video') out.liveVideo = false;
     else if (arg === '--worlds-only') out.worldsOnly = true;
     else if (arg === '--demos-only') out.demosOnly = true;
     else if (arg === '--force') out.force = true;
@@ -268,6 +288,7 @@ function parseCliArgs(argv = process.argv.slice(2)) {
       if (val) out.baseUrl = val;
     }
   }
+  out.brands = Array.from(new Set(out.brands));
   if (!out.all && out.brands.length === 0) out.all = true;
   return out;
 }
@@ -275,6 +296,7 @@ function parseCliArgs(argv = process.argv.slice(2)) {
 function resolveBrowserExecutable() {
   const home = process.env.HOME || '';
   const candidates = [
+    process.env.PLAYWRIGHT_CHROME_PATH,
     findChromeExecutable(),
     path.join(home, 'Library/Caches/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-x64/chrome-headless-shell'),
   ].filter((p) => p && fs.existsSync(p));
@@ -461,6 +483,25 @@ async function handleAppModalsAndGates(page, app) {
         await page.keyboard.press('Escape').catch(() => {});
         await page.waitForTimeout(700);
       }
+    } else if (id === 'sphinx') {
+      await page.evaluate(() => {
+        document.querySelectorAll('button').forEach((b) => {
+          const clean = (b.textContent || '').trim().toLowerCase().replace(/^[✓✔✕×•\s]+/, '');
+          if (clean === 'skip for now' || clean === 'got it' || clean === 'dismiss') {
+            try { b.click(); } catch {}
+          }
+        });
+      }).catch(() => {});
+      await page.waitForTimeout(700);
+      await page.evaluate(() => {
+        document.querySelectorAll('button').forEach((b) => {
+          const clean = (b.textContent || '').trim().toLowerCase().replace(/^[✓✔✕×•\s]+/, '');
+          if (clean === 'accept all' || clean === 'essential only' || clean === 'accept') {
+            try { b.click(); } catch {}
+          }
+        });
+      }).catch(() => {});
+      await page.waitForTimeout(500);
     } else if (id === 'interstellar') {
       await page.evaluate(() => {
         const btn = Array.from(document.querySelectorAll('button')).find((b) =>
@@ -472,9 +513,10 @@ async function handleAppModalsAndGates(page, app) {
     } else if (id === 'maya') {
       for (let step = 0; step < 5; step += 1) {
         const clicked = await page.evaluate(() => {
-          const btn = Array.from(document.querySelectorAll('button')).find((b) =>
-            /^(Next|Skip|Get Started|Enter|Continue|Start|Done)\b/i.test((b.textContent || '').trim())
-          );
+          const btn = Array.from(document.querySelectorAll('button')).find((b) => {
+            const clean = (b.textContent || '').trim().replace(/^[✓✔✕×•\s]+/, '');
+            return /^(Next|Skip|Get Started|Enter|Continue|Start|Done|Accept All|Accept & Continue|I Consent & Continue|Got it)\b/i.test(clean);
+          });
           if (btn) {
             btn.click();
             return true;
@@ -482,9 +524,32 @@ async function handleAppModalsAndGates(page, app) {
           return false;
         });
         if (!clicked) break;
-        await page.waitForTimeout(750);
+        await page.waitForTimeout(700);
       }
-      await page.waitForTimeout(2400);
+      // Explicitly clear bottom Privacy & Consent bar if still present
+      await page.evaluate(() => {
+        document.querySelectorAll('button').forEach((b) => {
+          const clean = (b.textContent || '').trim().toLowerCase().replace(/^[✓✔✕×•\s]+/, '');
+          if (
+            clean === 'accept all' ||
+            clean === 'accept' ||
+            clean === 'got it' ||
+            clean.includes('accept & continue') ||
+            clean.includes('consent & continue')
+          ) {
+            try { b.click(); } catch {}
+          }
+        });
+      }).catch(() => {});
+      // Wait up to 12s for 3D companion avatar to finish loading past spinner
+      for (let i = 0; i < 24; i += 1) {
+        const stillLoading = await page.evaluate(() =>
+          /Loading companion avatar/i.test(document.body?.innerText || '')
+        ).catch(() => false);
+        if (!stillLoading) break;
+        await page.waitForTimeout(500);
+      }
+      await page.waitForTimeout(800);
     } else if (id === 'contangoquant') {
       await page.evaluate(() => {
         const btn = Array.from(document.querySelectorAll('button')).find((b) =>
@@ -529,6 +594,30 @@ async function openEcosystemSandboxView(page, baseUrl, sandboxKey) {
   await page.waitForTimeout(500);
 }
 
+export function computeLiveVideoTrimStartSec(setupElapsedMs = 0) {
+  const safeMs = Number.isFinite(Number(setupElapsedMs)) ? Math.max(0, Number(setupElapsedMs)) : 0;
+  return Math.round(Math.max(0.9, safeMs / 1000 + 0.35) * 100) / 100;
+}
+
+export function shouldDismissModalButton(text = '', aria = '') {
+  const rawText = String(text || '').trim().toLowerCase();
+  const rawAria = String(aria || '').trim().toLowerCase();
+  if (/close sandbox|close drawer|studio|menu|tab|mode/i.test(`${rawText} ${rawAria}`)) {
+    return false;
+  }
+  const clean = rawText.replace(/^[✓✔✕×•\s]+/, '').trim();
+  return (
+    clean === 'skip for now' ||
+    clean === 'accept' ||
+    clean === 'accept all' ||
+    clean === 'essential only' ||
+    clean === 'got it' ||
+    clean === 'dismiss' ||
+    clean.includes('accept & continue') ||
+    clean.includes('consent & continue')
+  );
+}
+
 async function dismissTransientModals(page) {
   await page
     .evaluate(() => {
@@ -536,14 +625,25 @@ async function dismissTransientModals(page) {
         'button[aria-label*="close" i]',
         'button[aria-label*="dismiss" i]',
         '[data-dismiss="modal"]',
+        'button',
       ];
       for (const sel of selectors) {
         document.querySelectorAll(sel).forEach((el) => {
-          const text = (el.textContent || '').toLowerCase();
+          const text = (el.textContent || '').trim().toLowerCase();
           const aria = (el.getAttribute('aria-label') || '').toLowerCase();
           // Never close the sandbox drawer we intentionally opened!
           if (/close sandbox|close drawer|studio|menu|tab|mode/i.test(`${text} ${aria}`)) return;
-          if (text.includes('accept') || text.includes('got it') || text.includes('dismiss')) {
+          const clean = text.replace(/^[✓✔✕×•\s]+/, '').trim();
+          if (
+            clean === 'skip for now' ||
+            clean === 'accept' ||
+            clean === 'accept all' ||
+            clean === 'essential only' ||
+            clean === 'got it' ||
+            clean === 'dismiss' ||
+            clean.includes('accept & continue') ||
+            clean.includes('consent & continue')
+          ) {
             try { el.click(); } catch {}
           }
         });
@@ -713,12 +813,237 @@ export async function captureAllAppWorlds({
   return results;
 }
 
+export async function auditRecordedDemoVideo({ videoPath, minDurationSec = 5.0, minBytes = 80 * 1024 } = {}) {
+  const issues = [];
+  if (!videoPath || !fs.existsSync(videoPath)) {
+    return { passed: false, issues: ['Missing demo video file.'], durationSec: 0, width: 0, height: 0, bytes: 0, motionDelta: 0 };
+  }
+  const bytes = fs.statSync(videoPath).size;
+  if (bytes < minBytes) issues.push(`Demo video too small (${bytes} bytes < ${minBytes}).`);
+
+  let durationSec = 0;
+  let width = 0;
+  let height = 0;
+  let codec = '';
+  try {
+    const { stdout } = await execFileAsync(ffprobeStatic.path, [
+      '-v', 'error',
+      '-select_streams', 'v:0',
+      '-show_entries', 'stream=codec_name,width,height:format=duration',
+      '-of', 'json',
+      videoPath,
+    ]);
+    const info = JSON.parse(stdout || '{}');
+    const stream = info?.streams?.[0] || {};
+    codec = String(stream.codec_name || '');
+    width = Number(stream.width || 0);
+    height = Number(stream.height || 0);
+    durationSec = Math.round(Number(info?.format?.duration || 0) * 100) / 100;
+    if (codec !== 'h264') issues.push(`Expected h264 video codec, got ${codec || 'none'}.`);
+    if (width !== 1080 || height !== 1920) issues.push(`Expected 1080x1920, got ${width}x${height}.`);
+    if (durationSec < minDurationSec) issues.push(`Duration too short (${durationSec}s < ${minDurationSec}s).`);
+  } catch (err) {
+    issues.push(`ffprobe failed: ${err?.message || err}`);
+  }
+
+  let motionDelta = 0;
+  if (issues.length === 0) {
+    const tmpAudit = path.join(path.dirname(videoPath), `_qa_${Date.now()}`);
+    fs.mkdirSync(tmpAudit, { recursive: true });
+    try {
+      const timestamps = [
+        Math.min(Math.max(0.5, durationSec * 0.16), durationSec - 0.3),
+        Math.min(Math.max(1.0, durationSec * 0.50), durationSec - 0.3),
+        Math.min(Math.max(1.5, durationSec * 0.82), durationSec - 0.3),
+      ];
+      const frameMeans = [];
+      const frameBufs = [];
+      for (let i = 0; i < timestamps.length; i += 1) {
+        const fp = path.join(tmpAudit, `f_${i}.png`);
+        await execFileAsync(ffmpegStatic, [
+          '-y', '-ss', timestamps[i].toFixed(2), '-i', videoPath, '-frames:v', '1', '-update', '1', fp,
+        ]);
+        if (!fs.existsSync(fp)) continue;
+        const stats = await sharp(fp).stats();
+        const ch = (stats.channels || []).slice(0, 3);
+        const mean = ch.reduce((s, c) => s + (c.mean || 0), 0) / (ch.length || 1);
+        const stdev = ch.reduce((s, c) => s + (c.stdev || 0), 0) / (ch.length || 1);
+        frameMeans.push({ mean, stdev });
+        frameBufs.push(await sharp(fp).resize(64, 114).raw().toBuffer());
+      }
+      if (frameMeans.length < 2) {
+        issues.push('Could not extract keyframes for demo video QA.');
+      } else {
+        const nonBlank = frameMeans.filter((m) => m.mean >= 8 && m.stdev >= 12);
+        if (nonBlank.length < frameMeans.length) {
+          issues.push(`Detected blank/dark frame in demo video (${JSON.stringify(frameMeans.map((m) => ({ mean: Math.round(m.mean), stdev: Math.round(m.stdev) })))}).`);
+        }
+        if (frameBufs.length >= 2) {
+          const a = frameBufs[0];
+          const b = frameBufs[frameBufs.length - 1];
+          let diffSum = 0;
+          const len = Math.min(a.length, b.length);
+          for (let i = 0; i < len; i += 1) diffSum += Math.abs(a[i] - b[i]);
+          motionDelta = Math.round((diffSum / (len || 1)) * 100) / 100;
+        }
+      }
+    } catch (err) {
+      issues.push(`Frame QA failed: ${err?.message || err}`);
+    } finally {
+      fs.rmSync(tmpAudit, { recursive: true, force: true });
+    }
+  }
+
+  return { passed: issues.length === 0, issues, durationSec, width, height, bytes, codec, motionDelta };
+}
+
+async function smoothScrollPage(page, totalPx = 650, durationMs = 2400) {
+  await page.evaluate(
+    async ({ delta, ms }) => {
+      const start = performance.now();
+      const targetEl = document.scrollingElement || document.documentElement || document.body;
+      const startY = targetEl ? targetEl.scrollTop : window.scrollY;
+      await new Promise((resolve) => {
+        const step = (now) => {
+          const p = Math.min(1, (now - start) / ms);
+          const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+          window.scrollTo(0, startY + delta * eased);
+          if (targetEl) targetEl.scrollTop = startY + delta * eased;
+          if (p < 1) requestAnimationFrame(step);
+          else resolve();
+        };
+        requestAnimationFrame(step);
+      });
+    },
+    { delta: totalPx, ms: durationMs }
+  ).catch(() => {});
+}
+
+export async function recordLiveAppDemoVideo({
+  browser,
+  app,
+  targetUrl,
+  fallbackUrl = null,
+  outPath,
+} = {}) {
+  const tmpVidDir = path.join(path.dirname(outPath), `_live_vid_${Date.now()}`);
+  fs.mkdirSync(tmpVidDir, { recursive: true });
+  let ctx = null;
+  let page = null;
+  let rawWebmPath = null;
+  try {
+    const ctxCreatedAt = Date.now();
+    ctx = await browser.newContext({
+      viewport: { width: 540, height: 960 },
+      deviceScaleFactor: 1,
+      isMobile: true,
+      hasTouch: true,
+      recordVideo: { dir: tmpVidDir, size: { width: 540, height: 960 } },
+    });
+    page = await ctx.newPage();
+    const candidates = [targetUrl, fallbackUrl].filter((u, i, a) => u && a.indexOf(u) === i);
+    let loaded = false;
+    for (const url of candidates) {
+      try {
+        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 28000 });
+        await page.addStyleTag({ content: CLEAN_DEMO_CSS }).catch(() => {});
+        await page.waitForTimeout(1600);
+        await handleAppModalsAndGates(page, app);
+        await dismissTransientModals(page);
+        await page.waitForTimeout(600);
+        await dismissTransientModals(page);
+        loaded = true;
+        break;
+      } catch {
+        // try next URL
+      }
+    }
+    if (!loaded) throw new Error(`Could not load live video target for ${app.brandId}`);
+    const trimStartSec = computeLiveVideoTrimStartSec(Date.now() - ctxCreatedAt);
+
+    // Choreographed ~8.4s live app interaction sequence (recorded strictly after trimStartSec)
+    if (app.brandId === 'mindwave') {
+      await smoothScrollPage(page, 280, 2000);
+      await page.evaluate(() => {
+        const btn = Array.from(document.querySelectorAll('button')).find((b) => /theta|alpha|delta|gamma|focus/i.test(b.textContent || ''));
+        if (btn) btn.click();
+      }).catch(() => {});
+      await page.waitForTimeout(1800);
+      await smoothScrollPage(page, 420, 2600);
+      await page.waitForTimeout(2000);
+    } else if (app.brandId === 'interstellar') {
+      await page.waitForTimeout(1600);
+      await page.evaluate(() => {
+        const btn = Array.from(document.querySelectorAll('button')).find((b) => /missions|starmap|base|fly/i.test(b.textContent || ''));
+        if (btn) btn.click();
+      }).catch(() => {});
+      await page.waitForTimeout(2600);
+      await smoothScrollPage(page, 320, 2400);
+      await page.waitForTimeout(1800);
+    } else if (app.brandId === 'autopilot' && app.secondaryAppUrl) {
+      await smoothScrollPage(page, 340, 2200);
+      const baseOrigin = new URL(page.url()).origin;
+      await page.goto(`${baseOrigin}${app.secondaryAppUrl}`, { waitUntil: 'domcontentloaded', timeout: 22000 }).catch(() => {});
+      await page.addStyleTag({ content: CLEAN_DEMO_CSS }).catch(() => {});
+      await page.waitForTimeout(2000);
+      await smoothScrollPage(page, 380, 2400);
+      await page.waitForTimeout(1800);
+    } else {
+      await smoothScrollPage(page, 460, 2600);
+      await page.waitForTimeout(1100);
+      await smoothScrollPage(page, 460, 2600);
+      await page.waitForTimeout(1000);
+      await smoothScrollPage(page, -240, 1400);
+    }
+
+    const vid = page.video();
+    await page.close();
+    page = null;
+    await ctx.close();
+    ctx = null;
+    rawWebmPath = vid ? await vid.path() : null;
+    if (!rawWebmPath || !fs.existsSync(rawWebmPath)) {
+      throw new Error(`Playwright recordVideo produced no file for ${app.brandId}`);
+    }
+
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    await execFileAsync(
+      ffmpegStatic,
+      [
+        '-y',
+        '-ss', String(trimStartSec),
+        '-i', rawWebmPath,
+        '-t', '7.5',
+        '-vf', 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,format=yuv420p',
+        '-c:v', 'libx264',
+        '-preset', 'veryfast',
+        '-crf', '21',
+        '-pix_fmt', 'yuv420p',
+        '-movflags', '+faststart',
+        '-an',
+        outPath,
+      ],
+      { timeout: 120000 }
+    );
+
+    const qa = await auditRecordedDemoVideo({ videoPath: outPath, minDurationSec: 5.0 });
+    return { ok: qa.passed, captureMode: 'playwright_live_video', ...qa };
+  } catch (err) {
+    return { ok: false, captureMode: 'playwright_live_video', issues: [err?.message || String(err)], durationSec: 0, width: 0, height: 0, bytes: 0, motionDelta: 0 };
+  } finally {
+    if (page) await page.close().catch(() => {});
+    if (ctx) await ctx.close().catch(() => {});
+    fs.rmSync(tmpVidDir, { recursive: true, force: true });
+  }
+}
+
 export async function captureAppDemoMedia({
   browser,
   baseUrl,
   app,
   force = false,
   fallbackBaseUrl = null,
+  liveVideo = false,
 } = {}) {
   const dir = path.join(APP_MEDIA_ROOT, app.brandId);
   const demo1Path = path.join(dir, 'demo_01.jpg');
@@ -927,21 +1252,44 @@ export async function captureAppDemoMedia({
       seqPaths.push(fsPath);
     }
 
-    const videoMeta = await encodeDemoVideoFromFrames({
-      framePaths: seqPaths.slice(0, 6),
-      outPath: videoPath,
-      width: 1080,
-      height: 1920,
-      fps: 24,
-      totalSec: 7.0,
-    });
+    let videoMeta = null;
+    let captureMode = 'frame_pan_fallback';
+    if (liveVideo && !usingSandbox && !usingCompanionMockups) {
+      const liveTarget = `${loadedUrl}${app.appUrl}`;
+      const liveFallback = fallbackBaseUrl ? `${fallbackBaseUrl}${app.appUrl}` : null;
+      const liveRes = await recordLiveAppDemoVideo({
+        browser,
+        app,
+        targetUrl: liveTarget,
+        fallbackUrl: liveFallback,
+        outPath: videoPath,
+      });
+      if (liveRes.ok) {
+        videoMeta = { bytes: liveRes.bytes, width: liveRes.width, height: liveRes.height, durationSec: liveRes.durationSec, captureMode: 'playwright_live_video', motionDelta: liveRes.motionDelta };
+        captureMode = 'playwright_live_video';
+      } else {
+        console.warn(`[Demo] ${app.brandId} live video QA fallback (${(liveRes.issues || []).join('; ')}) -> using frame pan.`);
+      }
+    }
+    if (!videoMeta) {
+      const enc = await encodeDemoVideoFromFrames({
+        framePaths: seqPaths.slice(0, 6),
+        outPath: videoPath,
+        width: 1080,
+        height: 1920,
+        fps: 24,
+        totalSec: 7.0,
+      });
+      videoMeta = { ...enc, durationSec: 7.0, captureMode: 'frame_pan_fallback' };
+    }
 
     console.log(
-      `[Demo] ${app.brandId}${usingSandbox ? ' (sandbox)' : ''}: demo_01=${Math.round(d1Meta.bytes / 1024)}KB (e=${d1Meta.entropy}), demo_02=${Math.round(d2Meta.bytes / 1024)}KB (e=${d2Meta.entropy}), demo.mp4=${Math.round(videoMeta.bytes / 1024)}KB`
+      `[Demo] ${app.brandId}${usingSandbox ? ' (sandbox)' : ''} [${captureMode}]: demo_01=${Math.round(d1Meta.bytes / 1024)}KB (e=${d1Meta.entropy}), demo_02=${Math.round(d2Meta.bytes / 1024)}KB (e=${d2Meta.entropy}), demo.mp4=${Math.round(videoMeta.bytes / 1024)}KB (${videoMeta.durationSec}s)`
     );
 
     return {
       ok: true,
+      captureMode,
       demo01: { path: `public/app-media/${app.brandId}/demo_01.jpg`, ...d1Meta },
       demo02: { path: `public/app-media/${app.brandId}/demo_02.jpg`, ...d2Meta },
       video: { path: `public/app-media/${app.brandId}/demo.mp4`, ...videoMeta },
@@ -1029,7 +1377,8 @@ export function buildRegistryFromDisk({ baseUrl = 'https://sentaient.com', dnaCo
         tags: [...app.demoTags, 'video', 'reel'],
         width: 1080,
         height: 1920,
-        durationSec: 7.0,
+        durationSec: 7.5,
+        captureMode: 'playwright_live_video',
         bytes: fs.statSync(vidAbs).size,
       });
     }
@@ -1106,6 +1455,7 @@ async function runCli() {
             fallbackBaseUrl,
             app,
             force: args.force,
+            liveVideo: args.liveVideo,
           });
         } catch (err) {
           console.warn(`[Demo] ${app.brandId} FAILED: ${err?.message || err}`);
@@ -1126,7 +1476,13 @@ async function runCli() {
   }
 }
 
-const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isDirectRun = (() => {
+  try {
+    return Boolean(process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)));
+  } catch {
+    return false;
+  }
+})();
 if (isDirectRun) {
   runCli().catch((err) => {
     console.error('[Harvester] Fatal error:', err);

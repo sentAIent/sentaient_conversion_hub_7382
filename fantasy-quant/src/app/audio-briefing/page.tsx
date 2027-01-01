@@ -136,6 +136,27 @@ export default function AudioBriefingPage() {
         {loading && <QuantLoadingSkeleton rows={2} />}
         {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadBriefing} />}
 
+        <div className="rounded-2xl border border-cyan-500/30 bg-gradient-to-r from-cyan-950/40 to-indigo-950/40 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="text-[10px] font-mono font-bold uppercase text-cyan-300">
+              Upgrade Your Briefing · SentAIent Maya Connected
+            </div>
+            <div className="text-sm font-bold text-white mt-0.5">
+              Launch the 12-Analyst Maya Sports Broadcast Network
+            </div>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Former All-Pro players, data quants, play-by-play announcers & sideline reporters
+              debating across Podcasts, Panels, Booths & Publications.
+            </p>
+          </div>
+          <Link
+            href="/maya-network"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-cyan-400 shrink-0"
+          >
+            Open Broadcast Studio <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
         {/* Chapters */}
         <div className="space-y-4">
           {chapters.map((ch, idx) => {

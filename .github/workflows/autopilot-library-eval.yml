@@ -167,6 +167,19 @@ jobs:
           set -e
           echo "DRIP_EXIT=${DRIP_EXIT}" >> "$GITHUB_ENV"
           echo "Library publisher exited with code ${DRIP_EXIT}"
+      - name: Publish Due External Client Tenant Slots (Isolated & Metered)
+        env:
+          CI: 'true'
+          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          AUTOPILOT_LIBRARY_SUPABASE_KEY: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            node autopilot/publisher/src/tenant-publisher.mjs --dry-run || true
+          else
+            node autopilot/publisher/src/tenant-publisher.mjs || true
+          fi
       - name: Self-Tracking Health Watchdog & Autonomous Self-Heal
         if: always()
         env:

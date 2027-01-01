@@ -36,6 +36,9 @@ import {
   emitExclusiveWidgetOpen,
   resolveWorldWidgetAction,
 } from '../../services/worldWidgetCoordinator';
+import { useWidgetTint } from '../../hooks/useWidgetTint';
+import WidgetTintOverlay from '../ui/WidgetTintOverlay';
+import { WidgetTintHeaderControl } from '../ui/WidgetTintControls';
 
 export const ICEBREAKER_LAUNCHER_COLLAPSED_KEY = 'sentaient_icebreaker_launcher_collapsed_v1';
 
@@ -255,6 +258,7 @@ export function IcebreakerWidgetPanel({
           >
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
+          <WidgetTintHeaderControl widgetId="icebreaker" />
           {!embeddedStandalone && onChangeMode && (
             <>
               <button
@@ -696,6 +700,7 @@ export default function IcebreakerEmbedWidget({
   const [blueprintPct, setBlueprintPct] = useState(
     () => evaluateEmbedPersonality(loadStoredPersonalityAnswers()).completionPct
   );
+  const { effectiveButtonTint, effectiveWindowTint } = useWidgetTint('icebreaker');
 
   const transitionMode = useCallback(
     (nextMode) => {
@@ -759,7 +764,7 @@ export default function IcebreakerEmbedWidget({
             position: 'fixed',
             bottom: `calc(${bottomOffset}px + env(safe-area-inset-bottom, 0px))`,
             ...sideStyle,
-            zIndex: 9992,
+            zIndex: 9991,
           }}
           className="flex items-center pointer-events-auto"
         >
@@ -780,16 +785,26 @@ export default function IcebreakerEmbedWidget({
                 type="button"
                 onClick={() => transitionMode('compact')}
                 aria-label="Open Icebreaker Widget"
-                className="w-11 h-11 rounded-full bg-gradient-to-tr from-[#00ffcc] via-amber-400 to-cyan-400 text-black flex items-center justify-center shadow-[0_0_20px_rgba(0,255,204,0.45)] border border-white/30 hover:scale-105 transition"
+                className="relative w-11 h-11 rounded-full overflow-hidden bg-gradient-to-tr from-[#00ffcc] via-amber-400 to-cyan-400 text-black flex items-center justify-center shadow-[0_0_20px_rgba(0,255,204,0.45)] border border-white/30 hover:scale-105 transition"
               >
                 <Flame className="w-5 h-5" />
+                <WidgetTintOverlay
+                  effectiveTint={effectiveButtonTint}
+                  roundedClass="rounded-full"
+                  testId="icebreaker-button-tint-overlay"
+                />
               </button>
             </div>
           ) : (
             <div
               data-testid="icebreaker-launcher-minimized"
-              className="flex items-center rounded-full bg-black/85 backdrop-blur-xl border border-[#00ffcc]/45 shadow-[0_8px_32px_rgba(0,0,0,0.65)] overflow-hidden"
+              className="relative flex items-center rounded-full bg-black/85 backdrop-blur-xl border border-[#00ffcc]/45 shadow-[0_8px_32px_rgba(0,0,0,0.65)] overflow-hidden"
             >
+              <WidgetTintOverlay
+                effectiveTint={effectiveButtonTint}
+                roundedClass="rounded-full"
+                testId="icebreaker-button-tint-overlay"
+              />
               <button
                 type="button"
                 onClick={() => transitionMode('compact')}
@@ -844,6 +859,11 @@ export default function IcebreakerEmbedWidget({
             onChangeMode={transitionMode}
             onTrack={(feat, meta) => onLocalFeature?.('icebreaker', feat, meta)}
             onBlueprintUpdate={(p) => setBlueprintPct(p.completionPct)}
+          />
+          <WidgetTintOverlay
+            effectiveTint={effectiveWindowTint}
+            roundedClass={windowMode === 'fullscreen' ? '' : 'rounded-2xl'}
+            testId="icebreaker-window-tint-overlay"
           />
         </div>
       )}

@@ -24,7 +24,12 @@ export type AvatarTalentRoleId =
   | 'customer_success'
   | 'hr_recruiter'
   | 'community_host'
-  | 'personal_concierge';
+  | 'personal_concierge'
+  | 'founder_ceo'
+  | 'company_employee'
+  | 'specific_company_role'
+  | 'friend_peer'
+  | 'educator_mentor';
 
 export interface AvatarTalentRole {
   id: AvatarTalentRoleId;
@@ -170,6 +175,71 @@ export const AVATAR_TALENT_ROLES: AvatarTalentRole[] = [
     voiceStylePrompt: 'Speak from the heart like a close friend sending a memorable personal greeting.',
     recommendedAvatars: ['Angle', 'Victoria Vance', 'Arthur Vance'],
     lowerThirdPrefix: 'Special Greeting',
+  },
+  {
+    id: 'founder_ceo',
+    label: 'Founder / CEO',
+    emoji: '🚀',
+    tagline: 'Authentic founder conviction, vision notes, investor updates & category storytelling',
+    defaultVibe: 'direct',
+    defaultAspectRatio: '16:9',
+    defaultFraming: 'upper',
+    defaultSubtitleStyle: 'classic',
+    voiceStylePrompt: 'Speak like a grounded, passionate founder talking candidly — clear conviction, human warmth, zero corporate fluff.',
+    recommendedAvatars: ['Richard Thorne', 'Samir Patel', 'Maya Lin'],
+    lowerThirdPrefix: 'Founder & CEO',
+  },
+  {
+    id: 'company_employee',
+    label: 'Company Employee',
+    emoji: '🧑‍💼',
+    tagline: 'Relatable inside-the-team voice for product launches, culture & behind-the-scenes clips',
+    defaultVibe: 'casual',
+    defaultAspectRatio: '9:16',
+    defaultFraming: 'upper',
+    defaultSubtitleStyle: 'kinetic',
+    voiceStylePrompt: 'Speak like a friendly teammate sharing an honest day-to-day win with natural conversational pacing.',
+    recommendedAvatars: ['Chloe Bennett', "Liam O'Connor", 'Maya Alvarez'],
+    lowerThirdPrefix: 'Team Member',
+  },
+  {
+    id: 'specific_company_role',
+    label: 'Specific Company Role',
+    emoji: '🪪',
+    tagline: 'Custom exact role & department at any company you specify (VP, PM, Engineer, Nurse, etc.)',
+    defaultVibe: 'direct',
+    defaultAspectRatio: '16:9',
+    defaultFraming: 'upper',
+    defaultSubtitleStyle: 'classic',
+    voiceStylePrompt: 'Speak with authentic day-in-the-role domain fluency, natural human cadence, and clear expertise tailored to the specified title and company.',
+    recommendedAvatars: ['Elena Rostova', 'Marcus Cole', 'Julian Mercer'],
+    lowerThirdPrefix: 'Specialist',
+  },
+  {
+    id: 'friend_peer',
+    label: 'Everyday Friend / Peer',
+    emoji: '☕',
+    tagline: 'Real everyday friend energy for candid check-ins, recommendations & honest conversations',
+    defaultVibe: 'warm',
+    defaultAspectRatio: '9:16',
+    defaultFraming: 'face',
+    defaultSubtitleStyle: 'kinetic',
+    voiceStylePrompt: 'Speak like a close, trustworthy friend over coffee — relaxed, sincere, unhurried, and genuinely human.',
+    recommendedAvatars: ['Samir Patel', 'Hannah Brooks', 'Maya Alvarez'],
+    lowerThirdPrefix: 'Friend & Peer',
+  },
+  {
+    id: 'educator_mentor',
+    label: 'Educator / Mentor',
+    emoji: '🎓',
+    tagline: 'Clear teaching, coaching & step-by-step explainers tailored to how people learn',
+    defaultVibe: 'warm',
+    defaultAspectRatio: '16:9',
+    defaultFraming: 'upper',
+    defaultSubtitleStyle: 'classic',
+    voiceStylePrompt: 'Speak like a gifted mentor — patient, lucid, encouraging, using crisp analogies and natural pauses.',
+    recommendedAvatars: ['Grace Kim', 'Dr. Maya Lin', 'Socrates'],
+    lowerThirdPrefix: 'Educator & Mentor',
   },
 ];
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen,
@@ -10,6 +10,7 @@ import {
   FileText,
   Film,
   FolderSearch,
+  Globe,
   Layers,
   Loader2,
   Lock,
@@ -27,12 +28,13 @@ import {
   Trash2,
   Video,
   Wand2,
+  X,
 } from 'lucide-react';
 import Header from '../components/ui/Header';
 import MayaAvatarStage from '../components/ecosystem/MayaAvatarStage';
-import MayaClipStudioModal from '../components/ecosystem/MayaClipStudioModal';
-import MayaClipScriptLibraryDrawer from '../components/ecosystem/MayaClipScriptLibraryDrawer';
-import MayaWardrobeCustomizerPanel from '../components/ecosystem/MayaWardrobeCustomizerPanel';
+const MayaClipStudioModal = lazy(() => import('../components/ecosystem/MayaClipStudioModal'));
+const MayaClipScriptLibraryDrawer = lazy(() => import('../components/ecosystem/MayaClipScriptLibraryDrawer'));
+const MayaWardrobeCustomizerPanel = lazy(() => import('../components/ecosystem/MayaWardrobeCustomizerPanel'));
 import AutopilotCheckinBanner from '../components/autopilot/AutopilotCheckinBanner';
 import {
   loadAvatarCustomizationForId,
@@ -106,6 +108,23 @@ import {
   dispatchToAutopilotEngine,
   loadAllMayaConversationsForAutopilot,
 } from '../services/autopilotBridge';
+import {
+  HUMAN_ACTION_CHOREOGRAPHY_PRESETS,
+  MAYA_WORLDS_CHANGE_EVENT,
+  MAYA_WORLDS_STORAGE_KEY,
+  MAYA_WORLDS_SYNC_CHANNEL,
+  addPersonToWorld,
+  buildAutopilotCastPayloadFromWorldPerson,
+  compileWorldPersonVoicePrompt,
+  consumeAutopilotPendingWorldCast,
+  findWorldPerson,
+  getAllWorldPeople,
+  getHumanActionPresetById,
+  loadMayaWorldsState,
+  saveMayaWorldsState,
+} from '../services/mayaWorlds';
+import { architectPersonalityWithAI } from '../services/mayaPersonalityArchitect';
+const MayaConvoVideoStudio = lazy(() => import('../components/ecosystem/MayaConvoVideoStudio'));
 import { usePassport } from '../context/PassportContext';
 import {
   addClientLibraryItem,
@@ -126,20 +145,52 @@ export default function AutopilotAvatarStudioPage() {
   const recorderRef = useRef(null);
   const projectRef = useRef(null);
 
-  const [avatarUrl, setAvatarUrl] = useState(
-    () => loadSelectedAvatar() || '/avatars/vrm1-sample.vrm'
-  );
+  const initHandoffRef = useRef(null);
+  if (initHandoffRef.current === null) {
+    let worldCast = consumeAutopilotPendingWorldCast();
+    if (!worldCast && typeof window !== 'undefined') {
+      const qs = new URLSearchParams(window.location.search);
+      const qPersonId = qs.get('personId');
+      const qWorldId = qs.get('worldId');
+      if (qPersonId) {
+        const match = findWorldPerson(loadMayaWorldsState(), qPersonId, qWorldId);
+        if (match) {
+          worldCast = buildAutopilotCastPayloadFromWorldPerson(match.person, match.world);
+        }
+      }
+    }
+    const pendingClip = peekAutopilotPendingClip() ? consumeAutopilotPendingClip() : null;
+    const initialAvatarUrl =
+      worldCast?.avatarUrl ||
+      pendingClip?.project?.avatarUrl ||
+      loadSelectedAvatar() ||
+      '/avatars/vrm1-sample.vrm';
+    const initialPreset = getMayaAvatarPreset(initialAvatarUrl);
+    initHandoffRef.current = {
+      worldCast: worldCast || null,
+      pendingClip: pendingClip?.project ? pendingClip : null,
+      initialAvatarUrl,
+      initialPreset,
+    };
+  }
+  const initHandoff = initHandoffRef.current;
+  const initWorldCast = initHandoff.worldCast;
+  const initClip = initHandoff.pendingClip;
+  const initAvatarUrl = initHandoff.initialAvatarUrl;
+  const initPreset = initHandoff.initialPreset;
+
+  const [avatarUrl, setAvatarUrl] = useState(initAvatarUrl);
   const [framing, setFraming] = useState('portrait');
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSec, setRecordingSec] = useState(0);
-  const [emotion, setEmotion] = useState('neutral');
-  const [gesture, setGesture] = useState('idle');
+  const [emotion, setEmotion] = useState(initWorldCast?.defaultExpression || 'neutral');
+  const [gesture, setGesture] = useState(initWorldCast?.defaultPose || 'idle');
   const [audioAnalyser, setAudioAnalyser] = useState(null);
   const [liveSubtitle, setLiveSubtitle] = useState('');
 
-  const [roleId, setRoleId] = useState('spokesperson');
-  const [channelId, setChannelId] = useState('social_short');
+  const [roleId, setRoleId] = useState(initWorldCast?.roleId || initClip?.roleId || 'spokesperson');
+  const [channelId, setChannelId] = useState(initClip?.channelId || 'social_short');
   const [scriptTone, setScriptTone] = useState('casual');
   const [promptTone, setPromptTone] = useState('casual');
   const [promptInput, setPromptInput] = useState('');
@@ -150,10 +201,9 @@ export default function AutopilotAvatarStudioPage() {
   const [showCapCutModal, setShowCapCutModal] = useState(false);
   const [talentCategory, setTalentCategory] = useState('all');
   const [showWardrobeStudio, setShowWardrobeStudio] = useState(false);
-  const [avatarCustomization, setAvatarCustomization] = useState(() => {
-    const initUrl = loadSelectedAvatar() || '/avatars/vrm1-sample.vrm';
-    return loadAvatarCustomizationForId(initUrl, getMayaAvatarPreset(initUrl)?.defaultCustomization);
-  });
+  const [avatarCustomization, setAvatarCustomization] = useState(() =>
+    loadAvatarCustomizationForId(initAvatarUrl, initPreset?.defaultCustomization)
+  );
   const [exportKitTab, setExportKitTab] = useState('email');
   const [vaultQuery, setVaultQuery] = useState('');
   const [vaultRevision, setVaultRevision] = useState(0);
@@ -161,7 +211,15 @@ export default function AutopilotAvatarStudioPage() {
   const [activeBlueprint, setActiveBlueprint] = useState(null);
   const [activeSeries, setActiveSeries] = useState([]);
   const [showDirectorWorkbench, setShowDirectorWorkbench] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('Ready — pick an avatar, role, or 64+ script template.');
+  const [statusMessage, setStatusMessage] = useState(() => {
+    if (initWorldCast) {
+      return `Cast "${initWorldCast.avatarName}" (${initWorldCast.companyRoleTitle || initWorldCast.worldName}) with human-like voice & actions!`;
+    }
+    if (initClip?.project) {
+      return `Loaded "${initClip.project.title || 'Clip'}" from Clip Studio handoff.`;
+    }
+    return 'Ready — pick an avatar, role, or 64+ script template.';
+  });
 
   const [rawVideoUrl, setRawVideoUrl] = useState(null);
   const [rawVideoBlob, setRawVideoBlob] = useState(null);
@@ -171,18 +229,38 @@ export default function AutopilotAvatarStudioPage() {
   const activeChannel = useMemo(() => getChannelProfileById(channelId), [channelId]);
 
   const [project, setProject] = useState(() => {
-    const preset = getMayaAvatarPreset(loadSelectedAvatar() || '/avatars/vrm1-sample.vrm');
-    return createClipProject({
+    if (initClip?.project) {
+      const mergedClip = createClipProject(initClip.project);
+      if (initWorldCast) {
+        return createClipProject({
+          ...mergedClip,
+          title: `${initWorldCast.avatarName} — ${initWorldCast.companyRoleTitle || 'Creator Video'}`,
+          avatarUrl: initWorldCast.avatarUrl || mergedClip.avatarUrl,
+          avatarName: initWorldCast.avatarName || mergedClip.avatarName,
+          voiceName: initWorldCast.voiceName || mergedClip.voiceName,
+          brandName: initWorldCast.brandName || mergedClip.brandName,
+          avatarRole: initWorldCast.roleId || mergedClip.avatarRole,
+          lowerThirdTitle: initWorldCast.lowerThirdTitle || initWorldCast.avatarName,
+          lowerThirdSubtitle: initWorldCast.lowerThirdSubtitle || initWorldCast.companyRoleTitle,
+          showLowerThird: true,
+          directorPrompt: initWorldCast.directorPrompt || mergedClip.directorPrompt,
+          script: initWorldCast.script || mergedClip.script,
+        });
+      }
+      return mergedClip;
+    }
+    const shortName = initPreset?.name?.split('—')[0]?.trim() || 'Maya';
+    const baseProject = createClipProject({
       title: 'Autopilot AI Avatar Launch',
       senderName: passport?.name || 'sentAIent Studio',
-      avatarUrl: loadSelectedAvatar() || '/avatars/vrm1-sample.vrm',
-      avatarName: preset?.name?.split('—')[0]?.trim() || 'Maya',
-      voiceName: preset?.defaultVoice || 'Aoede',
+      avatarUrl: initAvatarUrl,
+      avatarName: shortName,
+      voiceName: initPreset?.defaultVoice || 'Aoede',
       aspectRatio: '9:16',
       avatarRole: 'spokesperson',
       channelId: 'social_short',
       brandName: 'sentAIent',
-      lowerThirdTitle: preset?.name?.split('—')[0]?.trim() || 'Maya',
+      lowerThirdTitle: shortName,
       lowerThirdSubtitle: 'Official Spokesperson',
       showLowerThird: true,
       ctaBannerText: 'Try Free Today',
@@ -193,6 +271,23 @@ export default function AutopilotAvatarStudioPage() {
       directorPrompt:
         'Wave smiling at 0s, nod confidently halfway, playful wink at the end',
     });
+    if (initWorldCast) {
+      return createClipProject({
+        ...baseProject,
+        title: `${initWorldCast.avatarName} — ${initWorldCast.companyRoleTitle || 'Creator Video'}`,
+        avatarUrl: initWorldCast.avatarUrl || baseProject.avatarUrl,
+        avatarName: initWorldCast.avatarName || baseProject.avatarName,
+        voiceName: initWorldCast.voiceName || baseProject.voiceName,
+        brandName: initWorldCast.brandName || baseProject.brandName,
+        avatarRole: initWorldCast.roleId || baseProject.avatarRole,
+        lowerThirdTitle: initWorldCast.lowerThirdTitle || initWorldCast.avatarName,
+        lowerThirdSubtitle: initWorldCast.lowerThirdSubtitle || initWorldCast.companyRoleTitle,
+        showLowerThird: true,
+        directorPrompt: initWorldCast.directorPrompt || baseProject.directorPrompt,
+        script: initWorldCast.script || baseProject.script,
+      });
+    }
+    return baseProject;
   });
   projectRef.current = project;
   const isSentAIentLocked = !isAdmin && isInternalBrand(project.brandName || 'sentAIent');
@@ -235,47 +330,100 @@ export default function AutopilotAvatarStudioPage() {
 
   const [campaignQueue, setCampaignQueue] = useState(() => loadAutopilotCampaignQueue());
   const [mayaConvos, setMayaConvos] = useState(() => loadAllMayaConversationsForAutopilot());
+  const [worldsState, setWorldsState] = useState(() => loadMayaWorldsState());
+  const [activeWorldCast, setActiveWorldCast] = useState(initWorldCast);
+  const [companyNameInput, setCompanyNameInput] = useState(initWorldCast?.companyName || 'sentAIent');
+  const [companyRoleTitleInput, setCompanyRoleTitleInput] = useState(initWorldCast?.companyRoleTitle || 'Official Spokesperson');
+  const [humanActionPresetId, setHumanActionPresetId] = useState(initWorldCast?.humanActionPresetId || 'natural_conversational');
+  const [showContentStudioModal, setShowContentStudioModal] = useState(false);
+  const [nlPresenterInput, setNlPresenterInput] = useState('');
+  const [nlPresenterBusy, setNlPresenterBusy] = useState(false);
+  const [nlPresenterSummary, setNlPresenterSummary] = useState(null);
+  const [nlBuiltPerson, setNlBuiltPerson] = useState(null);
+  const allWorldPeople = useMemo(() => getAllWorldPeople(worldsState), [worldsState]);
   const [selectedImportConvId, setSelectedImportConvId] = useState('');
   const [dripPresetId, setDripPresetId] = useState('flash_social_blitz');
   const [includeAbPack, setIncludeAbPack] = useState(true);
   const [isLaunchingDrip, setIsLaunchingDrip] = useState(false);
   const [dripReceipt, setDripReceipt] = useState(null);
 
+  const applyWorldCastToStudio = (payload) => {
+    if (!payload) return;
+    setActiveWorldCast(payload);
+    if (payload.avatarUrl) {
+      setAvatarUrl(payload.avatarUrl);
+      saveSelectedAvatar(payload.avatarUrl);
+      const preset = getMayaAvatarPreset(payload.avatarUrl);
+      setAvatarCustomization(loadAvatarCustomizationForId(payload.avatarUrl, preset?.defaultCustomization));
+    }
+    if (payload.roleId) setRoleId(payload.roleId);
+    if (payload.companyName) setCompanyNameInput(payload.companyName);
+    if (payload.companyRoleTitle) setCompanyRoleTitleInput(payload.companyRoleTitle);
+    if (payload.humanActionPresetId) setHumanActionPresetId(payload.humanActionPresetId);
+    if (payload.defaultExpression) setEmotion(payload.defaultExpression);
+    if (payload.defaultPose) setGesture(payload.defaultPose);
+    updateProject(
+      createClipProject({
+        ...projectRef.current,
+        title: `${payload.avatarName} — ${payload.companyRoleTitle || 'Creator Video'}`,
+        avatarUrl: payload.avatarUrl || projectRef.current.avatarUrl,
+        avatarName: payload.avatarName || projectRef.current.avatarName,
+        voiceName: payload.voiceName || projectRef.current.voiceName,
+        brandName: payload.brandName || projectRef.current.brandName,
+        avatarRole: payload.roleId || projectRef.current.avatarRole,
+        lowerThirdTitle: payload.lowerThirdTitle || payload.avatarName,
+        lowerThirdSubtitle: payload.lowerThirdSubtitle || payload.companyRoleTitle,
+        showLowerThird: true,
+        directorPrompt: payload.directorPrompt || projectRef.current.directorPrompt,
+        script: payload.script || projectRef.current.script,
+      })
+    );
+    setStatusMessage(`Cast "${payload.avatarName}" (${payload.companyRoleTitle || payload.worldName}) with human-like voice & actions!`);
+  };
+
   useEffect(() => {
     const syncQueue = () => {
       setCampaignQueue(loadAutopilotCampaignQueue());
       setMayaConvos(loadAllMayaConversationsForAutopilot());
       setClientBrands(loadClientBrandProfiles());
+      setWorldsState(loadMayaWorldsState());
+    };
+    const onWorldsEv = (e) => {
+      if (e?.detail && typeof e.detail === 'object') setWorldsState(e.detail);
+      else setWorldsState(loadMayaWorldsState());
     };
     let bc = null;
+    let wbc = null;
     try {
       if (typeof BroadcastChannel !== 'undefined') {
         bc = new BroadcastChannel(AUTOPILOT_SYNC_CHANNEL);
-        bc.onmessage = syncQueue;
+        bc.onmessage = (ev) => {
+          syncQueue();
+          if (ev?.data?.type === 'autopilot:world-cast-staged' && ev.data.payload) {
+            applyWorldCastToStudio(ev.data.payload);
+          }
+        };
+        wbc = new BroadcastChannel(MAYA_WORLDS_SYNC_CHANNEL);
+        wbc.onmessage = () => setWorldsState(loadMayaWorldsState());
       }
     } catch {
       // ignore BroadcastChannel errors
     }
     window.addEventListener('storage', syncQueue);
+    window.addEventListener(MAYA_WORLDS_CHANGE_EVENT, onWorldsEv);
     return () => {
       window.removeEventListener('storage', syncQueue);
+      window.removeEventListener(MAYA_WORLDS_CHANGE_EVENT, onWorldsEv);
       try {
         bc?.close();
+        wbc?.close();
       } catch {}
     };
   }, []);
 
   useEffect(() => {
-    if (peekAutopilotPendingClip()) {
-      const staged = consumeAutopilotPendingClip();
-      if (staged?.project) {
-        const merged = createClipProject(staged.project);
-        updateProject(merged);
-        if (staged.roleId) setRoleId(staged.roleId);
-        if (staged.channelId) setChannelId(staged.channelId);
-        if (staged.project.avatarUrl) setAvatarUrl(staged.project.avatarUrl);
-        setStatusMessage(`Loaded "${merged.title}" from Clip Studio handoff.`);
-      }
+    if (initWorldCast?.avatarUrl) {
+      saveSelectedAvatar(initWorldCast.avatarUrl);
     }
     setCampaignQueue(loadAutopilotCampaignQueue());
   }, []);
@@ -456,9 +604,11 @@ export default function AutopilotAvatarStudioPage() {
       const targetVoice =
         MAYA_VOICES.find((v) => v.id === project.voiceName)?.id || preset?.defaultVoice || 'Aoede';
 
+      const worldVoiceHint = activeWorldCast?.voiceStylePrompt || '';
+      const actionPresetHint = getHumanActionPresetById(humanActionPresetId).voiceDeliveryHint;
       await sharedMayaVoicePlayer.speak(clean, {
         voiceName: targetVoice,
-        voiceStylePrompt: `${preset?.voiceStylePrompt || ''} ${activeRole.voiceStylePrompt} ${getToneVoiceStylePrompt(scriptTone)} ${CONVERSATIONAL_VOICE_STYLE_PROMPT}`.trim(),
+        voiceStylePrompt: `${preset?.voiceStylePrompt || ''} ${worldVoiceHint} ${actionPresetHint} ${activeRole.voiceStylePrompt} ${getToneVoiceStylePrompt(scriptTone)} ${CONVERSATIONAL_VOICE_STYLE_PROMPT}`.trim(),
         gender: preset?.gender || 'female',
         lang: 'en-US',
         allowBrowserFallback: true,
@@ -581,15 +731,29 @@ export default function AutopilotAvatarStudioPage() {
                 Autopilot × Maya Video Engine
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-[10px] font-mono text-cyan-200">
-                10 AI Talent Roles • 64+ Scenario Scripts • 12 Channels
+                {AVATAR_TALENT_ROLES.length} Human Roles • {allWorldPeople.length} Maya Worlds Cast • 64+ Scripts • 12 Channels
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              AI Avatar Marketing, UGC, Spokesperson &amp; Celebration Studio
+              AI Avatar Marketing, UGC, Founder, Employee &amp; Maya Worlds Studio
             </h1>
             <p className="text-xs text-slate-300">{statusMessage}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="autopilot-open-content-studio-btn"
+              onClick={() => setShowContentStudioModal(true)}
+              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-600 hover:brightness-110 text-xs font-extrabold text-white flex items-center gap-1.5 cursor-pointer shadow-lg"
+            >
+              <Sparkles className="w-4 h-4" /> Maya Content Studio ({mayaConvos.length})
+            </button>
+            <a
+              href="/maya/index.html?openWorlds=1"
+              className="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-xs font-bold text-cyan-100 flex items-center gap-1.5"
+            >
+              <Globe className="w-4 h-4" /> Maya Worlds ({allWorldPeople.length})
+            </a>
             <button
               type="button"
               onClick={() => setShowLibraryDrawer(true)}
@@ -719,6 +883,214 @@ export default function AutopilotAvatarStudioPage() {
                 Save &amp; Unlock
               </button>
             </form>
+          )}
+        </div>
+
+        {/* Specific Company Role & Human-Like Delivery Bar */}
+        <div
+          data-testid="autopilot-human-role-bar"
+          className="rounded-2xl bg-slate-900/85 border border-violet-500/35 p-3.5 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end"
+        >
+          {/* Plain-English Video Presenter Builder */}
+          <div className="md:col-span-12 rounded-xl border border-cyan-400/35 bg-gradient-to-r from-cyan-950/60 via-slate-950/80 to-violet-950/60 p-2.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold uppercase text-cyan-200">
+              <span className="flex items-center gap-1.5">
+                <Wand2 className="w-3.5 h-3.5 text-cyan-300" /> Describe Your Video Presenter in Plain English
+              </span>
+              <div className="flex flex-wrap gap-1 normal-case">
+                {[
+                  { label: 'Candid UGC Creator', prompt: 'Energetic UGC creator talking like a best friend with quick handheld hooks, zero salesy vibe' },
+                  { label: 'Startup Founder', prompt: 'Direct, passionate startup founder sharing an honest launch story with measured poise and zero jargon' },
+                  { label: 'Friendly Engineer', prompt: 'Clear, approachable company software engineer explaining a feature in simple everyday English' },
+                  { label: 'Warm Best Friend', prompt: 'Warm, funny everyday friend giving a genuine candid recommendation with relaxed pacing' },
+                ].map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={() => setNlPresenterInput(chip.prompt)}
+                    className="px-2 py-0.5 rounded-full bg-white/10 hover:bg-cyan-500/25 text-[9px] text-slate-200 cursor-pointer"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                data-testid="autopilot-nl-presenter-input"
+                value={nlPresenterInput}
+                onChange={(e) => setNlPresenterInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    document.getElementById('autopilot-nl-cast-submit')?.click();
+                  }
+                }}
+                placeholder="e.g. Energetic 26yo UGC creator for PeakCoffee talking like a best friend with quick handheld hooks..."
+                className="flex-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              />
+              <button
+                id="autopilot-nl-cast-submit"
+                type="button"
+                data-testid="autopilot-nl-cast-btn"
+                disabled={nlPresenterBusy || !nlPresenterInput.trim()}
+                onClick={async () => {
+                  const clean = nlPresenterInput.trim();
+                  if (!clean) return;
+                  setNlPresenterBusy(true);
+                  try {
+                    const res = await architectPersonalityWithAI({
+                      mode: nlBuiltPerson ? 'refine' : 'create',
+                      description: clean,
+                      existingPerson: nlBuiltPerson || null,
+                      defaultCompany: companyNameInput || projectRef.current.brandName,
+                    });
+                    if (res?.person) {
+                      setNlBuiltPerson(res.person);
+                      const cast = buildAutopilotCastPayloadFromWorldPerson(res.person, {
+                        id: 'autopilot_nl',
+                        name: 'Autopilot NL Cast',
+                      });
+                      applyWorldCastToStudio(cast);
+                      setNlPresenterSummary(res.diffSummary || ['Configured presenter']);
+                      setNlPresenterInput('');
+                    }
+                  } finally {
+                    setNlPresenterBusy(false);
+                  }
+                }}
+                className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-cyan-400 to-violet-500 hover:brightness-110 disabled:opacity-50 text-slate-950 text-xs font-extrabold whitespace-nowrap cursor-pointer"
+              >
+                {nlPresenterBusy ? 'Casting…' : '✨ Cast & Configure'}
+              </button>
+              {nlBuiltPerson && (
+                <button
+                  type="button"
+                  data-testid="autopilot-save-to-worlds-btn"
+                  onClick={() => {
+                    const targetWorldId = worldsState?.worlds?.[0]?.id;
+                    if (!targetWorldId) return;
+                    const updated = saveMayaWorldsState(
+                      addPersonToWorld(worldsState, targetWorldId, nlBuiltPerson)
+                    );
+                    setWorldsState(updated);
+                    setStatusMessage(`Saved "${nlBuiltPerson.name}" to Maya Worlds — now callable anytime inside Maya!`);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-200 text-xs font-bold whitespace-nowrap cursor-pointer"
+                >
+                  💾 Save to Maya Worlds
+                </button>
+              )}
+            </div>
+            {nlPresenterSummary && (
+              <div className="text-[10px] text-emerald-300 font-semibold">
+                ✓ {nlPresenterSummary.join(' • ')}
+              </div>
+            )}
+          </div>
+
+          <div className="md:col-span-3">
+            <label className="text-[10px] font-mono uppercase text-violet-300 block mb-1">Company / Brand Represented</label>
+            <input
+              type="text"
+              value={companyNameInput}
+              onChange={(e) => {
+                const v = e.target.value;
+                setCompanyNameInput(v);
+                updateProject({
+                  ...projectRef.current,
+                  lowerThirdSubtitle: [companyRoleTitleInput, v].filter(Boolean).join(' • '),
+                  showLowerThird: true,
+                });
+              }}
+              placeholder="Any company name"
+              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+            />
+          </div>
+          <div className="md:col-span-3">
+            <label className="text-[10px] font-mono uppercase text-violet-300 block mb-1">Specific Role / Job Title</label>
+            <input
+              type="text"
+              value={companyRoleTitleInput}
+              onChange={(e) => {
+                const v = e.target.value;
+                setCompanyRoleTitleInput(v);
+                updateProject({
+                  ...projectRef.current,
+                  lowerThirdSubtitle: [v, companyNameInput].filter(Boolean).join(' • '),
+                  showLowerThird: true,
+                });
+              }}
+              placeholder="e.g. Head of Product, Founder, Friend"
+              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+            />
+          </div>
+          <div className="md:col-span-4">
+            <label className="text-[10px] font-mono uppercase text-cyan-300 block mb-1">Human-Like Action &amp; Expression Style</label>
+            <select
+              data-testid="autopilot-human-action-select"
+              value={humanActionPresetId}
+              onChange={(e) => {
+                const preset = getHumanActionPresetById(e.target.value);
+                setHumanActionPresetId(preset.id);
+                setEmotion(preset.defaultExpression);
+                setGesture(preset.defaultPose);
+                updateProject({ ...projectRef.current, directorPrompt: preset.directorPrompt });
+                setStatusMessage(`Applied "${preset.label}" human-like choreography & voice delivery.`);
+              }}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+            >
+              {HUMAN_ACTION_CHOREOGRAPHY_PRESETS.map((hp) => (
+                <option key={hp.id} value={hp.id}>
+                  {hp.emoji} {hp.label} — {hp.description.slice(0, 44)}...
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="md:col-span-2">
+            <button
+              type="button"
+              onClick={async () => {
+                const clean = stripScriptActionTags(projectRef.current.script || '');
+                if (!clean) return;
+                const hp = getHumanActionPresetById(humanActionPresetId);
+                setEmotion(hp.defaultExpression);
+                setGesture(hp.defaultPose);
+                setIsSpeaking(true);
+                try {
+                  await sharedMayaVoicePlayer.speak(clean, {
+                    voiceName: projectRef.current.voiceName || activePreset?.defaultVoice || 'Aoede',
+                    voiceStylePrompt: `${activeWorldCast?.voiceStylePrompt || activePreset?.voiceStylePrompt || ''} ${hp.voiceDeliveryHint}`.trim(),
+                    gender: activePreset?.gender || 'female',
+                    allowBrowserFallback: true,
+                    fastStart: true,
+                    onAnalyser: setAudioAnalyser,
+                    onEnd: () => setIsSpeaking(false),
+                    onError: () => setIsSpeaking(false),
+                  });
+                } finally {
+                  setIsSpeaking(false);
+                }
+              }}
+              className="w-full py-1.5 px-3 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-200 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5" /> Rehearse Live
+            </button>
+          </div>
+          {activeWorldCast && (
+            <div className="md:col-span-12 flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10 text-[11px]">
+              <span className="text-emerald-200 font-semibold">
+                🌍 Active Maya World Cast: <strong>{activeWorldCast.avatarName}</strong> ({activeWorldCast.worldName}) — Psychology: {activeWorldCast.psychologySummary}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveWorldCast(null)}
+                className="text-slate-400 hover:text-white underline cursor-pointer"
+              >
+                Clear World Cast
+              </button>
+            </div>
           )}
         </div>
 
@@ -874,7 +1246,8 @@ export default function AutopilotAvatarStudioPage() {
                 <div className="flex flex-wrap gap-1">
                   {[
                     { id: 'all', label: `All (${MAYA_AVATAR_PRESETS.length})` },
-                    { id: 'lifestyle', label: `Lifestyle & Sports (${MAYA_AVATAR_PRESETS.filter((p) => p.category === 'lifestyle').length})` },
+                    { id: 'worlds', label: `🌍 Maya Worlds (${allWorldPeople.length})` },
+                    { id: 'lifestyle', label: `Lifestyle & Everyday (${MAYA_AVATAR_PRESETS.filter((p) => p.category === 'lifestyle').length})` },
                     { id: 'pro', label: `Executives (${MAYA_AVATAR_PRESETS.filter((p) => p.category === 'professional' || p.enterpriseRecommended).length})` },
                     { id: 'creative', label: `Creative & AI (${MAYA_AVATAR_PRESETS.filter((p) => p.category !== 'lifestyle' && p.category !== 'professional' && !p.enterpriseRecommended).length})` },
                   ].map((ct) => (
@@ -884,7 +1257,9 @@ export default function AutopilotAvatarStudioPage() {
                       onClick={() => setTalentCategory(ct.id)}
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer ${
                         talentCategory === ct.id
-                          ? ct.id === 'lifestyle'
+                          ? ct.id === 'worlds'
+                            ? 'bg-violet-500 text-white border-violet-300'
+                            : ct.id === 'lifestyle'
                             ? 'bg-emerald-400 text-slate-950 border-emerald-200'
                             : 'bg-cyan-500 text-slate-950 border-cyan-300'
                           : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-cyan-400/40'
@@ -894,41 +1269,73 @@ export default function AutopilotAvatarStudioPage() {
                     </button>
                   ))}
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto pr-1">
-                  {MAYA_AVATAR_PRESETS.filter((p) => {
-                    const isPro = p.category === 'professional' || p.enterpriseRecommended;
-                    if (talentCategory === 'all') return true;
-                    if (talentCategory === 'lifestyle') return p.category === 'lifestyle';
-                    if (talentCategory === 'pro') return isPro;
-                    return !isPro && p.category !== 'lifestyle';
-                  }).map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => handleSelectAvatar(p.id)}
-                      className={`p-2 rounded-xl border text-left transition cursor-pointer ${
-                        avatarUrl === p.id
-                          ? 'bg-cyan-500/20 border-cyan-400 text-white'
-                          : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
-                      }`}
-                    >
-                      <div className="text-[11px] font-bold truncate">{p.name.split('—')[0].trim()}</div>
-                      <div className="text-[9px] text-cyan-300/80 truncate">{p.badge || p.subtitle}</div>
-                    </button>
-                  ))}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-52 overflow-y-auto pr-1">
+                  {talentCategory === 'worlds'
+                    ? allWorldPeople.map((wp) => (
+                        <button
+                          key={wp.id}
+                          type="button"
+                          onClick={() =>
+                            applyWorldCastToStudio(
+                              buildAutopilotCastPayloadFromWorldPerson(wp, { id: wp.worldId, name: wp.worldName })
+                            )
+                          }
+                          className={`p-1.5 rounded-xl border text-left transition cursor-pointer flex items-center gap-1.5 ${
+                            activeWorldCast?.personId === wp.id
+                              ? 'bg-violet-500/25 border-violet-400 text-white'
+                              : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-violet-400/50'
+                          }`}
+                        >
+                          <div className="w-8 h-8 rounded-lg overflow-hidden bg-slate-800 shrink-0">
+                            {wp.thumbnailUrl && <img src={wp.thumbnailUrl} alt={wp.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-bold truncate">{wp.name}</div>
+                            <div className="text-[9px] text-violet-300 truncate">{wp.roleTitle}</div>
+                          </div>
+                        </button>
+                      ))
+                    : MAYA_AVATAR_PRESETS.filter((p) => {
+                        const isPro = p.category === 'professional' || p.enterpriseRecommended;
+                        if (talentCategory === 'all') return true;
+                        if (talentCategory === 'lifestyle') return p.category === 'lifestyle';
+                        if (talentCategory === 'pro') return isPro;
+                        return !isPro && p.category !== 'lifestyle';
+                      }).map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => handleSelectAvatar(p.id)}
+                          className={`p-1.5 rounded-xl border text-left transition cursor-pointer flex items-center gap-1.5 ${
+                            avatarUrl === p.id
+                              ? 'bg-cyan-500/20 border-cyan-400 text-white'
+                              : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
+                          }`}
+                        >
+                          <div className="w-8 h-8 rounded-lg overflow-hidden bg-slate-800 shrink-0">
+                            {p.thumbnailUrl && <img src={p.thumbnailUrl} alt={p.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-bold truncate">{p.name.split('—')[0].trim()}</div>
+                            <div className="text-[9px] text-cyan-300/80 truncate">{p.badge || p.subtitle}</div>
+                          </div>
+                        </button>
+                      ))}
                 </div>
               </div>
 
               {showWardrobeStudio && (
                 <div className="rounded-xl bg-slate-950/90 border border-cyan-400/35 p-3">
-                  <MayaWardrobeCustomizerPanel
-                    value={avatarCustomization}
-                    defaultProfile={activePreset?.defaultCustomization}
-                    onChange={(nextCust) => {
-                      setAvatarCustomization(nextCust);
-                      saveAvatarCustomizationForId(avatarUrl, nextCust);
-                    }}
-                  />
+                  <Suspense fallback={<div className="p-4 text-center text-xs text-cyan-200">Loading wardrobe…</div>}>
+                    <MayaWardrobeCustomizerPanel
+                      value={avatarCustomization}
+                      defaultProfile={activePreset?.defaultCustomization}
+                      onChange={(nextCust) => {
+                        setAvatarCustomization(nextCust);
+                        saveAvatarCustomizationForId(avatarUrl, nextCust);
+                      }}
+                    />
+                  </Suspense>
                 </div>
               )}
             </div>
@@ -1857,76 +2264,132 @@ export default function AutopilotAvatarStudioPage() {
         </div>
       </main>
 
-      <MayaClipScriptLibraryDrawer
-        isOpen={showLibraryDrawer}
-        onClose={() => setShowLibraryDrawer(false)}
-        initialRoleId={roleId}
-        initialChannelId={channelId}
-        initialGlobalTone={scriptTone}
-        initialMergeVars={{
-          brand: project.brandName || 'sentAIent',
-          recipient: project.recipientName || '',
-          sender: project.senderName,
-          cta: project.ctaBannerText || '',
-        }}
-        onSelectTemplate={(payload) => {
-          handleSelectRole(payload.roleId);
-          handleSelectChannel(payload.channelId);
-          const selectedTone = payload.toneId || 'original';
-          baseScriptRef.current = payload.baseHydratedScript || payload.hydratedScript;
-          const compiled = compileDirectorPromptToStoryboard(
-            payload.directorPrompt,
-            payload.hydratedScript,
-            {
-              ...projectRef.current,
-              title: payload.template.title,
-              avatarRole: payload.roleId,
-              channelId: payload.channelId,
-              templateId: payload.template.id,
-              baseScript: baseScriptRef.current,
-              scriptTone: selectedTone,
-              aspectRatio: getChannelProfileById(payload.channelId).aspectRatio,
-              brandName: payload.mergeVars.brand || 'sentAIent',
-              recipientName: payload.mergeVars.recipient || undefined,
-              lowerThirdTitle: projectRef.current.avatarName,
-              lowerThirdSubtitle: getTalentRoleById(payload.roleId).lowerThirdPrefix,
-              showLowerThird: true,
-              ctaBannerText: payload.cta,
-              showCtaBanner: Boolean(payload.cta),
-            },
-            selectedTone
-          );
-          updateProject(compiled.project);
-          setScriptTone(selectedTone);
-          setPromptTone(selectedTone);
-          setShowLibraryDrawer(false);
-          setStatusMessage(`Loaded "${payload.template.title}" (${getScriptToneById(selectedTone).shortLabel}) — ready to Speak & Record or Queue!`);
-        }}
-      />
+      {showLibraryDrawer && (
+        <Suspense fallback={null}>
+          <MayaClipScriptLibraryDrawer
+            isOpen={showLibraryDrawer}
+            onClose={() => setShowLibraryDrawer(false)}
+            initialRoleId={roleId}
+            initialChannelId={channelId}
+            initialGlobalTone={scriptTone}
+            initialMergeVars={{
+              brand: project.brandName || 'sentAIent',
+              recipient: project.recipientName || '',
+              sender: project.senderName,
+              cta: project.ctaBannerText || '',
+            }}
+            onSelectTemplate={(payload) => {
+              handleSelectRole(payload.roleId);
+              handleSelectChannel(payload.channelId);
+              const selectedTone = payload.toneId || 'original';
+              baseScriptRef.current = payload.baseHydratedScript || payload.hydratedScript;
+              const compiled = compileDirectorPromptToStoryboard(
+                payload.directorPrompt,
+                payload.hydratedScript,
+                {
+                  ...projectRef.current,
+                  title: payload.template.title,
+                  avatarRole: payload.roleId,
+                  channelId: payload.channelId,
+                  templateId: payload.template.id,
+                  baseScript: baseScriptRef.current,
+                  scriptTone: selectedTone,
+                  aspectRatio: getChannelProfileById(payload.channelId).aspectRatio,
+                  brandName: payload.mergeVars.brand || 'sentAIent',
+                  recipientName: payload.mergeVars.recipient || undefined,
+                  lowerThirdTitle: projectRef.current.avatarName,
+                  lowerThirdSubtitle: getTalentRoleById(payload.roleId).lowerThirdPrefix,
+                  showLowerThird: true,
+                  ctaBannerText: payload.cta,
+                  showCtaBanner: Boolean(payload.cta),
+                },
+                selectedTone
+              );
+              updateProject(compiled.project);
+              setScriptTone(selectedTone);
+              setPromptTone(selectedTone);
+              setShowLibraryDrawer(false);
+              setStatusMessage(`Loaded "${payload.template.title}" (${getScriptToneById(selectedTone).shortLabel}) — ready to Speak & Record or Queue!`);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <MayaClipStudioModal
-        isOpen={showCapCutModal}
-        onClose={() => setShowCapCutModal(false)}
-        canUseClipStudio={true}
-        userTier={passport?.tier || 'Enterprise'}
-        project={project}
-        onChangeProject={updateProject}
-        rawVideoUrl={rawVideoUrl}
-        rawVideoBlob={rawVideoBlob}
-        isRecordingLive={isRecording}
-        recordingElapsedSec={recordingSec}
-        onStartLiveRecord={startCapture}
-        onStopLiveRecord={stopCapture}
-        onSpeakScriptAndRecord={async (txt, acts, opt) => {
-          updateProject({ ...projectRef.current, script: txt, actions: acts || projectRef.current.actions });
-          if (opt?.instantVoice !== undefined) setInstantVoice(opt.instantVoice);
-          await handleSpeakAndRecord();
-          setShowCapCutModal(true);
-        }}
-        onTriggerExpression={(ex) => setEmotion(ex)}
-        onTriggerMovement={(mv) => setGesture(mv)}
-        defaultScript={project.script}
-      />
+      {showCapCutModal && (
+        <Suspense fallback={null}>
+          <MayaClipStudioModal
+            isOpen={showCapCutModal}
+            onClose={() => setShowCapCutModal(false)}
+            canUseClipStudio={true}
+            userTier={passport?.tier || 'Enterprise'}
+            project={project}
+            onChangeProject={updateProject}
+            rawVideoUrl={rawVideoUrl}
+            rawVideoBlob={rawVideoBlob}
+            isRecordingLive={isRecording}
+            recordingElapsedSec={recordingSec}
+            onStartLiveRecord={startCapture}
+            onStopLiveRecord={stopCapture}
+            onSpeakScriptAndRecord={async (txt, acts, opt) => {
+              updateProject({ ...projectRef.current, script: txt, actions: acts || projectRef.current.actions });
+              if (opt?.instantVoice !== undefined) setInstantVoice(opt.instantVoice);
+              await handleSpeakAndRecord();
+              setShowCapCutModal(true);
+            }}
+            onTriggerExpression={(ex) => setEmotion(ex)}
+            onTriggerMovement={(mv) => setGesture(mv)}
+            defaultScript={project.script}
+          />
+        </Suspense>
+      )}
+
+      {showContentStudioModal && (
+        <div
+          data-testid="autopilot-content-studio-modal"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+        >
+          <div className="w-full max-w-6xl max-h-[90vh] rounded-2xl bg-slate-950 border border-violet-400/45 shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-4 py-3 border-b border-white/10 bg-slate-900 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-white">
+                <Sparkles className="w-4 h-4 text-violet-300" />
+                Maya Content Studio — Auto-Edit Conversations &amp; Cast Any World Avatar
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowContentStudioModal(false)}
+                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 cursor-pointer"
+                aria-label="Close Maya Content Studio"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto p-3">
+              <Suspense fallback={<div className="p-8 text-center text-xs text-cyan-200">Loading Maya Content Studio…</div>}>
+                <MayaConvoVideoStudio
+                  conversations={mayaConvos}
+                  selectedConvId={selectedImportConvId || mayaConvos[0]?.id || ''}
+                  onSelectConvId={setSelectedImportConvId}
+                  brandName={project.brandName || 'sentAIent'}
+                  avatarUrl={avatarUrl}
+                  avatarCustomization={avatarCustomization}
+                  onChangeAvatarUrl={handleSelectAvatar}
+                  onChangeAvatarCustomization={(nextCust) => {
+                    setAvatarCustomization(nextCust);
+                    saveAvatarCustomizationForId(avatarUrl, nextCust);
+                  }}
+                  onTriggerExpression={(ex) => setEmotion(ex)}
+                  onTriggerMovement={(mv) => setGesture(mv)}
+                  onOpenInCapCutTimeline={(proj) => {
+                    updateProject(proj);
+                    setShowContentStudioModal(false);
+                    setShowCapCutModal(true);
+                  }}
+                />
+              </Suspense>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

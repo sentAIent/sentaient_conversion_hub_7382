@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { getServiceSupabase } from '@/lib/supabase/serviceClient';
 import {
   evaluateModelPromotionGates,
@@ -54,12 +56,15 @@ import {
 } from './adminComparisonLedgerEngine';
 import {
   applyVerifiedWeek15CompletedScores,
+  applyVerifiedWeek15MnfActual,
   buildWeek15MultiModelState,
   gradeWeek15MultiModelGame,
   Week15MultiModelState,
 } from './week15MultiModelEngine';
 import {
   AutonomousWeekSlate,
+  buildVerifiedWeek16SettledSlate,
+  buildVerifiedWeek17LiveSlate,
   buildWeeklyAutomationScheduleSummary,
   fetchLiveEspnWeekScoreboard,
   formulateAutonomousWeekSlate,
@@ -190,8 +195,13 @@ function createInitialState(): QuantLedgerRuntimeState {
   applyVerifiedWeek14MnfActual(adminComparisonState);
 
   const week15MultiModelState = buildWeek15MultiModelState();
-  // Settle the 15 verified completed Week 15 games (Dec 17–20); MNF NE @ KC stays SCHEDULED
+  // Settle all 16 completed Week 15 games (Dec 17–21, including MNF NE 23 – KC 20)
   applyVerifiedWeek15CompletedScores(week15MultiModelState);
+  applyVerifiedWeek15MnfActual(week15MultiModelState);
+
+  // Settle all 16 verified Week 16 games (Dec 24–28) & formulate live Week 17 slate (Dec 31 – Jan 4)
+  const week16SettledSlate = buildVerifiedWeek16SettledSlate(championModel.version);
+  const week17LiveSlate = buildVerifiedWeek17LiveSlate(championModel.version);
 
   const activeCalendar = resolveCurrentNflWeek();
   const initialWeek15Diagnostic = runWeeklyModelDiagnostics({
@@ -204,6 +214,23 @@ function createInitialState(): QuantLedgerRuntimeState {
     historicalGradedBets: adminComparisonState.v2Snapshot.scorecard.totalBetsGraded,
     historicalCompletedGames: adminComparisonState.v2Snapshot.scorecard.gradedGamesCount,
   });
+  const initialWeek16Diagnostic = runWeeklyModelDiagnostics({
+    season: 2026,
+    week: 16,
+    displayWeekLabel: 'Week 16',
+    modelVersion: championModel.version,
+    baseWeights: shadowChallenger.weights,
+    autonomousSlate: week16SettledSlate,
+    historicalGradedBets:
+      adminComparisonState.v2Snapshot.scorecard.totalBetsGraded +
+      initialWeek15Diagnostic.marketBreakdown.v3.reduce((s, m) => s + m.activeBets, 0),
+    historicalCompletedGames:
+      adminComparisonState.v2Snapshot.scorecard.gradedGamesCount +
+      week15MultiModelState.summaryByModel.v3.scorecard.gradedGamesCount,
+  });
+
+  // Apply latest Week 16 bounded diagnostic updates to Shadow Challenger ONLY (never Champion)
+  shadowChallenger.weights = { ...initialWeek16Diagnostic.proposedShadowWeights };
 
   return {
     schedule,
@@ -222,9 +249,12 @@ function createInitialState(): QuantLedgerRuntimeState {
     preKickoffRefreshLogs,
     adminComparisonState,
     week15MultiModelState,
-    autonomousWeeklySlates: {},
+    autonomousWeeklySlates: {
+      [week16SettledSlate.slateKey]: week16SettledSlate,
+      [week17LiveSlate.slateKey]: week17LiveSlate,
+    },
     autopilotRuns: [],
-    weeklyDiagnosticReports: [initialWeek15Diagnostic],
+    weeklyDiagnosticReports: [initialWeek16Diagnostic, initialWeek15Diagnostic],
     activeCalendar,
     discrepancyReports: [],
     userNotifications: [],
@@ -765,6 +795,26 @@ export function gradeWeek15GameAcrossModels(input: {
   return store.week15MultiModelState;
 }
 
+export interface ExternalAutopilotDeltaSummary {
+  runId: string;
+  mode: string;
+  generatedAtIso: string;
+  season: number;
+  week: number;
+  sealedPreGameHash: string;
+  deltaCounts: {
+    injuryAndRoster: number;
+    vegasLines: number;
+    fantasyPlatforms: number;
+    internalProjections: number;
+  };
+  previousWeekFinalGames: number;
+  previousWeekTotalGames: number;
+  rosterIntegrityPassed: boolean;
+  rosterDriftCount: number;
+  summary: string;
+}
+
 export interface WeeklyAutopilotStatus {
   calendar: NflCalendarContext;
   week15Progress: {
@@ -790,12 +840,86 @@ export interface WeeklyAutopilotStatus {
   }>;
   recentRuns: WeeklyAutopilotRunRecord[];
   latestDiagnostic: WeeklyModelDiagnosticReport | null;
+  latestDeltaSummary: ExternalAutopilotDeltaSummary | null;
   scheduleSummary: ReturnType<typeof buildWeeklyAutomationScheduleSummary>;
+}
+
+function loadExternalAutopilotSnapshot(): ExternalAutopilotDeltaSummary | null {
+  try {
+    const candidates = [
+      path.join(process.cwd(), 'data', 'weekly-autopilot-snapshot.json'),
+      path.join(process.cwd(), 'fantasy-quant', 'data', 'weekly-autopilot-snapshot.json'),
+    ];
+    const snapshotFile = candidates.find((p) => fs.existsSync(p));
+    if (!snapshotFile) return null;
+    const raw = fs.readFileSync(snapshotFile, 'utf8');
+    const parsed = JSON.parse(raw) as {
+      runId?: string;
+      mode?: string;
+      generatedAtIso?: string;
+      calendar?: { season?: number; week?: number };
+      sealedPreGameHash?: string;
+      deltaCounts?: {
+        injuryAndRoster?: number;
+        vegasLines?: number;
+        fantasyPlatforms?: number;
+        internalProjections?: number;
+      };
+      previousWeekSettlement?: {
+        finalGames?: number;
+        totalTrackedGames?: number;
+      };
+      rosterIntegrity?: {
+        passed?: boolean;
+        driftCount?: number;
+      };
+      summary?: string;
+    };
+    if (!parsed || typeof parsed !== 'object' || !parsed.runId || !parsed.generatedAtIso) {
+      return null;
+    }
+    return {
+      runId: parsed.runId,
+      mode: parsed.mode || 'daily_delta_refresh',
+      generatedAtIso: parsed.generatedAtIso,
+      season: parsed.calendar?.season ?? resolveCurrentNflWeek().season,
+      week: parsed.calendar?.week ?? resolveCurrentNflWeek().week,
+      sealedPreGameHash: parsed.sealedPreGameHash || '',
+      deltaCounts: {
+        injuryAndRoster: parsed.deltaCounts?.injuryAndRoster ?? 0,
+        vegasLines: parsed.deltaCounts?.vegasLines ?? 0,
+        fantasyPlatforms: parsed.deltaCounts?.fantasyPlatforms ?? 0,
+        internalProjections: parsed.deltaCounts?.internalProjections ?? 0,
+      },
+      previousWeekFinalGames: parsed.previousWeekSettlement?.finalGames ?? 0,
+      previousWeekTotalGames: parsed.previousWeekSettlement?.totalTrackedGames ?? 0,
+      rosterIntegrityPassed: parsed.rosterIntegrity?.passed ?? true,
+      rosterDriftCount: parsed.rosterIntegrity?.driftCount ?? 0,
+      summary: parsed.summary || '',
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function getWeeklyDiagnosticReports(): WeeklyModelDiagnosticReport[] {
   const store = getQuantLedgerStore();
   return store.weeklyDiagnosticReports || [];
+}
+
+export function getAutonomousWeekSlate(
+  season: number,
+  week: number
+): AutonomousWeekSlate | null {
+  const store = getQuantLedgerStore();
+  return store.autonomousWeeklySlates?.[`${season}_W${week}`] || null;
+}
+
+export function getAllAutonomousWeekSlates(): AutonomousWeekSlate[] {
+  const store = getQuantLedgerStore();
+  return Object.values(store.autonomousWeeklySlates || {}).sort(
+    (a, b) => b.season - a.season || b.week - a.week
+  );
 }
 
 export function generateAndRecordWeeklyDiagnostic(options?: {
@@ -931,6 +1055,7 @@ export function getWeeklyAutopilotStatus(nowIso?: string): WeeklyAutopilotStatus
     autonomousSlates,
     recentRuns: (store.autopilotRuns || []).slice(0, 12),
     latestDiagnostic: (store.weeklyDiagnosticReports || [])[0] || null,
+    latestDeltaSummary: loadExternalAutopilotSnapshot(),
     scheduleSummary: buildWeeklyAutomationScheduleSummary(nowIso),
   };
 }

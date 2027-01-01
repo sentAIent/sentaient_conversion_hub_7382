@@ -252,7 +252,7 @@ export const MAYA_CONNECTION_BUNDLES: MayaConnectionBundle[] = [
   { id: 'bundle_wealth_investing', icon: '📈', title: 'Wealth & Investing Pulse', description: 'Connect Plaid Investments, Charles Schwab, Fidelity, Chase, and American Express in 1 click (Sandbox Preview ready to upgrade to Live anytime).', appIds: ['plaid_investments', 'charles_schwab', 'fidelity_investments', 'chase_bank', 'american_express'] },
   { id: 'bundle_executive_day', icon: '🗓️', title: 'Executive Calendar & Inbox', description: 'Unify Google Calendar, Gmail, Slack, Notion, and Google Drive for daily morning dossiers and meeting prep.', appIds: ['google_calendar', 'gmail', 'slack', 'notion', 'google_drive'] },
   { id: 'bundle_founder_finance', icon: '🏦', title: 'Founder Treasury & Ops', description: 'Link Plaid Bank Link, Mercury, Stripe, QuickBooks/Xero, HubSpot, and Linear for complete operating clarity.', appIds: ['plaid_banking', 'mercury_banking', 'stripe_billing', 'quickbooks_xero', 'hubspot', 'linear'] },
-  { id: 'bundle_muse_wellness', icon: '💓', title: 'Daily Muse & Wellness', description: 'Combine Oura Ring, Apple Health, Apple Calendar, Todoist, and Spotify so Maya paces habits to your recovery.', appIds: ['oura_ring', 'apple_health', 'apple_calendar', 'todoist', 'spotify'] },
+  { id: 'bundle_flow_wellness', icon: '💓', title: 'Daily Flow & Wellness', description: 'Combine Oura Ring, Apple Health, Apple Calendar, Todoist, and Spotify so Maya paces habits to your recovery.', appIds: ['oura_ring', 'apple_health', 'apple_calendar', 'todoist', 'spotify'] },
 ];
 
 const LEGACY_ID_MAP: Record<string, string> = {

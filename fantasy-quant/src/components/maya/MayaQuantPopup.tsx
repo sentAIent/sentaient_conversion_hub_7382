@@ -52,6 +52,13 @@ export default function MayaQuantPopup() {
   const { tier } = useSubscription();
   const [serverAccessTier, setServerAccessTier] = useState<'basic' | 'premium' | 'admin' | null>(null);
   const [week15Players, setWeek15Players] = useState<PlayerDirectoryEntry[]>([]);
+  const [liveWireSummary, setLiveWireSummary] = useState<{
+    displayWeekLabel: string;
+    generatedAtIso: string;
+    avatarsCount: number;
+    topAlertHeadline: string;
+    topAlertTeam: string;
+  } | null>(null);
   const isEntitled =
     serverAccessTier === 'admin' ||
     serverAccessTier === 'premium' ||
@@ -116,6 +123,38 @@ export default function MayaQuantPopup() {
       active = false;
     };
   }, [tier]);
+
+  useEffect(() => {
+    if (!isEntitled) return;
+    let active = true;
+    fetch('/api/maya/sports-network/feed?summaryOnly=1', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then(
+        (json: {
+          ok?: boolean;
+          displayWeekLabel?: string;
+          generatedAtIso?: string;
+          avatarsCount?: number;
+          breakingInjuryAlerts?: Array<{ headline?: string; team?: string }>;
+        }) => {
+          if (!active || !json?.ok) return;
+          const top = json.breakingInjuryAlerts?.[0];
+          setLiveWireSummary({
+            displayWeekLabel: json.displayWeekLabel || 'Week 17',
+            generatedAtIso: json.generatedAtIso || new Date().toISOString(),
+            avatarsCount: json.avatarsCount || 12,
+            topAlertHeadline: top?.headline || 'Live injury & matchup wire synced.',
+            topAlertTeam: top?.team || 'NFL',
+          });
+        }
+      )
+      .catch(() => {
+        // Non-blocking fallback
+      });
+    return () => {
+      active = false;
+    };
+  }, [isEntitled]);
 
   useEffect(() => {
     const onToggle = () => {
@@ -487,6 +526,56 @@ export default function MayaQuantPopup() {
                   onReplayLast={() => speakText(lastSpokenText)}
                 />
 
+                {liveWireSummary && (
+                  <div
+                    data-testid="maya-popup-live-wire-strip"
+                    className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-2.5 py-2 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[9px] font-mono">
+                      <span className="font-bold text-emerald-300">
+                        ● {liveWireSummary.avatarsCount}/12 Avatars Synced · {liveWireSummary.displayWeekLabel}
+                      </span>
+                      <span className="text-slate-400">
+                        {new Date(liveWireSummary.generatedAtIso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-slate-200 truncate">
+                      <span className="font-bold text-rose-300 mr-1">[{liveWireSummary.topAlertTeam}]</span>
+                      {liveWireSummary.topAlertHeadline}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void submitPrompt(`Give me the latest ${liveWireSummary.displayWeekLabel} post-game week summary and top snap-share takeaways.`)}
+                        className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[9px] text-cyan-300 hover:border-cyan-400"
+                      >
+                        Week Summary
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void submitPrompt(`Summarize upcoming ${liveWireSummary.displayWeekLabel} game analytics, effective defense ranks, and top FLEX call.`)}
+                        className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[9px] text-cyan-300 hover:border-cyan-400"
+                      >
+                        Upcoming Analytics
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void submitPrompt(`Give me the real-time ${liveWireSummary.displayWeekLabel} injury wire and who benefits most.`)}
+                        className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[9px] text-amber-300 hover:border-amber-400"
+                      >
+                        Injury Wire
+                      </button>
+                      <Link
+                        href="/maya-network"
+                        onClick={() => setIsOpen(false)}
+                        className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] font-bold text-emerald-300 hover:bg-emerald-500/25"
+                      >
+                        Analyze Game / Players →
+                      </Link>
+                    </div>
+                  </div>
+                )}
+
                 {week15Players.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2 pt-0.5">
                     <select
@@ -629,6 +718,18 @@ export default function MayaQuantPopup() {
                     <Send size={14} />
                   </button>
                 </form>
+                <div className="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between">
+                  <span className="text-[10px] font-mono text-slate-500">
+                    Connected to SentAIent Maya
+                  </span>
+                  <Link
+                    href="/maya-network"
+                    onClick={() => setIsOpen(false)}
+                    className="text-[10px] font-mono font-bold text-cyan-400 hover:text-cyan-300"
+                  >
+                    Open Broadcast Studio (12 Analysts · 6 Formats) →
+                  </Link>
+                </div>
               </div>
             </>
           )}

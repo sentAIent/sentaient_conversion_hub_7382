@@ -13,6 +13,7 @@ if (typeof window !== 'undefined') {
     melee: false,
     throwProjectile: false,
     nitro: false,
+    dodge: false,
   };
 }
 
@@ -75,6 +76,7 @@ export function GamepadManager() {
           window.gamepadState.melee = Boolean(buttons[2] && buttons[2].pressed);
           window.gamepadState.throwProjectile = Boolean(buttons[3] && buttons[3].pressed);
           window.gamepadState.nitro = Boolean((buttons[7] && buttons[7].pressed) || (buttons[5] && buttons[5].pressed));
+          window.gamepadState.dodge = Boolean(buttons[4] && buttons[4].pressed);
         } else if (controllerName) {
           setControllerName(null);
         }
@@ -294,6 +296,27 @@ export function GamepadManager() {
               }}
             >
               GRAB
+            </button>
+
+            {/* GTA Unstrap / Brawl Toggle Button */}
+            <button
+              onClick={() => {
+                window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f' }));
+                SoundEngine.triggerHaptic('heavy', 120);
+              }}
+              style={{
+                width: '64px',
+                height: '64px',
+                borderRadius: '32px',
+                background: 'linear-gradient(135deg, #f59e0b, #b45309)',
+                border: '2px solid #fde68a',
+                color: '#fff',
+                fontSize: '10px',
+                fontWeight: 900,
+                cursor: 'pointer'
+              }}
+            >
+              FIGHT
             </button>
           </div>
         </div>

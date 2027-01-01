@@ -6,6 +6,7 @@ import { PUBLISHER_ROOT, REPO_ROOT, loadPublisherEnv } from './env.mjs';
 import {
   DEFAULT_LEDGER_PATH,
   loadPublishLedgerSynced,
+  loadRemoteJsonState,
   savePublishLedgerSynced,
   saveRemoteJsonState,
   makeDedupeKey,
@@ -13,7 +14,13 @@ import {
 import { loadScheduleConfigSynced } from './schedule-config.mjs';
 import { filterTargetsBySafeCeilings } from './platform-rate-limits.mjs';
 import { generatePlannerSnapshot, writePlannerSnapshot } from './proactive-planner.mjs';
-import { computeDeepContentAnalytics } from './deep-analytics.mjs';
+import { computeDeepContentAnalytics, computeFunnelAttribution } from './deep-analytics.mjs';
+import { loadBrandAccountsConfig } from './account-routing.mjs';
+import { generatePricingRecommendations } from './pricing-advisor.mjs';
+
+export const DEFAULT_TRIAL_REEL_WINNERS_PATH = path.join(PUBLISHER_ROOT, 'data', 'trial-reel-winners.json');
+const LOCAL_CONVERSION_LOG_PATH = path.join(PUBLISHER_ROOT, 'logs', 'comment_conversion_log.json');
+const PRICING_OFFERS_PATH = path.join(PUBLISHER_ROOT, 'config', 'pricing-offers.json');
 
 export const DEFAULT_EVAL_CALIBRATION_PATH = path.join(PUBLISHER_ROOT, 'data', 'eval-calibration.json');
 export const DEFAULT_PUBLIC_EVAL_REPORT_PATH = path.join(REPO_ROOT, 'public', 'data', 'autopilot-eval-report.json');
@@ -410,12 +417,18 @@ export async function syncAnalyticsToSupabaseContent(entries = [], env = process
 
 /**
  * Fetches live LinkedIn Company Page share statistics & follower count
+ * (single org default, or aggregated across multiple `options.orgUrns`)
  * so the LinkedIn row in `platformSummary` reflects real impressions/clicks/likes instead of 0.
  */
-export async function fetchDirectLinkedInOrgMetrics(env = process.env, fetchImpl = fetch) {
+export async function fetchDirectLinkedInOrgMetrics(env = process.env, fetchImpl = fetch, options = {}) {
   const token = String(env.LINKEDIN_ORG_ACCESS_TOKEN || env.LINKEDIN_ACCESS_TOKEN || '').trim();
   if (!token || token.length < 8) return null;
-  const orgUrn = String(env.LINKEDIN_ORG_URN || 'urn:li:organization:103042291').trim();
+  const requestedUrns = Array.isArray(options?.orgUrns)
+    ? Array.from(new Set(options.orgUrns.map((u) => String(u || '').trim()).filter((u) => u.startsWith('urn:li:organization:'))))
+    : [];
+  const targetUrns = requestedUrns.length > 0
+    ? requestedUrns
+    : [String(env.LINKEDIN_ORG_URN || 'urn:li:organization:103042291').trim()];
   const overrideVer = String(env.LINKEDIN_API_VERSION || '').trim();
   const apiVersion = /^\d{6}$/.test(overrideVer)
     ? overrideVer
@@ -439,48 +452,87 @@ export async function fetchDirectLinkedInOrgMetrics(env = process.env, fetchImpl
   let likes = 0;
   let comments = 0;
   let shares = 0;
-  let engagementRate = 0;
+  let singleEngagementRate = 0;
   let ok = false;
+  const byOrg = {};
 
-  try {
-    const netRes = await fetchImpl(
-      `https://api.linkedin.com/rest/networkSizes/${encodeURIComponent(orgUrn)}?edgeType=COMPANY_FOLLOWED_BY_MEMBER`,
-      { headers }
-    );
-    if (netRes.ok) {
-      const net = await netRes.json().catch(() => ({}));
-      followers = Number(net?.firstDegreeSize || 0);
-      ok = true;
-    }
-  } catch {
-    // Non-fatal
-  }
+  for (const orgUrn of targetUrns) {
+    let orgFollowers = 0;
+    let orgImpressions = 0;
+    let orgUnique = 0;
+    let orgClicks = 0;
+    let orgLikes = 0;
+    let orgComments = 0;
+    let orgShares = 0;
+    let orgEngRate = 0;
+    let orgOk = false;
 
-  try {
-    const statsRes = await fetchImpl(
-      `https://api.linkedin.com/rest/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=${encodeURIComponent(orgUrn)}`,
-      { headers }
-    );
-    if (statsRes.ok) {
-      const stats = await statsRes.json().catch(() => ({}));
-      const total = stats?.elements?.[0]?.totalShareStatistics || {};
-      impressions = Number(total.impressionCount || 0);
-      uniqueImpressions = Number(total.uniqueImpressionsCount || 0);
-      clicks = Number(total.clickCount || 0);
-      likes = Number(total.likeCount || 0);
-      comments = Number(total.commentCount || 0);
-      shares = Number(total.shareCount || 0);
-      engagementRate = Math.round(Number(total.engagement || 0) * 10000) / 100;
-      ok = true;
+    try {
+      const netRes = await fetchImpl(
+        `https://api.linkedin.com/rest/networkSizes/${encodeURIComponent(orgUrn)}?edgeType=COMPANY_FOLLOWED_BY_MEMBER`,
+        { headers }
+      );
+      if (netRes.ok) {
+        const net = await netRes.json().catch(() => ({}));
+        orgFollowers = Number(net?.firstDegreeSize || 0);
+        orgOk = true;
+      }
+    } catch {
+      // Non-fatal
     }
-  } catch {
-    // Non-fatal
+
+    try {
+      const statsRes = await fetchImpl(
+        `https://api.linkedin.com/rest/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=${encodeURIComponent(orgUrn)}`,
+        { headers }
+      );
+      if (statsRes.ok) {
+        const stats = await statsRes.json().catch(() => ({}));
+        const total = stats?.elements?.[0]?.totalShareStatistics || {};
+        orgImpressions = Number(total.impressionCount || 0);
+        orgUnique = Number(total.uniqueImpressionsCount || 0);
+        orgClicks = Number(total.clickCount || 0);
+        orgLikes = Number(total.likeCount || 0);
+        orgComments = Number(total.commentCount || 0);
+        orgShares = Number(total.shareCount || 0);
+        orgEngRate = Math.round(Number(total.engagement || 0) * 10000) / 100;
+        orgOk = true;
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    if (orgOk) {
+      ok = true;
+      const orgEngagements = orgLikes + orgComments + orgShares + orgClicks;
+      byOrg[orgUrn] = {
+        followers: orgFollowers,
+        impressions: orgImpressions,
+        uniqueImpressions: orgUnique,
+        clicks: orgClicks,
+        likes: orgLikes,
+        comments: orgComments,
+        shares: orgShares,
+        engagements: orgEngagements,
+        engagementRate: orgEngRate || (orgImpressions > 0 ? Math.round((orgEngagements / orgImpressions) * 10000) / 100 : 0),
+      };
+      followers += orgFollowers;
+      impressions += orgImpressions;
+      uniqueImpressions += orgUnique;
+      clicks += orgClicks;
+      likes += orgLikes;
+      comments += orgComments;
+      shares += orgShares;
+      if (targetUrns.length === 1) singleEngagementRate = orgEngRate;
+    }
   }
 
   if (!ok) return null;
   const engagements = likes + comments + shares + clicks;
+  const computedRate = impressions > 0 ? Math.round((engagements / impressions) * 10000) / 100 : 0;
   return {
-    orgUrn,
+    orgUrn: targetUrns[0],
+    ...(requestedUrns.length > 0 ? { orgUrns: targetUrns, byOrg } : {}),
     followers,
     impressions,
     uniqueImpressions,
@@ -489,7 +541,7 @@ export async function fetchDirectLinkedInOrgMetrics(env = process.env, fetchImpl
     comments,
     shares,
     engagements,
-    engagementRate: engagementRate || (impressions > 0 ? Math.round((engagements / impressions) * 10000) / 100 : 0),
+    engagementRate: targetUrns.length === 1 ? (singleEngagementRate || computedRate) : computedRate,
     source: 'direct_linkedin_rest',
     syncedAt: new Date().toISOString(),
   };
@@ -1011,6 +1063,96 @@ function standardStatsHasSignal(trialStats) {
 }
 
 /**
+ * Evaluates Instagram Trial Reels against standard Reel baselines,
+ * flags winners to graduate to main feed with sequel blueprints,
+ * and identifies underperformers ready to retire.
+ */
+export function evaluateTrialReels({ publishedEntries = [], now = new Date() } = {}) {
+  const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
+  const reels = (Array.isArray(publishedEntries) ? publishedEntries : []).filter((e) => {
+    if (!e || e.dryRun) return false;
+    const fmt = String(e.postFormat || e.contentAnatomy?.visuals?.postFormat || '').toLowerCase();
+    return Boolean(e.isTrialReel) || fmt.includes('reel');
+  });
+
+  const standardObserved = reels.filter(
+    (e) => !e.isTrialReel && e.actualMetrics && typeof e.actualMetrics.views === 'number'
+  );
+  const standardBaselineViews =
+    standardObserved.length > 0
+      ? Math.round(
+          standardObserved.reduce((sum, e) => sum + Number(e.actualMetrics.views || 0), 0) /
+            standardObserved.length
+        )
+      : 0;
+
+  const winnerThresholdViews = Math.max(50, Math.round(standardBaselineViews * 1.25));
+  const retireThresholdViews = Math.max(15, Math.round(standardBaselineViews * 0.5));
+
+  const winners = [];
+  const sequelBlueprints = [];
+  const items = [];
+  let testingCount = 0;
+  let retiredCount = 0;
+
+  for (const e of reels) {
+    if (!e.isTrialReel) continue;
+    const views = Number(e.actualMetrics?.views || 0);
+    const hasMetrics = Boolean(e.actualMetrics && typeof e.actualMetrics.views === 'number');
+    const engRate = Number(e.actualMetrics?.engagementRate || 0);
+    const pubMs = e.publishedAt ? new Date(e.publishedAt).getTime() : NaN;
+    const ageHours = Number.isFinite(pubMs) ? (nowMs - pubMs) / (60 * 60 * 1000) : 0;
+
+    let classification = 'testing';
+    if (hasMetrics && (views >= winnerThresholdViews || (views >= 25 && engRate >= 6))) {
+      classification = 'winner_graduate';
+      const winningTitle = String(e.coverHeadline || e.title || e.brandName || '').trim();
+      const blueprint = {
+        sourceRunId: e.runId,
+        brandId: e.brandId,
+        brandName: e.brandName || e.brandId,
+        winningTitle,
+        winningHookStyle: e.hookStyle || 'pattern_interrupt',
+        winningArchetype: e.visualArchetype || 'editorial_poster',
+        views,
+        engagementRate: engRate,
+        sequelAngle: `Part 2 follow-up expanding "${winningTitle.slice(0, 60)}" with a concrete proof point.`,
+        recommendedAction: 'graduate_to_main_feed_and_produce_sequel',
+      };
+      winners.push(blueprint);
+      sequelBlueprints.push(blueprint);
+    } else if (hasMetrics && ageHours >= 48 && views < retireThresholdViews && engRate < 2) {
+      classification = 'underperformer_retire';
+      retiredCount += 1;
+    } else {
+      testingCount += 1;
+    }
+
+    items.push({
+      runId: e.runId,
+      brandId: e.brandId,
+      title: e.coverHeadline || e.title || '',
+      views,
+      engagementRate: engRate,
+      ageHours: Math.round(ageHours * 10) / 10,
+      classification,
+    });
+  }
+
+  return {
+    evaluatedAt: new Date(nowMs).toISOString(),
+    standardBaselineViews,
+    totalTrialReels: items.length,
+    winnersCount: winners.length,
+    testingCount,
+    retiredCount,
+    winners,
+    sequelBlueprints,
+    items,
+  };
+}
+
+/**
  * Compares observed social performance against baseline projections to calibrate
  * future forecast multipliers per brand, platform, and archetype.
  */
@@ -1018,6 +1160,7 @@ export function calibrateProjections({
   publishedEntries = [],
   analyticsPosts = [],
   conversions = [],
+  commentEvents = [],
 } = {}) {
   const brandStats = {};
   const platformStats = {};
@@ -1277,7 +1420,9 @@ export function calibrateProjections({
   const deepAnalytics = computeDeepContentAnalytics({
     publishedEntries,
     conversions,
+    commentEvents,
   });
+  const funnelAttribution = deepAnalytics.funnelAttribution || computeFunnelAttribution({ commentEvents, conversions });
 
   return {
     observedSamples,
@@ -1287,6 +1432,7 @@ export function calibrateProjections({
     conversionsSummary,
     autonomousOptimizationPolicy,
     deepAnalytics,
+    funnelAttribution,
     globalViewsMultiplier,
     globalEngagementMultiplier,
     totals,
@@ -1442,14 +1588,75 @@ async function main() {
 
   const conversions = await fetchSupabaseConversionEvents({ env: process.env });
 
+  // Load comment-to-DM conversion events (local + Supabase Storage)
+  let commentEvents = [];
+  try {
+    if (fs.existsSync(LOCAL_CONVERSION_LOG_PATH)) {
+      const localEvents = JSON.parse(fs.readFileSync(LOCAL_CONVERSION_LOG_PATH, 'utf-8'));
+      if (Array.isArray(localEvents)) commentEvents = localEvents;
+    }
+  } catch {
+    commentEvents = [];
+  }
+  try {
+    const remoteEvents = await loadRemoteJsonState('comment-conversion-log.json', process.env);
+    if (Array.isArray(remoteEvents?.events)) {
+      const byKey = new Map();
+      for (const ev of [...commentEvents, ...remoteEvents.events]) {
+        if (ev?.commentId) byKey.set(`${ev.platform || 'meta'}:${ev.commentId}`, ev);
+      }
+      commentEvents = Array.from(byKey.values());
+    }
+  } catch {
+    // Non-fatal remote fallback
+  }
+
   const calibration = calibrateProjections({
     publishedEntries: entries,
     analyticsPosts,
     conversions,
+    commentEvents,
   });
 
-  // Fetch live LinkedIn Organization metrics and merge into platformSummary so LinkedIn never falsely reads 0
-  const linkedinOrgMetrics = await fetchDirectLinkedInOrgMetrics(process.env, fetch).catch(() => null);
+  const trialReelEvaluation = evaluateTrialReels({ publishedEntries: entries });
+  try {
+    fs.mkdirSync(path.dirname(DEFAULT_TRIAL_REEL_WINNERS_PATH), { recursive: true });
+    fs.writeFileSync(DEFAULT_TRIAL_REEL_WINNERS_PATH, JSON.stringify(trialReelEvaluation, null, 2), 'utf-8');
+    await saveRemoteJsonState('trial-reel-winners.json', trialReelEvaluation);
+  } catch {
+    // Non-fatal persistence
+  }
+
+  let pricingOffers = [];
+  try {
+    if (fs.existsSync(PRICING_OFFERS_PATH)) {
+      const parsedOffers = JSON.parse(fs.readFileSync(PRICING_OFFERS_PATH, 'utf-8'));
+      pricingOffers = Array.isArray(parsedOffers?.offers)
+        ? parsedOffers.offers
+        : Array.isArray(parsedOffers)
+        ? parsedOffers
+        : [];
+    }
+  } catch {
+    pricingOffers = [];
+  }
+  const pricingRecommendations = generatePricingRecommendations({
+    evalReport: calibration,
+    funnelAttribution: calibration.funnelAttribution,
+    offers: pricingOffers,
+  });
+
+  // Fetch live LinkedIn Organization metrics across all configured Company Pages and merge into platformSummary
+  const accountsCfg = loadBrandAccountsConfig();
+  const configuredLiUrns = Array.from(
+    new Set([
+      ...(accountsCfg?.globalDefaults?.linkedinAuthorUrns || []),
+      ...Object.values(accountsCfg?.brands || {}).flatMap((b) => b?.linkedinAuthorUrns || []),
+    ].filter((u) => String(u || '').startsWith('urn:li:organization:')))
+  );
+  const linkedinOrgMetrics = await fetchDirectLinkedInOrgMetrics(process.env, fetch, {
+    orgUrns: configuredLiUrns,
+  }).catch(() => null);
   if (linkedinOrgMetrics && Array.isArray(calibration.platformSummary)) {
     const liRow = calibration.platformSummary.find((p) => p.platform === 'linkedin');
     if (liRow) {
@@ -1500,6 +1707,8 @@ async function main() {
     metaSyncedCount,
     metaInsightsDiagnostics: metaDiagnostics,
     linkedinOrgMetrics,
+    trialReelEvaluation,
+    pricingRecommendations,
     ...calibration,
     rateLimitSnapshot: {
       allowedPlatforms: rateLimitSnapshot.allowedPlatforms,

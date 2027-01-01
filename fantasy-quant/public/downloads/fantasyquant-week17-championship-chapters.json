@@ -1,0 +1,2604 @@
+{
+  "version": "2.0",
+  "generatedAtIso": "2027-01-01T01:30:42.804Z",
+  "title": "FantasyQuant Championship Week 17 — Interactive Maya Broadcast",
+  "subtitle": "Authentic Maya 3D avatars, Gemini Neural TTS, 6 chapters, all 16 matchups & instant player/team skip",
+  "videoUrl": "/downloads/fantasyquant-week17-championship-demo.mp4",
+  "durationSec": 368.672,
+  "disclaimerSec": 5.5,
+  "disclaimer": {
+    "title": "FICTIONAL CHARACTERS DISCLOSURE",
+    "lines": [
+      "ALL CHARACTERS AND ANALYST PERSONAS IN THIS BROADCAST — EVEN THOSE WHO LOOK LIKE 7-RING HALL OF FAME QUARTERBACKS — ARE ENTIRELY FICTIONAL AND PURELY IMAGINARY.",
+      "NO CHARACTER, LIKENESS, VOICE, OR PERSONALITY IS EVER TAKEN FROM REAL LIFE. ALL ANALYST VOICES ARE IMPERSONATED... POORLY.",
+      "THE FOLLOWING PROGRAM CONTAINS UNHINGED FOOTBALL SLANG AND SHARP QUANT TAKES, AND DUE TO ITS CONTENT IT SHOULD NOT BE MISTAKEN FOR REAL-LIFE BIOGRAPHY BY ANYONE."
+    ],
+    "shortBanner": "ALL CHARACTERS & VOICES ARE ENTIRELY FICTIONAL AND PURELY IMAGINARY — NEVER TAKEN FROM REAL LIFE. ALL VOICES ARE IMPERSONATED... POORLY."
+  },
+  "fps": 24,
+  "width": 1920,
+  "height": 1080,
+  "avatars": [
+    {
+      "id": "maya_vance",
+      "name": "Maya Vance",
+      "shortName": "Maya",
+      "badge": "CHIEF QUANT",
+      "credentials": "PhD Stochastic Modeling · 7-Box Audit Host",
+      "accent": "#06b6d4",
+      "webPortrait": "/avatars/maya/maya-vance.png",
+      "voice": "Despina"
+    },
+    {
+      "id": "darius_knox",
+      "name": "Darius \"Tank\" Knox",
+      "shortName": "Tank",
+      "badge": "EX-ALL-PRO LB",
+      "credentials": "12-Yr NFL LB · Trench & Hot-Hand Film Room",
+      "accent": "#f97316",
+      "webPortrait": "/avatars/maya/darius-knox.png",
+      "voice": "Fenrir"
+    },
+    {
+      "id": "troy_calloway",
+      "name": "Troy Calloway",
+      "shortName": "Troy (HOF)",
+      "badge": "7-RING HOF QB",
+      "credentials": "7x Fictional Rings · Strictly Imaginary QB Booth",
+      "accent": "#fb923c",
+      "webPortrait": "/avatars/maya/troy-calloway.png",
+      "voice": "Orus"
+    },
+    {
+      "id": "camille_hart",
+      "name": "Camille Hart",
+      "shortName": "Camille",
+      "badge": "WEATHER & INJURY",
+      "credentials": "Stadium Aerodynamics & Pre-Kickoff Wire",
+      "accent": "#a855f7",
+      "webPortrait": "/avatars/maya/camille-hart.png",
+      "voice": "Laomedeia"
+    },
+    {
+      "id": "viktor_kaine",
+      "name": "Viktor Kaine",
+      "shortName": "Viktor",
+      "badge": "SHARP PROPS DESK",
+      "credentials": "True-Line Fair Odds & Player Prop EV",
+      "accent": "#10b981",
+      "webPortrait": "/avatars/maya/viktor-kaine.png",
+      "voice": "Charon"
+    }
+  ],
+  "chapters": [
+    {
+      "id": 0,
+      "pill": "ANALYTICS",
+      "title": "Championship Week 17 · Key Data & Analytics",
+      "startSec": 5.5,
+      "endSec": 73.973,
+      "hotspot": {
+        "leftPct": 24.375,
+        "topPct": 1.6667,
+        "widthPct": 10.4167,
+        "heightPct": 2.963
+      }
+    },
+    {
+      "id": 1,
+      "pill": "QB & RB",
+      "title": "Top Projected Fantasy QBs & RBs (Week 17)",
+      "startSec": 73.973,
+      "endSec": 151.515,
+      "hotspot": {
+        "leftPct": 35.3125,
+        "topPct": 1.6667,
+        "widthPct": 10.4167,
+        "heightPct": 2.963
+      }
+    },
+    {
+      "id": 2,
+      "pill": "WR & TE",
+      "title": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+      "startSec": 151.515,
+      "endSec": 209.366,
+      "hotspot": {
+        "leftPct": 46.25,
+        "topPct": 1.6667,
+        "widthPct": 10.4167,
+        "heightPct": 2.963
+      }
+    },
+    {
+      "id": 3,
+      "pill": "GAMES 1–8",
+      "title": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+      "startSec": 209.366,
+      "endSec": 264.868,
+      "hotspot": {
+        "leftPct": 57.1875,
+        "topPct": 1.6667,
+        "widthPct": 10.4167,
+        "heightPct": 2.963
+      }
+    },
+    {
+      "id": 4,
+      "pill": "GAMES 9–16",
+      "title": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+      "startSec": 264.868,
+      "endSec": 313.09,
+      "hotspot": {
+        "leftPct": 68.125,
+        "topPct": 1.6667,
+        "widthPct": 10.4167,
+        "heightPct": 2.963
+      }
+    },
+    {
+      "id": 5,
+      "pill": "PROPS",
+      "title": "Notable Week 17 Player Prop Bets & Verdict",
+      "startSec": 313.09,
+      "endSec": 368.672,
+      "hotspot": {
+        "leftPct": 79.0625,
+        "topPct": 1.6667,
+        "widthPct": 10.4167,
+        "heightPct": 2.963
+      }
+    }
+  ],
+  "turns": [
+    {
+      "turnIdx": 0,
+      "chapterIdx": 0,
+      "speakerId": "maya_vance",
+      "speakerName": "Maya Vance",
+      "badge": "CHIEF QUANT",
+      "accent": "#06b6d4",
+      "startSec": 5.5,
+      "endSec": 24.471,
+      "durationSec": 18.971,
+      "text": "Welcome back to the FantasyQuant Championship Week 17 Desk! If you're playing for a title this weekend, throw those season-long rankings in the trash. Tonight comes down to three real edges: our seven-box injury audit, effective defense rank shifts, and live stadium wind vectors.",
+      "cleanText": "Welcome back to the FantasyQuant Championship Week 17 Desk! If you're playing for a title this weekend, throw those season-long rankings in the trash. Tonight comes down to three real edges: our seven-box injury audit, effective defense rank shifts, and live stadium wind vectors.",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-2.5-flash-preview-tts",
+      "voice": "Despina"
+    },
+    {
+      "turnIdx": 1,
+      "chapterIdx": 0,
+      "speakerId": "camille_hart",
+      "speakerName": "Camille Hart",
+      "badge": "WEATHER & INJURY",
+      "accent": "#a855f7",
+      "startSec": 24.671,
+      "endSec": 48.402,
+      "durationSec": 23.731,
+      "text": "And Maya, three outdoor spots jump right off the radar. Philly at San Francisco is looking ugly — steady rain at 75 percent with 16 mile per hour SSE winds gusting to 21. Minnesota at the Jets brings 15 mile per hour MetLife winds gusting to 22, and Detroit at Chicago drops to 29 degrees with a 10.4 mile per hour crosswind.",
+      "cleanText": "And Maya, three outdoor spots jump right off the radar. Philly at San Francisco is looking ugly — steady rain at 75 percent with 16 mile per hour SSE winds gusting to 21. Minnesota at the Jets brings 15 mile per hour MetLife winds gusting to 22, and Detroit at Chicago drops to 29 degrees with a 10.4 mile per hour crosswind.",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-2.5-flash-preview-tts",
+      "voice": "Laomedeia"
+    },
+    {
+      "turnIdx": 2,
+      "chapterIdx": 0,
+      "speakerId": "darius_knox",
+      "speakerName": "Darius \"Tank\" Knox",
+      "badge": "EX-ALL-PRO LB",
+      "accent": "#f97316",
+      "startSec": 48.602,
+      "endSec": 73.693,
+      "durationSec": 25.091,
+      "text": "Now stack the trench injuries right on top of that wind! Tampa loses Vita Vea, Josiah Trotter, and Antoine Winfield Junior — that drops their effective run defense from number 5 all the way to 23. Baltimore's missing its whole secondary, sliding from 14 to 28. And after Samaje Perine exploded for 166 yards, our hot-hand guardrail flags serious committee risk on Chase Brown.",
+      "cleanText": "Now stack the trench injuries right on top of that wind! Tampa loses Vita Vea, Josiah Trotter, and Antoine Winfield Junior — that drops their effective run defense from number 5 all the way to 23. Baltimore's missing its whole secondary, sliding from 14 to 28. And after Samaje Perine exploded for 166 yards, our hot-hand guardrail flags serious committee risk on Chase Brown.",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-2.5-flash-preview-tts",
+      "voice": "Fenrir"
+    },
+    {
+      "turnIdx": 3,
+      "chapterIdx": 1,
+      "speakerId": "maya_vance",
+      "speakerName": "Maya Vance",
+      "badge": "CHIEF QUANT",
+      "accent": "#06b6d4",
+      "startSec": 73.973,
+      "endSec": 102.304,
+      "durationSec": 28.331,
+      "text": "Let's run through our top Week 17 quarterbacks in four-point passing formats. Josh Allen sits at the very top at 24.1 points against Miami with 41 rushing yards baked in. Jayden Daniels is second at 21.4, Joe Burrow third at 21.3 with 293 passing yards, Dak Prescott fourth at 19.9 indoors, and Patrick Mahomes and Trevor Lawrence are dead even at 19.0.",
+      "cleanText": "Let's run through our top Week 17 quarterbacks in four-point passing formats. Josh Allen sits at the very top at 24.1 points against Miami with 41 rushing yards baked in. Jayden Daniels is second at 21.4, Joe Burrow third at 21.3 with 293 passing yards, Dak Prescott fourth at 19.9 indoors, and Patrick Mahomes and Trevor Lawrence are dead even at 19.0.",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-2.5-flash-preview-tts",
+      "voice": "Despina"
+    },
+    {
+      "turnIdx": 4,
+      "chapterIdx": 1,
+      "speakerId": "troy_calloway",
+      "speakerName": "Troy Calloway",
+      "badge": "7-RING HOF QB",
+      "accent": "#fb923c",
+      "startSec": 102.504,
+      "endSec": 126.624,
+      "durationSec": 24.12,
+      "text": "Hold on Maya — let me jump in from the quarterback chair, because the film on Josh Allen and Joe Burrow this week is ridiculous. Give Josh Allen clean pockets in Miami and he is going to be out there slanging pissmissiles all afternoon — and with Baltimore missing its whole secondary, Joe Burrow is about to be slanging pissmissiles right over the top for 293-plus yards!",
+      "cleanText": "Hold on Maya — let me jump in from the quarterback chair, because the film on Josh Allen and Joe Burrow this week is ridiculous. Give Josh Allen clean pockets in Miami and he is going to be out there launching absolute laser beams all afternoon — and with Baltimore missing its whole secondary, Joe Burrow is about to be launching absolute laser beams right over the top for 293-plus yards!",
+      "lockerRoomOnly": true,
+      "provider": "gemini_tts:gemini-3.1-flash-tts-preview",
+      "voice": "Orus"
+    },
+    {
+      "turnIdx": 5,
+      "chapterIdx": 1,
+      "speakerId": "darius_knox",
+      "speakerName": "Darius \"Tank\" Knox",
+      "badge": "EX-ALL-PRO LB",
+      "accent": "#f97316",
+      "startSec": 126.824,
+      "endSec": 151.235,
+      "durationSec": 24.411,
+      "text": "At running back, it's Bijan Robinson leading the charge at 20.9 PPR inside the Atlanta dome against New Orleans' 31st-ranked run defense. Christian McCaffrey and Javonte Williams share 19.8, Kenneth Walker and James Cook hit 19.6, and Ashton Jeanty cracks the top six at 19.1. Oh — and don't sleep on Blake Corum at 16.2 pounding that banged-up Bucs front!",
+      "cleanText": "At running back, it's Bijan Robinson leading the charge at 20.9 PPR inside the Atlanta dome against New Orleans' 31st-ranked run defense. Christian McCaffrey and Javonte Williams share 19.8, Kenneth Walker and James Cook hit 19.6, and Ashton Jeanty cracks the top six at 19.1. Oh — and don't sleep on Blake Corum at 16.2 pounding that banged-up Bucs front!",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-2.5-flash-preview-tts",
+      "voice": "Fenrir"
+    },
+    {
+      "turnIdx": 6,
+      "chapterIdx": 2,
+      "speakerId": "maya_vance",
+      "speakerName": "Maya Vance",
+      "badge": "CHIEF QUANT",
+      "accent": "#06b6d4",
+      "startSec": 151.515,
+      "endSec": 180.646,
+      "durationSec": 29.131,
+      "text": "Wide receiver is where the audit really earns its keep. Pat Bryant headlines our active board at 18.7 PPR against New England's depleted pass defense. Behind him: Parker Washington at 17.6, Ja'Marr Chase at 17.3, Malik Nabers at 16.2, Tre Tucker at 16.0, and Khalil Shakir at 15.9. Just watch CeeDee Lamb at 17.1 — he's DNP Wednesday in concussion protocol.",
+      "cleanText": "Wide receiver is where the audit really earns its keep. Pat Bryant headlines our active board at 18.7 PPR against New England's depleted pass defense. Behind him: Parker Washington at 17.6, Ja'Marr Chase at 17.3, Malik Nabers at 16.2, Tre Tucker at 16.0, and Khalil Shakir at 15.9. Just watch CeeDee Lamb at 17.1 — he's DNP Wednesday in concussion protocol.",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-2.5-flash-preview-tts",
+      "voice": "Despina"
+    },
+    {
+      "turnIdx": 7,
+      "chapterIdx": 2,
+      "speakerId": "viktor_kaine",
+      "speakerName": "Viktor Kaine",
+      "badge": "SHARP PROPS DESK",
+      "accent": "#10b981",
+      "startSec": 180.846,
+      "endSec": 209.086,
+      "durationSec": 28.24,
+      "text": "Tight end is the cleanest roster-audit win of the week. We pulled Jake Ferguson and Luke Schoonmaker right off the board since both are done for the season. That vaults Brevyn Spann-Ford straight to TE1 at 11.8 PPR on a 90 percent snap share inside AT&T Stadium. Then you've got Brenton Strange at 11.4, Mike Gesicki at 11.3, Dalton Kincaid at 11.0, and Cole Kmet and Isaiah Likely tied at 10.5.",
+      "cleanText": "Tight end is the cleanest roster-audit win of the week. We pulled Jake Ferguson and Luke Schoonmaker right off the board since both are done for the season. That vaults Brevyn Spann-Ford straight to TE1 at 11.8 PPR on a 90 percent snap share inside AT&T Stadium. Then you've got Brenton Strange at 11.4, Mike Gesicki at 11.3, Dalton Kincaid at 11.0, and Cole Kmet and Isaiah Likely tied at 10.5.",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-3.1-flash-tts-preview",
+      "voice": "Charon"
+    },
+    {
+      "turnIdx": 8,
+      "chapterIdx": 3,
+      "speakerId": "viktor_kaine",
+      "speakerName": "Viktor Kaine",
+      "badge": "SHARP PROPS DESK",
+      "accent": "#10b981",
+      "startSec": 209.366,
+      "endSec": 232.817,
+      "durationSec": 23.451,
+      "text": "Now every single Week 17 game, starting with the first eight. Thursday night kicks off Baltimore at Cincinnati, Bengals minus 8.5 with a 51.5 total — both stay a pass inside our threshold. Saturday gives us Washington at Jacksonville, Jags minus 7, then Kansas City at the Chargers in SoFi Dome where our fair line makes the Chiefs minus 8.1.",
+      "cleanText": "Now every single Week 17 game, starting with the first eight. Thursday night kicks off Baltimore at Cincinnati, Bengals minus 8.5 with a 51.5 total — both stay a pass inside our threshold. Saturday gives us Washington at Jacksonville, Jags minus 7, then Kansas City at the Chargers in SoFi Dome where our fair line makes the Chiefs minus 8.1.",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-2.5-flash-preview-tts",
+      "voice": "Charon"
+    },
+    {
+      "turnIdx": 9,
+      "chapterIdx": 3,
+      "speakerId": "camille_hart",
+      "speakerName": "Camille Hart",
+      "badge": "WEATHER & INJURY",
+      "accent": "#a855f7",
+      "startSec": 233.017,
+      "endSec": 264.588,
+      "durationSec": 31.571,
+      "text": "Sunday early opens with Saints at Falcons in the dome, Seattle at Carolina with a 9.4 mile per hour crosswind, and Indy at Cleveland in crisp 31-degree air. Our lone active edge in this half is Giants at Cowboys OVER 53.5 at plus 1.95 percent EV — we've got a 55-point dome shootout. Buffalo at Miami wraps the block with the Bills minus 14.5 in an 18-gust ESE breeze.",
+      "cleanText": "Sunday early opens with Saints at Falcons in the dome, Seattle at Carolina with a 9.4 mile per hour crosswind, and Indy at Cleveland in crisp 31-degree air. Our lone active edge in this half is Giants at Cowboys OVER 53.5 at plus 1.95 percent EV — we've got a 55-point dome shootout. Buffalo at Miami wraps the block with the Bills minus 14.5 in an 18-gust ESE breeze.",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-2.5-flash-preview-tts",
+      "voice": "Laomedeia"
+    },
+    {
+      "turnIdx": 10,
+      "chapterIdx": 4,
+      "speakerId": "camille_hart",
+      "speakerName": "Camille Hart",
+      "badge": "WEATHER & INJURY",
+      "accent": "#a855f7",
+      "startSec": 264.868,
+      "endSec": 284.879,
+      "durationSec": 20.011,
+      "text": "Back half of the slate, and this is where the weather prints money. Minnesota at the Jets fires an active UNDER 37.5 at plus 3.95 percent EV in gusty 15 mile per hour MetLife winds. Rams at Bucs sits at L.A. minus 3.5, Steelers head to Tennessee, and the Raiders draw Arizona indoors.",
+      "cleanText": "Back half of the slate, and this is where the weather prints money. Minnesota at the Jets fires an active UNDER 37.5 at plus 3.95 percent EV in gusty 15 mile per hour MetLife winds. Rams at Bucs sits at L.A. minus 3.5, Steelers head to Tennessee, and the Raiders draw Arizona indoors.",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-2.5-flash-preview-tts",
+      "voice": "Laomedeia"
+    },
+    {
+      "turnIdx": 11,
+      "chapterIdx": 4,
+      "speakerId": "viktor_kaine",
+      "speakerName": "Viktor Kaine",
+      "badge": "SHARP PROPS DESK",
+      "accent": "#10b981",
+      "startSec": 285.079,
+      "endSec": 312.81,
+      "durationSec": 27.731,
+      "text": "Two more high-conviction Unders lock in late Sunday. Detroit at Chicago goes UNDER 51.5 at plus 2.24 percent in freezing 29-degree crosswinds. And our biggest edge of the whole week? Philly at San Francisco UNDER 44.5 at a massive plus 8.47 percent EV with a fair total of 40.7 in that Pacific storm. Sunday night is Denver at New England, and Monday closes with Houston at cold Lambeau Field.",
+      "cleanText": "Two more high-conviction Unders lock in late Sunday. Detroit at Chicago goes UNDER 51.5 at plus 2.24 percent in freezing 29-degree crosswinds. And our biggest edge of the whole week? Philly at San Francisco UNDER 44.5 at a massive plus 8.47 percent EV with a fair total of 40.7 in that Pacific storm. Sunday night is Denver at New England, and Monday closes with Houston at cold Lambeau Field.",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-2.5-flash-preview-tts",
+      "voice": "Charon"
+    },
+    {
+      "turnIdx": 12,
+      "chapterIdx": 5,
+      "speakerId": "viktor_kaine",
+      "speakerName": "Viktor Kaine",
+      "badge": "SHARP PROPS DESK",
+      "accent": "#10b981",
+      "startSec": 313.09,
+      "endSec": 340.421,
+      "durationSec": 27.331,
+      "text": "Six player props jump straight off our fair-line card. Joe Burrow OVER 268.5 pass yards with a 293 fair projection, Dak Prescott OVER 264.5 indoors at 284, and Bijan Robinson OVER 82.5 rushing projected at 95. Round it out with Blake Corum OVER 74.5 rushing, Pat Bryant OVER 68.5 receiving, and Brevyn Spann-Ford OVER 42.5 receiving.",
+      "cleanText": "Six player props jump straight off our fair-line card. Joe Burrow OVER 268.5 pass yards with a 293 fair projection, Dak Prescott OVER 264.5 indoors at 284, and Bijan Robinson OVER 82.5 rushing projected at 95. Round it out with Blake Corum OVER 74.5 rushing, Pat Bryant OVER 68.5 receiving, and Brevyn Spann-Ford OVER 42.5 receiving.",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-2.5-flash-preview-tts",
+      "voice": "Charon"
+    },
+    {
+      "turnIdx": 13,
+      "chapterIdx": 5,
+      "speakerId": "darius_knox",
+      "speakerName": "Darius \"Tank\" Knox",
+      "badge": "EX-ALL-PRO LB",
+      "accent": "#f97316",
+      "startSec": 340.621,
+      "endSec": 352.951,
+      "durationSec": 12.331,
+      "text": "Just remember that Levi's Stadium storm rule! Stay away from deep passing overs in Philly at San Francisco, lean into the ground volume, and double-check those T-minus 90 minute inactives before you lock anything in.",
+      "cleanText": "Just remember that Levi's Stadium storm rule! Stay away from deep passing overs in Philly at San Francisco, lean into the ground volume, and double-check those T-minus 90 minute inactives before you lock anything in.",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-2.5-flash-preview-tts",
+      "voice": "Fenrir"
+    },
+    {
+      "turnIdx": 14,
+      "chapterIdx": 5,
+      "speakerId": "maya_vance",
+      "speakerName": "Maya Vance",
+      "badge": "CHIEF QUANT",
+      "accent": "#06b6d4",
+      "startSec": 353.151,
+      "endSec": 367.922,
+      "durationSec": 14.771,
+      "text": "Every single projection, wind vector, injury gate, and prop card is live right now in FantasyQuant and Maya Sports Network. Trust the numbers, manage your variance, and go bring home that Week 17 championship!",
+      "cleanText": "Every single projection, wind vector, injury gate, and prop card is live right now in FantasyQuant and Maya Sports Network. Trust the numbers, manage your variance, and go bring home that Week 17 championship!",
+      "lockerRoomOnly": false,
+      "provider": "gemini_tts:gemini-2.5-flash-preview-tts",
+      "voice": "Despina"
+    }
+  ],
+  "players": [
+    {
+      "id": "josh-allen",
+      "name": "Josh Allen",
+      "team": "BUF",
+      "position": "QB",
+      "tags": [
+        "QB1",
+        "Top Projection"
+      ],
+      "mentions": [
+        {
+          "seekSec": 79.9,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 3,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "four-point passing formats. Josh Allen sits at the very top at 24.1"
+        },
+        {
+          "seekSec": 107.14,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 4,
+          "speakerId": "troy_calloway",
+          "speakerName": "Troy Calloway",
+          "snippet": "the film on Josh Allen and Joe Burrow this week is ridiculous."
+        }
+      ]
+    },
+    {
+      "id": "jayden-daniels",
+      "name": "Jayden Daniels",
+      "team": "WAS",
+      "position": "QB",
+      "tags": [
+        "QB2",
+        "Top Projection"
+      ],
+      "mentions": [
+        {
+          "seekSec": 87.13,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 3,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "yards baked in. Jayden Daniels is second at 21.4, Joe Burrow third"
+        }
+      ]
+    },
+    {
+      "id": "joe-burrow",
+      "name": "Joe Burrow",
+      "team": "CIN",
+      "position": "QB",
+      "tags": [
+        "QB3",
+        "Prop Over"
+      ],
+      "mentions": [
+        {
+          "seekSec": 89.91,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 3,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "second at 21.4, Joe Burrow third at 21.3 with 293 passing yards,"
+        },
+        {
+          "seekSec": 108.05,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 4,
+          "speakerId": "troy_calloway",
+          "speakerName": "Troy Calloway",
+          "snippet": "Josh Allen and Joe Burrow this week is ridiculous. Give Josh Allen"
+        },
+        {
+          "seekSec": 317.24,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 12,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "our fair-line card. Joe Burrow OVER 268.5 pass yards with a 293"
+        }
+      ]
+    },
+    {
+      "id": "dak-prescott",
+      "name": "Dak Prescott",
+      "team": "DAL",
+      "position": "QB",
+      "tags": [
+        "QB4",
+        "Prop Over",
+        "Dome"
+      ],
+      "mentions": [
+        {
+          "seekSec": 93.83,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 3,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "293 passing yards, Dak Prescott fourth at 19.9 indoors, and Patrick Mahomes"
+        },
+        {
+          "seekSec": 322.21,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 12,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "293 fair projection, Dak Prescott OVER 264.5 indoors at 284, and Bijan"
+        }
+      ]
+    },
+    {
+      "id": "patrick-mahomes",
+      "name": "Patrick Mahomes",
+      "team": "KC",
+      "position": "QB",
+      "tags": [
+        "Top 6 QB"
+      ],
+      "mentions": [
+        {
+          "seekSec": 97.19,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 3,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "19.9 indoors, and Patrick Mahomes and Trevor Lawrence are dead even at"
+        }
+      ]
+    },
+    {
+      "id": "trevor-lawrence",
+      "name": "Trevor Lawrence",
+      "team": "JAX",
+      "position": "QB",
+      "tags": [
+        "Top 6 QB"
+      ],
+      "mentions": [
+        {
+          "seekSec": 98.79,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 3,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "Patrick Mahomes and Trevor Lawrence are dead even at 19.0."
+        }
+      ]
+    },
+    {
+      "id": "bijan-robinson",
+      "name": "Bijan Robinson",
+      "team": "ATL",
+      "position": "RB",
+      "tags": [
+        "RB1",
+        "Prop Over",
+        "Dome"
+      ],
+      "mentions": [
+        {
+          "seekSec": 128.05,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "running back, it's Bijan Robinson leading the charge at 20.9 PPR inside"
+        },
+        {
+          "seekSec": 325.77,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 12,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "at 284, and Bijan Robinson OVER 82.5 rushing projected at 95. Round"
+        }
+      ]
+    },
+    {
+      "id": "christian-mccaffrey",
+      "name": "Christian McCaffrey",
+      "team": "SF",
+      "position": "RB",
+      "tags": [
+        "Top 3 RB",
+        "Storm Game"
+      ],
+      "mentions": [
+        {
+          "seekSec": 135.9,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "31st-ranked run defense. Christian McCaffrey and Javonte Williams share 19.8, Kenneth Walker"
+        }
+      ]
+    },
+    {
+      "id": "javonte-williams",
+      "name": "Javonte Williams",
+      "team": "DAL",
+      "position": "RB",
+      "tags": [
+        "Top 3 RB",
+        "Dome"
+      ],
+      "mentions": [
+        {
+          "seekSec": 137.59,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "Christian McCaffrey and Javonte Williams share 19.8, Kenneth Walker and James Cook"
+        }
+      ]
+    },
+    {
+      "id": "kenneth-walker",
+      "name": "Kenneth Walker",
+      "team": "SEA",
+      "position": "RB",
+      "tags": [
+        "Top 5 RB"
+      ],
+      "mentions": [
+        {
+          "seekSec": 139.73,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "Williams share 19.8, Kenneth Walker and James Cook hit 19.6, and Ashton"
+        }
+      ]
+    },
+    {
+      "id": "james-cook",
+      "name": "James Cook",
+      "team": "BUF",
+      "position": "RB",
+      "tags": [
+        "Top 5 RB"
+      ],
+      "mentions": [
+        {
+          "seekSec": 141.02,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "Kenneth Walker and James Cook hit 19.6, and Ashton Jeanty cracks the"
+        }
+      ]
+    },
+    {
+      "id": "ashton-jeanty",
+      "name": "Ashton Jeanty",
+      "team": "LV",
+      "position": "RB",
+      "tags": [
+        "Top 6 RB",
+        "Dome"
+      ],
+      "mentions": [
+        {
+          "seekSec": 142.75,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "hit 19.6, and Ashton Jeanty cracks the top six at 19.1. Oh"
+        }
+      ]
+    },
+    {
+      "id": "blake-corum",
+      "name": "Blake Corum",
+      "team": "LAR",
+      "position": "RB",
+      "tags": [
+        "Smash Spot",
+        "Prop Over"
+      ],
+      "mentions": [
+        {
+          "seekSec": 147.06,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "don't sleep on Blake Corum at 16.2 pounding that banged-up Bucs front!"
+        },
+        {
+          "seekSec": 331.21,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 12,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "it out with Blake Corum OVER 74.5 rushing, Pat Bryant OVER 68.5"
+        }
+      ]
+    },
+    {
+      "id": "chase-brown",
+      "name": "Chase Brown",
+      "team": "CIN",
+      "position": "RB",
+      "tags": [
+        "Committee Risk"
+      ],
+      "mentions": [
+        {
+          "seekSec": 72.33,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 2,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "committee risk on Chase Brown."
+        }
+      ]
+    },
+    {
+      "id": "samaje-perine",
+      "name": "Samaje Perine",
+      "team": "CIN",
+      "position": "RB",
+      "tags": [
+        "Hot-Hand Guardrail"
+      ],
+      "mentions": [
+        {
+          "seekSec": 66.26,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 2,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "28. And after Samaje Perine exploded for 166 yards, our hot-hand guardrail"
+        }
+      ]
+    },
+    {
+      "id": "pat-bryant",
+      "name": "Pat Bryant",
+      "team": "DEN",
+      "position": "WR",
+      "tags": [
+        "WR1",
+        "Prop Over"
+      ],
+      "mentions": [
+        {
+          "seekSec": 155.72,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "earns its keep. Pat Bryant headlines our active board at 18.7 PPR"
+        },
+        {
+          "seekSec": 333.82,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 12,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "OVER 74.5 rushing, Pat Bryant OVER 68.5 receiving, and Brevyn Spann-Ford OVER"
+        }
+      ]
+    },
+    {
+      "id": "parker-washington",
+      "name": "Parker Washington",
+      "team": "JAX",
+      "position": "WR",
+      "tags": [
+        "WR2"
+      ],
+      "mentions": [
+        {
+          "seekSec": 164.44,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "defense. Behind him: Parker Washington at 17.6, Ja'Marr Chase at 17.3, Malik"
+        }
+      ]
+    },
+    {
+      "id": "ja-marr-chase",
+      "name": "Ja'Marr Chase",
+      "team": "CIN",
+      "position": "WR",
+      "tags": [
+        "WR3"
+      ],
+      "mentions": [
+        {
+          "seekSec": 166.74,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "Washington at 17.6, Ja'Marr Chase at 17.3, Malik Nabers at 16.2, Tre"
+        }
+      ]
+    },
+    {
+      "id": "malik-nabers",
+      "name": "Malik Nabers",
+      "team": "NYG",
+      "position": "WR",
+      "tags": [
+        "Top 6 WR",
+        "Dome"
+      ],
+      "mentions": [
+        {
+          "seekSec": 168.57,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "Chase at 17.3, Malik Nabers at 16.2, Tre Tucker at 16.0, and"
+        }
+      ]
+    },
+    {
+      "id": "tre-tucker",
+      "name": "Tre Tucker",
+      "team": "LV",
+      "position": "WR",
+      "tags": [
+        "Top 6 WR",
+        "Dome"
+      ],
+      "mentions": [
+        {
+          "seekSec": 170.4,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "Nabers at 16.2, Tre Tucker at 16.0, and Khalil Shakir at 15.9."
+        }
+      ]
+    },
+    {
+      "id": "khalil-shakir",
+      "name": "Khalil Shakir",
+      "team": "BUF",
+      "position": "WR",
+      "tags": [
+        "Top 6 WR"
+      ],
+      "mentions": [
+        {
+          "seekSec": 172.32,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "at 16.0, and Khalil Shakir at 15.9. Just watch CeeDee Lamb at"
+        }
+      ]
+    },
+    {
+      "id": "ceedee-lamb",
+      "name": "CeeDee Lamb",
+      "team": "DAL",
+      "position": "WR",
+      "tags": [
+        "Concussion Monitor"
+      ],
+      "mentions": [
+        {
+          "seekSec": 175.09,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "15.9. Just watch CeeDee Lamb at 17.1 — he's DNP Wednesday in"
+        }
+      ]
+    },
+    {
+      "id": "brevyn-spann-ford",
+      "name": "Brevyn Spann-Ford",
+      "team": "DAL",
+      "position": "TE",
+      "tags": [
+        "TE1",
+        "Prop Over",
+        "Dome"
+      ],
+      "mentions": [
+        {
+          "seekSec": 192.57,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "season. That vaults Brevyn Spann-Ford straight to TE1 at 11.8 PPR on"
+        },
+        {
+          "seekSec": 336.8,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 12,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "68.5 receiving, and Brevyn Spann-Ford OVER 42.5 receiving."
+        }
+      ]
+    },
+    {
+      "id": "brenton-strange",
+      "name": "Brenton Strange",
+      "team": "JAX",
+      "position": "TE",
+      "tags": [
+        "TE2"
+      ],
+      "mentions": [
+        {
+          "seekSec": 200.12,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Then you've got Brenton Strange at 11.4, Mike Gesicki at 11.3, Dalton"
+        }
+      ]
+    },
+    {
+      "id": "mike-gesicki",
+      "name": "Mike Gesicki",
+      "team": "CIN",
+      "position": "TE",
+      "tags": [
+        "TE3"
+      ],
+      "mentions": [
+        {
+          "seekSec": 202.02,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Strange at 11.4, Mike Gesicki at 11.3, Dalton Kincaid at 11.0, and"
+        }
+      ]
+    },
+    {
+      "id": "dalton-kincaid",
+      "name": "Dalton Kincaid",
+      "team": "BUF",
+      "position": "TE",
+      "tags": [
+        "TE4"
+      ],
+      "mentions": [
+        {
+          "seekSec": 203.67,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Gesicki at 11.3, Dalton Kincaid at 11.0, and Cole Kmet and Isaiah"
+        }
+      ]
+    },
+    {
+      "id": "cole-kmet",
+      "name": "Cole Kmet",
+      "team": "CHI",
+      "position": "TE",
+      "tags": [
+        "Top 6 TE"
+      ],
+      "mentions": [
+        {
+          "seekSec": 205.74,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "at 11.0, and Cole Kmet and Isaiah Likely tied at 10.5."
+        }
+      ]
+    },
+    {
+      "id": "isaiah-likely",
+      "name": "Isaiah Likely",
+      "team": "BAL",
+      "position": "TE",
+      "tags": [
+        "Top 6 TE"
+      ],
+      "mentions": [
+        {
+          "seekSec": 206.67,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Cole Kmet and Isaiah Likely tied at 10.5."
+        }
+      ]
+    },
+    {
+      "id": "jake-ferguson",
+      "name": "Jake Ferguson",
+      "team": "DAL",
+      "position": "TE",
+      "tags": [
+        "Season IR"
+      ],
+      "mentions": [
+        {
+          "seekSec": 185.18,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "week. We pulled Jake Ferguson and Luke Schoonmaker right off the board"
+        }
+      ]
+    },
+    {
+      "id": "luke-schoonmaker",
+      "name": "Luke Schoonmaker",
+      "team": "DAL",
+      "position": "TE",
+      "tags": [
+        "Season IR"
+      ],
+      "mentions": [
+        {
+          "seekSec": 186.45,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Jake Ferguson and Luke Schoonmaker right off the board since both are"
+        }
+      ]
+    },
+    {
+      "id": "vita-vea",
+      "name": "Vita Vea",
+      "team": "TB",
+      "position": "DEF",
+      "tags": [
+        "IR · Run D Shift"
+      ],
+      "mentions": [
+        {
+          "seekSec": 52.66,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 2,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "wind! Tampa loses Vita Vea, Josiah Trotter, and Antoine Winfield Junior —"
+        }
+      ]
+    },
+    {
+      "id": "josiah-trotter",
+      "name": "Josiah Trotter",
+      "team": "TB",
+      "position": "DEF",
+      "tags": [
+        "IR · Run D Shift"
+      ],
+      "mentions": [
+        {
+          "seekSec": 53.45,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 2,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "loses Vita Vea, Josiah Trotter, and Antoine Winfield Junior — that drops"
+        }
+      ]
+    },
+    {
+      "id": "antoine-winfield-jr",
+      "name": "Antoine Winfield Jr.",
+      "team": "TB",
+      "position": "DEF",
+      "tags": [
+        "IR · Defense Shift"
+      ],
+      "mentions": [
+        {
+          "seekSec": 54.92,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 2,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "Josiah Trotter, and Antoine Winfield Junior — that drops their effective run defense"
+        }
+      ]
+    }
+  ],
+  "matchups": [
+    {
+      "gameId": "2026_17_BAL_CIN",
+      "label": "BAL @ CIN",
+      "awayTeam": "BAL",
+      "homeTeam": "CIN",
+      "slot": "TNF",
+      "spread": "CIN -8.5 (v3 -8.1)",
+      "total": "51.5 (v3 51.5)",
+      "weatherSummary": "34°F · 3 mph SE",
+      "signal": "PASS · Fair 51.5",
+      "mentions": [
+        {
+          "seekSec": 215,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 8,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "night kicks off Baltimore at Cincinnati, Bengals minus 8.5 with a 51.5 total"
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_WAS_JAX",
+      "label": "WAS @ JAX",
+      "awayTeam": "WAS",
+      "homeTeam": "JAX",
+      "slot": "SAT",
+      "spread": "JAX -7 (v3 -6.4)",
+      "total": "45.5 (v3 45.7)",
+      "weatherSummary": "66°F · 7 mph ESE",
+      "signal": "PASS · Fair 45.7",
+      "mentions": [
+        {
+          "seekSec": 223.17,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 8,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Saturday gives us Washington at Jacksonville, Jags minus 7, then Kansas City at"
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_KC_LAC",
+      "label": "KC @ LAC",
+      "awayTeam": "KC",
+      "homeTeam": "LAC",
+      "slot": "SAT",
+      "spread": "KC -7 (v3 +8.1)",
+      "total": "43.5 (v3 43.8)",
+      "weatherSummary": "72°F · Dome",
+      "signal": "PASS · Fair 43.8",
+      "mentions": [
+        {
+          "seekSec": 226.75,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 8,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "minus 7, then Kansas City at the Chargers in SoFi Dome where our fair line"
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_NO_ATL",
+      "label": "NO @ ATL",
+      "awayTeam": "NO",
+      "homeTeam": "ATL",
+      "slot": "SUN 1PM",
+      "spread": "NO -2.5 (v3 +2.1)",
+      "total": "44.5 (v3 45.5)",
+      "weatherSummary": "72°F · Dome",
+      "signal": "PASS · Fair 45.5",
+      "mentions": [
+        {
+          "seekSec": 234.72,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "early opens with Saints at Falcons in the dome, Seattle at Carolina with"
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_SEA_CAR",
+      "label": "SEA @ CAR",
+      "awayTeam": "SEA",
+      "homeTeam": "CAR",
+      "slot": "SUN 1PM",
+      "spread": "SEA -3.5 (v3 +4.4)",
+      "total": "45.5 (v3 44.8)",
+      "weatherSummary": "54°F · 10 mph SSW",
+      "signal": "PASS · Fair 44.8",
+      "mentions": [
+        {
+          "seekSec": 237.54,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "in the dome, Seattle at Carolina with a 9.4 mile per hour crosswind,"
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_IND_CLE",
+      "label": "IND @ CLE",
+      "awayTeam": "IND",
+      "homeTeam": "CLE",
+      "slot": "SUN 1PM",
+      "spread": "CLE -4.5 (v3 -5)",
+      "total": "40.5 (v3 39.7)",
+      "weatherSummary": "31°F · 5 mph WNW",
+      "signal": "PASS · Fair 39.7",
+      "mentions": [
+        {
+          "seekSec": 242.83,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "hour crosswind, and Indy at Cleveland in crisp 31-degree air. Our lone active"
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_NYG_DAL",
+      "label": "NYG @ DAL",
+      "awayTeam": "NYG",
+      "homeTeam": "DAL",
+      "slot": "SUN 1PM",
+      "spread": "DAL -3.5 (v3 -3.4)",
+      "total": "53.5 (v3 55)",
+      "weatherSummary": "72°F · Dome",
+      "signal": "OVER 53.5 (+1.95% EV)",
+      "mentions": [
+        {
+          "seekSec": 249.56,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "this half is Giants at Cowboys OVER 53.5 at plus 1.95 percent EV"
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_BUF_MIA",
+      "label": "BUF @ MIA",
+      "awayTeam": "BUF",
+      "homeTeam": "MIA",
+      "slot": "SUN 1PM",
+      "spread": "BUF -14.5 (v3 +15.5)",
+      "total": "43.5 (v3 42.4)",
+      "weatherSummary": "76°F · 13 mph ESE",
+      "signal": "PASS · Fair 42.4",
+      "mentions": [
+        {
+          "seekSec": 257.1,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "55-point dome shootout. Buffalo at Miami wraps the block with the Bills minus"
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_MIN_NYJ",
+      "label": "MIN @ NYJ",
+      "awayTeam": "MIN",
+      "homeTeam": "NYJ",
+      "slot": "SUN 1PM",
+      "spread": "MIN -4.5 (v3 +5.2)",
+      "total": "37.5 (v3 35.3)",
+      "weatherSummary": "39°F · 15 mph WNW",
+      "signal": "UNDER 37.5 (+3.95% EV)",
+      "mentions": [
+        {
+          "seekSec": 36.85,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 1,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "gusting to 21. Minnesota at the Jets brings 15 mile per hour MetLife winds"
+        },
+        {
+          "seekSec": 269.41,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 10,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "weather prints money. Minnesota at the Jets fires an active UNDER 37.5 at plus"
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_LAR_TB",
+      "label": "LAR @ TB",
+      "awayTeam": "LAR",
+      "homeTeam": "TB",
+      "slot": "SUN 1PM",
+      "spread": "LAR -3.5 (v3 +3.4)",
+      "total": "40.5 (v3 40.1)",
+      "weatherSummary": "69°F · 10 mph S",
+      "signal": "PASS · Fair 40.1",
+      "mentions": [
+        {
+          "seekSec": 276.95,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 10,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "hour MetLife winds. Rams at Bucs sits at L.A. minus 3.5, Steelers head"
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_PIT_TEN",
+      "label": "PIT @ TEN",
+      "awayTeam": "PIT",
+      "homeTeam": "TEN",
+      "slot": "SUN 1PM",
+      "spread": "PIT -1.5 (v3 +2.7)",
+      "total": "38 (v3 37.6)",
+      "weatherSummary": "48°F · 8 mph S",
+      "signal": "PASS · Fair 37.6",
+      "mentions": [
+        {
+          "seekSec": 279.56,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 10,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "L.A. minus 3.5, Steelers head to Tennessee, and the Raiders draw Arizona indoors."
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_LV_ARI",
+      "label": "LV @ ARI",
+      "awayTeam": "LV",
+      "homeTeam": "ARI",
+      "slot": "SUN 4PM",
+      "spread": "LV -5.5 (v3 +6)",
+      "total": "46.5 (v3 47.8)",
+      "weatherSummary": "72°F · Dome",
+      "signal": "PASS · Fair 47.8",
+      "mentions": [
+        {
+          "seekSec": 282.21,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 10,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "Tennessee, and the Raiders draw Arizona indoors."
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_DET_CHI",
+      "label": "DET @ CHI",
+      "awayTeam": "DET",
+      "homeTeam": "CHI",
+      "slot": "SUN 4PM",
+      "spread": "CHI -3.5 (v3 -3.4)",
+      "total": "51.5 (v3 49.9)",
+      "weatherSummary": "29°F · 12 mph NW",
+      "signal": "UNDER 51.5 (+2.24% EV)",
+      "mentions": [
+        {
+          "seekSec": 42.54,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 1,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "to 22, and Detroit at Chicago drops to 29 degrees with a 10.4"
+        },
+        {
+          "seekSec": 288.58,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 11,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "in late Sunday. Detroit at Chicago goes UNDER 51.5 at plus 2.24 percent"
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_PHI_SF",
+      "label": "PHI @ SF",
+      "awayTeam": "PHI",
+      "homeTeam": "SF",
+      "slot": "SUN 4PM",
+      "spread": "SF -17.5 (v3 -18.2)",
+      "total": "44.5 (v3 40.7)",
+      "weatherSummary": "58°F · 16 mph SSE · RAIN 75%",
+      "signal": "UNDER 44.5 (+8.47% EV)",
+      "mentions": [
+        {
+          "seekSec": 28.68,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 1,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "off the radar. Philly at San Francisco is looking ugly — steady rain at"
+        },
+        {
+          "seekSec": 297.68,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 11,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "the whole week? Philly at San Francisco UNDER 44.5 at a massive plus 8.47"
+        },
+        {
+          "seekSec": 344.87,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 13,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "passing overs in Philly at San Francisco, lean into the ground volume, and double-check"
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_DEN_NE",
+      "label": "DEN @ NE",
+      "awayTeam": "DEN",
+      "homeTeam": "NE",
+      "slot": "SNF",
+      "spread": "DEN -2.5 (v3 +2.6)",
+      "total": "38 (v3 37.2)",
+      "weatherSummary": "27°F · 5 mph NNW",
+      "signal": "PASS · Fair 37.2",
+      "mentions": [
+        {
+          "seekSec": 306.75,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 11,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Sunday night is Denver at New England, and Monday closes with Houston at cold"
+        }
+      ]
+    },
+    {
+      "gameId": "2026_17_HOU_GB",
+      "label": "HOU @ GB",
+      "awayTeam": "HOU",
+      "homeTeam": "GB",
+      "slot": "MNF",
+      "spread": "GB -3.5 (v3 -3.4)",
+      "total": "46.5 (v3 45.5)",
+      "weatherSummary": "33°F · 10 mph WNW",
+      "signal": "PASS · Fair 45.5",
+      "mentions": [
+        {
+          "seekSec": 310.1,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 11,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Monday closes with Houston at cold Lambeau Field."
+        }
+      ]
+    }
+  ],
+  "teams": [
+    {
+      "abbr": "ARI",
+      "name": "Arizona Cardinals",
+      "matchupLabel": "LV @ ARI",
+      "gameId": "2026_17_LV_ARI",
+      "mentions": [
+        {
+          "seekSec": 282.21,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 10,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "Tennessee, and the Raiders draw Arizona indoors."
+        }
+      ]
+    },
+    {
+      "abbr": "ATL",
+      "name": "Atlanta Falcons",
+      "matchupLabel": "NO @ ATL",
+      "gameId": "2026_17_NO_ATL",
+      "mentions": [
+        {
+          "seekSec": 128.05,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "running back, it's Bijan Robinson leading the charge at 20.9 PPR inside"
+        },
+        {
+          "seekSec": 234.72,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "early opens with Saints at Falcons in the dome, Seattle at Carolina with"
+        },
+        {
+          "seekSec": 325.77,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 12,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "at 284, and Bijan Robinson OVER 82.5 rushing projected at 95. Round"
+        }
+      ]
+    },
+    {
+      "abbr": "BAL",
+      "name": "Baltimore Ravens",
+      "matchupLabel": "BAL @ CIN",
+      "gameId": "2026_17_BAL_CIN",
+      "mentions": [
+        {
+          "seekSec": 206.67,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Cole Kmet and Isaiah Likely tied at 10.5."
+        },
+        {
+          "seekSec": 215,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 8,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "night kicks off Baltimore at Cincinnati, Bengals minus 8.5 with a 51.5 total"
+        }
+      ]
+    },
+    {
+      "abbr": "BUF",
+      "name": "Buffalo Bills",
+      "matchupLabel": "BUF @ MIA",
+      "gameId": "2026_17_BUF_MIA",
+      "mentions": [
+        {
+          "seekSec": 79.9,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 3,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "four-point passing formats. Josh Allen sits at the very top at 24.1"
+        },
+        {
+          "seekSec": 107.14,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 4,
+          "speakerId": "troy_calloway",
+          "speakerName": "Troy Calloway",
+          "snippet": "the film on Josh Allen and Joe Burrow this week is ridiculous."
+        },
+        {
+          "seekSec": 141.02,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "Kenneth Walker and James Cook hit 19.6, and Ashton Jeanty cracks the"
+        },
+        {
+          "seekSec": 172.32,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "at 16.0, and Khalil Shakir at 15.9. Just watch CeeDee Lamb at"
+        },
+        {
+          "seekSec": 203.67,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Gesicki at 11.3, Dalton Kincaid at 11.0, and Cole Kmet and Isaiah"
+        },
+        {
+          "seekSec": 257.1,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "55-point dome shootout. Buffalo at Miami wraps the block with the Bills minus"
+        }
+      ]
+    },
+    {
+      "abbr": "CAR",
+      "name": "Carolina Panthers",
+      "matchupLabel": "SEA @ CAR",
+      "gameId": "2026_17_SEA_CAR",
+      "mentions": [
+        {
+          "seekSec": 237.54,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "in the dome, Seattle at Carolina with a 9.4 mile per hour crosswind,"
+        }
+      ]
+    },
+    {
+      "abbr": "CHI",
+      "name": "Chicago Bears",
+      "matchupLabel": "DET @ CHI",
+      "gameId": "2026_17_DET_CHI",
+      "mentions": [
+        {
+          "seekSec": 42.54,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 1,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "to 22, and Detroit at Chicago drops to 29 degrees with a 10.4"
+        },
+        {
+          "seekSec": 205.74,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "at 11.0, and Cole Kmet and Isaiah Likely tied at 10.5."
+        },
+        {
+          "seekSec": 288.58,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 11,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "in late Sunday. Detroit at Chicago goes UNDER 51.5 at plus 2.24 percent"
+        }
+      ]
+    },
+    {
+      "abbr": "CIN",
+      "name": "Cincinnati Bengals",
+      "matchupLabel": "BAL @ CIN",
+      "gameId": "2026_17_BAL_CIN",
+      "mentions": [
+        {
+          "seekSec": 66.26,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 2,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "28. And after Samaje Perine exploded for 166 yards, our hot-hand guardrail"
+        },
+        {
+          "seekSec": 89.91,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 3,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "second at 21.4, Joe Burrow third at 21.3 with 293 passing yards,"
+        },
+        {
+          "seekSec": 108.05,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 4,
+          "speakerId": "troy_calloway",
+          "speakerName": "Troy Calloway",
+          "snippet": "Josh Allen and Joe Burrow this week is ridiculous. Give Josh Allen"
+        },
+        {
+          "seekSec": 166.74,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "Washington at 17.6, Ja'Marr Chase at 17.3, Malik Nabers at 16.2, Tre"
+        },
+        {
+          "seekSec": 202.02,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Strange at 11.4, Mike Gesicki at 11.3, Dalton Kincaid at 11.0, and"
+        },
+        {
+          "seekSec": 215,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 8,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "night kicks off Baltimore at Cincinnati, Bengals minus 8.5 with a 51.5 total"
+        },
+        {
+          "seekSec": 317.24,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 12,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "our fair-line card. Joe Burrow OVER 268.5 pass yards with a 293"
+        }
+      ]
+    },
+    {
+      "abbr": "CLE",
+      "name": "Cleveland Browns",
+      "matchupLabel": "IND @ CLE",
+      "gameId": "2026_17_IND_CLE",
+      "mentions": [
+        {
+          "seekSec": 242.83,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "hour crosswind, and Indy at Cleveland in crisp 31-degree air. Our lone active"
+        }
+      ]
+    },
+    {
+      "abbr": "DAL",
+      "name": "Dallas Cowboys",
+      "matchupLabel": "NYG @ DAL",
+      "gameId": "2026_17_NYG_DAL",
+      "mentions": [
+        {
+          "seekSec": 93.83,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 3,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "293 passing yards, Dak Prescott fourth at 19.9 indoors, and Patrick Mahomes"
+        },
+        {
+          "seekSec": 137.59,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "Christian McCaffrey and Javonte Williams share 19.8, Kenneth Walker and James Cook"
+        },
+        {
+          "seekSec": 175.09,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "15.9. Just watch CeeDee Lamb at 17.1 — he's DNP Wednesday in"
+        },
+        {
+          "seekSec": 185.18,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "week. We pulled Jake Ferguson and Luke Schoonmaker right off the board"
+        },
+        {
+          "seekSec": 249.56,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "this half is Giants at Cowboys OVER 53.5 at plus 1.95 percent EV"
+        },
+        {
+          "seekSec": 322.21,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 12,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "293 fair projection, Dak Prescott OVER 264.5 indoors at 284, and Bijan"
+        }
+      ]
+    },
+    {
+      "abbr": "DEN",
+      "name": "Denver Broncos",
+      "matchupLabel": "DEN @ NE",
+      "gameId": "2026_17_DEN_NE",
+      "mentions": [
+        {
+          "seekSec": 155.72,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "earns its keep. Pat Bryant headlines our active board at 18.7 PPR"
+        },
+        {
+          "seekSec": 306.75,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 11,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Sunday night is Denver at New England, and Monday closes with Houston at cold"
+        },
+        {
+          "seekSec": 333.82,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 12,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "OVER 74.5 rushing, Pat Bryant OVER 68.5 receiving, and Brevyn Spann-Ford OVER"
+        }
+      ]
+    },
+    {
+      "abbr": "DET",
+      "name": "Detroit Lions",
+      "matchupLabel": "DET @ CHI",
+      "gameId": "2026_17_DET_CHI",
+      "mentions": [
+        {
+          "seekSec": 42.54,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 1,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "to 22, and Detroit at Chicago drops to 29 degrees with a 10.4"
+        },
+        {
+          "seekSec": 288.58,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 11,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "in late Sunday. Detroit at Chicago goes UNDER 51.5 at plus 2.24 percent"
+        }
+      ]
+    },
+    {
+      "abbr": "GB",
+      "name": "Green Bay Packers",
+      "matchupLabel": "HOU @ GB",
+      "gameId": "2026_17_HOU_GB",
+      "mentions": [
+        {
+          "seekSec": 310.1,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 11,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Monday closes with Houston at cold Lambeau Field."
+        }
+      ]
+    },
+    {
+      "abbr": "HOU",
+      "name": "Houston Texans",
+      "matchupLabel": "HOU @ GB",
+      "gameId": "2026_17_HOU_GB",
+      "mentions": [
+        {
+          "seekSec": 310.1,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 11,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Monday closes with Houston at cold Lambeau Field."
+        }
+      ]
+    },
+    {
+      "abbr": "IND",
+      "name": "Indianapolis Colts",
+      "matchupLabel": "IND @ CLE",
+      "gameId": "2026_17_IND_CLE",
+      "mentions": [
+        {
+          "seekSec": 242.83,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "hour crosswind, and Indy at Cleveland in crisp 31-degree air. Our lone active"
+        }
+      ]
+    },
+    {
+      "abbr": "JAX",
+      "name": "Jacksonville Jaguars",
+      "matchupLabel": "WAS @ JAX",
+      "gameId": "2026_17_WAS_JAX",
+      "mentions": [
+        {
+          "seekSec": 98.79,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 3,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "Patrick Mahomes and Trevor Lawrence are dead even at 19.0."
+        },
+        {
+          "seekSec": 164.44,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "defense. Behind him: Parker Washington at 17.6, Ja'Marr Chase at 17.3, Malik"
+        },
+        {
+          "seekSec": 200.12,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 7,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Then you've got Brenton Strange at 11.4, Mike Gesicki at 11.3, Dalton"
+        },
+        {
+          "seekSec": 223.17,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 8,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Saturday gives us Washington at Jacksonville, Jags minus 7, then Kansas City at"
+        }
+      ]
+    },
+    {
+      "abbr": "KC",
+      "name": "Kansas City Chiefs",
+      "matchupLabel": "KC @ LAC",
+      "gameId": "2026_17_KC_LAC",
+      "mentions": [
+        {
+          "seekSec": 97.19,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 3,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "19.9 indoors, and Patrick Mahomes and Trevor Lawrence are dead even at"
+        },
+        {
+          "seekSec": 226.75,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 8,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "minus 7, then Kansas City at the Chargers in SoFi Dome where our fair line"
+        }
+      ]
+    },
+    {
+      "abbr": "LAC",
+      "name": "Los Angeles Chargers",
+      "matchupLabel": "KC @ LAC",
+      "gameId": "2026_17_KC_LAC",
+      "mentions": [
+        {
+          "seekSec": 226.75,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 8,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "minus 7, then Kansas City at the Chargers in SoFi Dome where our fair line"
+        }
+      ]
+    },
+    {
+      "abbr": "LAR",
+      "name": "Los Angeles Rams",
+      "matchupLabel": "LAR @ TB",
+      "gameId": "2026_17_LAR_TB",
+      "mentions": [
+        {
+          "seekSec": 147.06,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "don't sleep on Blake Corum at 16.2 pounding that banged-up Bucs front!"
+        },
+        {
+          "seekSec": 276.95,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 10,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "hour MetLife winds. Rams at Bucs sits at L.A. minus 3.5, Steelers head"
+        },
+        {
+          "seekSec": 331.21,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 12,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "it out with Blake Corum OVER 74.5 rushing, Pat Bryant OVER 68.5"
+        }
+      ]
+    },
+    {
+      "abbr": "LV",
+      "name": "Las Vegas Raiders",
+      "matchupLabel": "LV @ ARI",
+      "gameId": "2026_17_LV_ARI",
+      "mentions": [
+        {
+          "seekSec": 142.75,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "hit 19.6, and Ashton Jeanty cracks the top six at 19.1. Oh"
+        },
+        {
+          "seekSec": 170.4,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "Nabers at 16.2, Tre Tucker at 16.0, and Khalil Shakir at 15.9."
+        },
+        {
+          "seekSec": 282.21,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 10,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "Tennessee, and the Raiders draw Arizona indoors."
+        }
+      ]
+    },
+    {
+      "abbr": "MIA",
+      "name": "Miami Dolphins",
+      "matchupLabel": "BUF @ MIA",
+      "gameId": "2026_17_BUF_MIA",
+      "mentions": [
+        {
+          "seekSec": 257.1,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "55-point dome shootout. Buffalo at Miami wraps the block with the Bills minus"
+        }
+      ]
+    },
+    {
+      "abbr": "MIN",
+      "name": "Minnesota Vikings",
+      "matchupLabel": "MIN @ NYJ",
+      "gameId": "2026_17_MIN_NYJ",
+      "mentions": [
+        {
+          "seekSec": 36.85,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 1,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "gusting to 21. Minnesota at the Jets brings 15 mile per hour MetLife winds"
+        },
+        {
+          "seekSec": 269.41,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 10,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "weather prints money. Minnesota at the Jets fires an active UNDER 37.5 at plus"
+        }
+      ]
+    },
+    {
+      "abbr": "NE",
+      "name": "New England Patriots",
+      "matchupLabel": "DEN @ NE",
+      "gameId": "2026_17_DEN_NE",
+      "mentions": [
+        {
+          "seekSec": 306.75,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 11,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Sunday night is Denver at New England, and Monday closes with Houston at cold"
+        }
+      ]
+    },
+    {
+      "abbr": "NO",
+      "name": "New Orleans Saints",
+      "matchupLabel": "NO @ ATL",
+      "gameId": "2026_17_NO_ATL",
+      "mentions": [
+        {
+          "seekSec": 234.72,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "early opens with Saints at Falcons in the dome, Seattle at Carolina with"
+        }
+      ]
+    },
+    {
+      "abbr": "NYG",
+      "name": "New York Giants",
+      "matchupLabel": "NYG @ DAL",
+      "gameId": "2026_17_NYG_DAL",
+      "mentions": [
+        {
+          "seekSec": 168.57,
+          "chapterIdx": 2,
+          "chapterPill": "WR & TE",
+          "chapterTitle": "Top Projected Fantasy WRs & TEs (Injury-Audited)",
+          "turnIdx": 6,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "Chase at 17.3, Malik Nabers at 16.2, Tre Tucker at 16.0, and"
+        },
+        {
+          "seekSec": 249.56,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "this half is Giants at Cowboys OVER 53.5 at plus 1.95 percent EV"
+        }
+      ]
+    },
+    {
+      "abbr": "NYJ",
+      "name": "New York Jets",
+      "matchupLabel": "MIN @ NYJ",
+      "gameId": "2026_17_MIN_NYJ",
+      "mentions": [
+        {
+          "seekSec": 36.85,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 1,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "gusting to 21. Minnesota at the Jets brings 15 mile per hour MetLife winds"
+        },
+        {
+          "seekSec": 269.41,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 10,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "weather prints money. Minnesota at the Jets fires an active UNDER 37.5 at plus"
+        }
+      ]
+    },
+    {
+      "abbr": "PHI",
+      "name": "Philadelphia Eagles",
+      "matchupLabel": "PHI @ SF",
+      "gameId": "2026_17_PHI_SF",
+      "mentions": [
+        {
+          "seekSec": 28.68,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 1,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "off the radar. Philly at San Francisco is looking ugly — steady rain at"
+        },
+        {
+          "seekSec": 297.68,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 11,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "the whole week? Philly at San Francisco UNDER 44.5 at a massive plus 8.47"
+        },
+        {
+          "seekSec": 344.87,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 13,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "passing overs in Philly at San Francisco, lean into the ground volume, and double-check"
+        }
+      ]
+    },
+    {
+      "abbr": "PIT",
+      "name": "Pittsburgh Steelers",
+      "matchupLabel": "PIT @ TEN",
+      "gameId": "2026_17_PIT_TEN",
+      "mentions": [
+        {
+          "seekSec": 279.56,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 10,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "L.A. minus 3.5, Steelers head to Tennessee, and the Raiders draw Arizona indoors."
+        }
+      ]
+    },
+    {
+      "abbr": "SEA",
+      "name": "Seattle Seahawks",
+      "matchupLabel": "SEA @ CAR",
+      "gameId": "2026_17_SEA_CAR",
+      "mentions": [
+        {
+          "seekSec": 139.73,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "Williams share 19.8, Kenneth Walker and James Cook hit 19.6, and Ashton"
+        },
+        {
+          "seekSec": 237.54,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 9,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "in the dome, Seattle at Carolina with a 9.4 mile per hour crosswind,"
+        }
+      ]
+    },
+    {
+      "abbr": "SF",
+      "name": "San Francisco 49ers",
+      "matchupLabel": "PHI @ SF",
+      "gameId": "2026_17_PHI_SF",
+      "mentions": [
+        {
+          "seekSec": 28.68,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 1,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "off the radar. Philly at San Francisco is looking ugly — steady rain at"
+        },
+        {
+          "seekSec": 135.9,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 5,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "31st-ranked run defense. Christian McCaffrey and Javonte Williams share 19.8, Kenneth Walker"
+        },
+        {
+          "seekSec": 297.68,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 11,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "the whole week? Philly at San Francisco UNDER 44.5 at a massive plus 8.47"
+        },
+        {
+          "seekSec": 344.87,
+          "chapterIdx": 5,
+          "chapterPill": "PROPS",
+          "chapterTitle": "Notable Week 17 Player Prop Bets & Verdict",
+          "turnIdx": 13,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "passing overs in Philly at San Francisco, lean into the ground volume, and double-check"
+        }
+      ]
+    },
+    {
+      "abbr": "TB",
+      "name": "Tampa Bay Buccaneers",
+      "matchupLabel": "LAR @ TB",
+      "gameId": "2026_17_LAR_TB",
+      "mentions": [
+        {
+          "seekSec": 52.66,
+          "chapterIdx": 0,
+          "chapterPill": "ANALYTICS",
+          "chapterTitle": "Championship Week 17 · Key Data & Analytics",
+          "turnIdx": 2,
+          "speakerId": "darius_knox",
+          "speakerName": "Darius \"Tank\" Knox",
+          "snippet": "wind! Tampa loses Vita Vea, Josiah Trotter, and Antoine Winfield Junior —"
+        },
+        {
+          "seekSec": 276.95,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 10,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "hour MetLife winds. Rams at Bucs sits at L.A. minus 3.5, Steelers head"
+        }
+      ]
+    },
+    {
+      "abbr": "TEN",
+      "name": "Tennessee Titans",
+      "matchupLabel": "PIT @ TEN",
+      "gameId": "2026_17_PIT_TEN",
+      "mentions": [
+        {
+          "seekSec": 279.56,
+          "chapterIdx": 4,
+          "chapterPill": "GAMES 9–16",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 9–16 (Early – MNF)",
+          "turnIdx": 10,
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "snippet": "L.A. minus 3.5, Steelers head to Tennessee, and the Raiders draw Arizona indoors."
+        }
+      ]
+    },
+    {
+      "abbr": "WAS",
+      "name": "Washington Commanders",
+      "matchupLabel": "WAS @ JAX",
+      "gameId": "2026_17_WAS_JAX",
+      "mentions": [
+        {
+          "seekSec": 87.13,
+          "chapterIdx": 1,
+          "chapterPill": "QB & RB",
+          "chapterTitle": "Top Projected Fantasy QBs & RBs (Week 17)",
+          "turnIdx": 3,
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "snippet": "yards baked in. Jayden Daniels is second at 21.4, Joe Burrow third"
+        },
+        {
+          "seekSec": 223.17,
+          "chapterIdx": 3,
+          "chapterPill": "GAMES 1–8",
+          "chapterTitle": "All Week 17 Games Outlook · Slate 1–8 (TNF – Early)",
+          "turnIdx": 8,
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "snippet": "Saturday gives us Washington at Jacksonville, Jags minus 7, then Kansas City at"
+        }
+      ]
+    }
+  ]
+}

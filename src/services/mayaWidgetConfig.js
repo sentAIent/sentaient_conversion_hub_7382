@@ -24,6 +24,7 @@ import {
 import {
   DEFAULT_LAUNCHER_CONFIG,
   LAUNCHER_POSITIONS,
+  formatBrandAvatarsSubtitle,
   normalizeLauncherConfig,
 } from './mayaLauncherConfig';
 
@@ -441,13 +442,20 @@ export function resolveWidgetConfig(overrideConfig = null, { isExternalClient } 
     ? base.quickPrompts
     : [];
   const safeAppId = raw.appId ? sanitizePromptInput(String(raw.appId), 40).toLowerCase() : base.appId || 'sentaient';
+  const safeSiteName = sanitizePromptInput(raw.siteName || base.siteName, 80) || base.siteName;
+  const launcherFallback = external
+    ? {
+        ...(base.launcher || DEFAULT_LAUNCHER_CONFIG),
+        subtitle: formatBrandAvatarsSubtitle(raw.brandName || safeSiteName),
+      }
+    : base.launcher || DEFAULT_LAUNCHER_CONFIG;
   const resolvedLauncher = normalizeLauncherConfig(
     {
       ...(raw.position ? { position: raw.position } : {}),
       ...(raw.bottomOffset !== undefined ? { offsetY: raw.bottomOffset } : {}),
       ...(raw.launcher && typeof raw.launcher === 'object' ? raw.launcher : {}),
     },
-    base.launcher || DEFAULT_LAUNCHER_CONFIG
+    launcherFallback
   );
 
   return {
@@ -456,7 +464,7 @@ export function resolveWidgetConfig(overrideConfig = null, { isExternalClient } 
     appId: safeAppId,
     isExternalClient: external,
     isFirstPartyApp: !external && Boolean(raw.isFirstPartyApp || !raw.isExternalClient),
-    siteName: sanitizePromptInput(raw.siteName || base.siteName, 80) || base.siteName,
+    siteName: safeSiteName,
     avatarUrl: safeAvatarUrl,
     framing: resolvedFraming,
     councilAvatars: resolvedCouncilAvatars,

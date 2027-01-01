@@ -36,10 +36,14 @@ async function loadModules() {
     .replace(/from '\.\/adminComparisonLedgerEngine';/, `from '${compUrl}';`);
   const w15Url = compileToDataUrl(w15Src);
 
+  const weatherUrl = compileToDataUrl(
+    fs.readFileSync(path.join(rootDir, 'src/lib/quant/stadiumWeatherEngine.ts'), 'utf8')
+  );
   const autoSrc = fs
     .readFileSync(path.join(rootDir, 'src/lib/quant/autonomousWeeklyEngine.ts'), 'utf8')
     .replace('./modelGovernanceEngine', govUrl)
     .replace('./adminComparisonLedgerEngine', compUrl)
+    .replace('./stadiumWeatherEngine', weatherUrl)
     .replace(/import type \{[^}]+\} from '\.\/nflSlateLedgerEngine';/s, '');
   const autoUrl = compileToDataUrl(autoSrc);
 

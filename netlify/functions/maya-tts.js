@@ -5,6 +5,15 @@ const ELEVENLABS_VOICE_MAP = {
   sage: 'ThT5KcBeYPX3keUQqHPh',
   jarvis: 'pNInz6obpgDQGcFmaJgB',
   atlas: 'ErXwobaYiN019PkySvjV',
+  tank: 'pNInz6obpgDQGcFmaJgB',
+  troy: 'ErXwobaYiN019PkySvjV',
+  vinnie: 'VR6AewLTigWG4xSOukaG',
+  harlan: 'TxGEqnHWrfWFTfGW9XjX',
+  devon: 'onwK4e9ZLuTAKqWW03F9',
+  viktor: 'N2lVS1w4EtoT3dr4eOWO',
+  sienna: 'EXAVITQu4vr4xnSDxMaL',
+  camille: '21m00Tcm4TlvDq8ikWAM',
+  graham: 'JBFqnCBsd6RMkjVDRZzb',
 };
 
 const OPENAI_VOICE_MAP = {
@@ -14,6 +23,15 @@ const OPENAI_VOICE_MAP = {
   sage: 'sage',
   jarvis: 'onyx',
   atlas: 'echo',
+  tank: 'onyx',
+  troy: 'echo',
+  vinnie: 'fable',
+  harlan: 'ash',
+  devon: 'alloy',
+  viktor: 'onyx',
+  sienna: 'shimmer',
+  camille: 'coral',
+  graham: 'sage',
 };
 
 function getCorsHeaders() {
@@ -46,6 +64,15 @@ exports.handler = async (event) => {
           { id: 'aria', label: 'Aria (Crisp)' },
           { id: 'sage', label: 'Sage (Composed)' },
           { id: 'atlas', label: 'Atlas (Deep)' },
+          { id: 'tank', label: 'Tank (Ex-LB Film Desk)' },
+          { id: 'troy', label: 'Troy (Ex-QB Analyst)' },
+          { id: 'vinnie', label: 'Vinnie (Play-by-Play Hype)' },
+          { id: 'harlan', label: 'Harlan (Classic Booth)' },
+          { id: 'devon', label: 'Devon (Sideline/Courtside)' },
+          { id: 'viktor', label: 'Viktor (Syndicate Quant)' },
+          { id: 'sienna', label: 'Sienna (Vegas Floor Trader)' },
+          { id: 'camille', label: 'Camille (Studio Anchor)' },
+          { id: 'graham', label: 'Graham (Senior Columnist)' },
         ],
       }),
     };
