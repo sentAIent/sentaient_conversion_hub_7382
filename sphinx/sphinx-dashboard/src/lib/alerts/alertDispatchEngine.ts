@@ -185,6 +185,8 @@ export const LIVE_AUTOMATIC_ALERT_CATEGORIES: AlertCategory[] = [
   'space_weather',
   'weather_update',
   'air_quality',
+  'weather_modification',
+  'tap_water_quality',
   'cbrn_hazard',
   'severe_weather',
   'wildfire_vector',
@@ -1088,6 +1090,26 @@ export function createDefaultRules(): Record<AlertCategory, AlertRuleConfig> {
       true,
       'medium',
       25
+    ),
+    weather_modification: makeRule(
+      'weather_modification',
+      'hazards',
+      '🌧️',
+      'Weather Modification & Cloud Seeding (NOAA)',
+      'Proximity alerts for active NOAA-filed cloud seeding seasons and newly filed weather modification projects (15 U.S.C. § 330).',
+      true,
+      'low',
+      160
+    ),
+    tap_water_quality: makeRule(
+      'tap_water_quality',
+      'hazards',
+      '🚰',
+      'Tap Water Quality, PFAS & EPA Violations',
+      'EPA SDWIS health-based drinking water violations, UCMR 5 PFAS MCL exceedances (4 ppt PFOA/PFOS), and Lead/Copper alerts.',
+      true,
+      'medium',
+      40
     ),
     severe_weather: makeRule(
       'severe_weather',
@@ -3395,6 +3417,51 @@ class AlertDispatchEngine {
         targetCoords: { lat: refLat, lng: refLon },
         actionText: 'Open Weather HUD → SRM & AIR tabs for live optical depth and PM2.5',
       });
+    }
+
+    if (this.prefs.rules.tap_water_quality?.enabled) {
+      const waterRadiusKm = Number(this.prefs.rules.tap_water_quality.radiusKm || 40);
+      import('../intelligence/tapWaterEngine')
+        .then(({ fetchTapWaterIntelligence }) => fetchTapWaterIntelligence(refLat, refLon, { radiusKm: waterRadiusKm }))
+        .then((water) => {
+          if (!water?.assessment) return;
+          if (water.assessment.healthViolationCount <= 0 && water.assessment.pfasExceedanceCount <= 0) return;
+          this.dispatchBackground({
+            id: `tap_water_alert_${getLocalDateIso()}_${water.systems[0]?.pwsid || 'local'}`,
+            category: 'tap_water_quality',
+            title: `EPA Drinking Water Alert (Grade ${water.assessment.grade})`,
+            description: water.assessment.summary,
+            severity: water.assessment.healthViolationCount > 0 ? 'high' : 'medium',
+            distanceMeters: 0,
+            targetCoords: { lat: refLat, lng: refLon },
+            actionText: 'Open SPHINX → Tap Water & PFAS Intelligence for utility breakdown',
+          });
+        })
+        .catch(() => {});
+    }
+
+    if (this.prefs.rules.weather_modification?.enabled) {
+      const wmRadiusKm = Number(this.prefs.rules.weather_modification.radiusKm || 160);
+      import('../intelligence/weatherModificationEngine')
+        .then(({ fetchNearbyWeatherModification }) => fetchNearbyWeatherModification(refLat, refLon, wmRadiusKm))
+        .then((summary) => {
+          if (!summary || summary.activeNearbyCount <= 0) return;
+          const nearest = summary.nearestActive;
+          const agentLabel = nearest?.agents?.length ? ` • Agents: ${nearest.agents.slice(0, 2).join(', ')}` : '';
+          this.dispatchBackground({
+            id: `weather_mod_active_${getLocalDateIso()}_${summary.stateCode || 'local'}`,
+            category: 'weather_modification',
+            title: `${summary.activeNearbyCount} Active NOAA Cloud Seeding Program(s) Nearby`,
+            description: nearest
+              ? `${nearest.title} (${nearest.noaaNumber}) is active within ${Math.round(nearest.distanceKm ?? 0)} km${agentLabel}.`
+              : `${summary.activeNearbyCount} active weather modification filing(s) within ${Math.round(wmRadiusKm)} km.`,
+            severity: 'low',
+            distanceMeters: Math.round((nearest?.distanceKm ?? 0) * 1000),
+            targetCoords: nearest ? { lat: nearest.lat, lng: nearest.lon } : { lat: refLat, lng: refLon },
+            actionText: 'Open SPHINX → Weather Mod (NOAA) Registry to inspect filings and PDFs',
+          });
+        })
+        .catch(() => {});
     }
 
     if (

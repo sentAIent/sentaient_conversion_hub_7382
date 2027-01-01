@@ -6,10 +6,28 @@ export function isLocalHost(): boolean {
   );
 }
 
+export function isNativeCapacitorRuntime(): boolean {
+  if (typeof window === 'undefined') return false;
+  const protocol = window.location.protocol;
+  return (
+    protocol === 'capacitor:' ||
+    protocol === 'ionic:' ||
+    protocol === 'file:' ||
+    Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.())
+  );
+}
+
+function resolveRemoteOrLocalOrigin(): string {
+  const configured = process.env.NEXT_PUBLIC_BILLING_API_URL?.trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  if (isNativeCapacitorRuntime()) return 'https://sentaient.com';
+  return '';
+}
+
 export function getSphinxApiBaseUrl(): string | null {
   const configured = process.env.NEXT_PUBLIC_SPHINX_API_URL?.trim().replace(/\/+$/, '');
   if (configured) return configured;
-  if (isLocalHost()) return 'http://127.0.0.1:3117';
+  if (isLocalHost() && !isNativeCapacitorRuntime()) return 'http://127.0.0.1:3117';
   return null;
 }
 
@@ -28,7 +46,7 @@ export function getSphinxWsUrl(): string | null {
     if (configuredApi.startsWith('https://')) return configuredApi.replace(/^https:\/\//, 'wss://');
     if (configuredApi.startsWith('http://')) return configuredApi.replace(/^http:\/\//, 'ws://');
   }
-  if (isLocalHost()) return 'ws://localhost:3117';
+  if (isLocalHost() && !isNativeCapacitorRuntime()) return 'ws://localhost:3117';
   return null;
 }
 
@@ -40,10 +58,10 @@ export function isSphinxApiUrl(url?: string): boolean {
 }
 
 export function getBillingApiBaseUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_BILLING_API_URL?.trim().replace(/\/+$/, '') ||
-    (isLocalHost() ? 'http://127.0.0.1:3117' : '')
-  );
+  const configured = process.env.NEXT_PUBLIC_BILLING_API_URL?.trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  if (isNativeCapacitorRuntime()) return 'https://sentaient.com';
+  return isLocalHost() ? 'http://127.0.0.1:3117' : '';
 }
 
 export function getAccountDeletionUrl(): string {
@@ -51,56 +69,61 @@ export function getAccountDeletionUrl(): string {
 }
 
 export function getAlertDispatchUrl(): string {
-  return getSphinxApiUrl('/api/alerts/dispatch') || `${getBillingApiBaseUrl()}/api/alerts/dispatch`;
+  return getSphinxApiUrl('/api/alerts/dispatch') || `${resolveRemoteOrLocalOrigin()}/api/alerts/dispatch`;
 }
 
 export function getAlertChannelsUrl(): string {
-  return getSphinxApiUrl('/api/alerts/channels') || `${getBillingApiBaseUrl()}/api/alerts/channels`;
+  return getSphinxApiUrl('/api/alerts/channels') || `${resolveRemoteOrLocalOrigin()}/api/alerts/channels`;
 }
 
 export function getAlertProfileUrl(): string {
-  return getSphinxApiUrl('/api/alerts/profile') || `${getBillingApiBaseUrl()}/api/alerts/profile`;
+  return getSphinxApiUrl('/api/alerts/profile') || `${resolveRemoteOrLocalOrigin()}/api/alerts/profile`;
 }
 
 export function getAlertMonitorStatusUrl(): string {
-  return getSphinxApiUrl('/api/alerts/monitor/status') || `${getBillingApiBaseUrl()}/api/alerts/monitor/status`;
+  return getSphinxApiUrl('/api/alerts/monitor/status') || `${resolveRemoteOrLocalOrigin()}/api/alerts/monitor/status`;
 }
 
 export function getAlertMonitorRunUrl(): string {
-  return getSphinxApiUrl('/api/alerts/monitor/run') || `${getBillingApiBaseUrl()}/api/alerts/monitor/run`;
+  return getSphinxApiUrl('/api/alerts/monitor/run') || `${resolveRemoteOrLocalOrigin()}/api/alerts/monitor/run`;
 }
 
 export function getMayaTtsUrl(): string {
-  return getSphinxApiUrl('/api/maya/tts') || `${getBillingApiBaseUrl()}/api/maya/tts`;
+  return getSphinxApiUrl('/api/maya/tts') || `${resolveRemoteOrLocalOrigin()}/api/maya/tts`;
 }
 
 export function getMayaTtsStatusUrl(): string {
-  return getSphinxApiUrl('/api/maya/tts/status') || `${getBillingApiBaseUrl()}/api/maya/tts/status`;
+  return getSphinxApiUrl('/api/maya/tts/status') || `${resolveRemoteOrLocalOrigin()}/api/maya/tts/status`;
 }
 
 export function getSoilIntelUrl(): string {
-  return getSphinxApiUrl('/api/soil/intel') || `${getBillingApiBaseUrl()}/api/soil/intel`;
+  return getSphinxApiUrl('/api/soil/intel') || `${resolveRemoteOrLocalOrigin()}/api/soil/intel`;
 }
 
 export function getAnalyticsIngestUrl(): string {
   const configured = process.env.NEXT_PUBLIC_BILLING_API_URL?.trim().replace(/\/+$/, '');
   if (configured) return `${configured}/.netlify/functions/analytics-ingest`;
+  if (isNativeCapacitorRuntime()) return 'https://sentaient.com/.netlify/functions/analytics-ingest';
   return '/.netlify/functions/analytics-ingest';
 }
 
 export function getGeocodeApiUrl(): string {
   const configured = process.env.NEXT_PUBLIC_GEOCODE_API_URL?.trim().replace(/\/+$/, '');
   if (configured) return configured;
-  if (typeof window !== 'undefined') {
-    const protocol = window.location.protocol;
-    const isNativeCapacitor =
-      protocol === 'capacitor:' ||
-      protocol === 'ionic:' ||
-      protocol === 'file:' ||
-      Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
-    if (isNativeCapacitor) {
-      return 'https://sentaient.com/api/geocode';
-    }
-  }
+  if (isNativeCapacitorRuntime()) return 'https://sentaient.com/api/geocode';
   return '/api/geocode';
+}
+
+export function getWeatherModApiUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_WEATHER_MOD_API_URL?.trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  if (isNativeCapacitorRuntime()) return 'https://sentaient.com/api/weather-modification';
+  return '/api/weather-modification';
+}
+
+export function getWaterIntelApiUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_WATER_INTEL_API_URL?.trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  if (isNativeCapacitorRuntime()) return 'https://sentaient.com/api/water-intel';
+  return '/api/water-intel';
 }

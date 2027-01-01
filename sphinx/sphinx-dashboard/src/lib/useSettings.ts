@@ -99,6 +99,7 @@ export interface UserSettings {
     weather_apple_hud: boolean;
     atmospheric_radar: boolean;
     chemical_spraying: boolean;
+    weather_modification: boolean;
     power_lines: boolean;
     utility_companies: boolean;
     fiber_cables: boolean;
@@ -187,6 +188,7 @@ const DEFAULT_SETTINGS: UserSettings = {
     weather_apple_hud: false,
     atmospheric_radar: false,
     chemical_spraying: false,
+    weather_modification: false,
     power_lines: false,
     utility_companies: false,
     fiber_cables: false,

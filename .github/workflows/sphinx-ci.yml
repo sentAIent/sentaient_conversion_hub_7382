@@ -60,6 +60,9 @@ jobs:
           node --check netlify/functions/alert-profile.js
           node --check netlify/functions/alert-monitor-scheduled.js
           node --check netlify/functions/soil-intel.js
+          node --check netlify/functions/geocode.js
+          node --check netlify/functions/weather-modification.js
+          node --check netlify/functions/water-intel.js
           node --check netlify/functions/analytics-ingest.js
           node --check netlify/edge-functions/embed-headers.js
           node --check netlify/edge-functions/concierge-cors.js
@@ -81,7 +84,7 @@ jobs:
         working-directory: sphinx/sphinx-dashboard
         run: |
           rm -rf /tmp/sphinx_ci_tests
-          ./node_modules/.bin/tsc --outDir /tmp/sphinx_ci_tests --rootDir src --module commonjs --target ES2020 --esModuleInterop --skipLibCheck \
+          ./node_modules/.bin/tsc --outDir /tmp/sphinx_ci_tests --rootDir src --module commonjs --target ES2020 --esModuleInterop --skipLibCheck --resolveJsonModule \
             src/lib/space/spaceWeatherEngine.ts \
             src/lib/survival/offlineMapPackEngine.ts \
             src/lib/solar/sunExposureEngine.ts \
@@ -91,7 +94,15 @@ jobs:
             src/lib/intelligence/environmentalTelemetryEngine.ts \
             src/lib/intelligence/cyberGridTelemetryEngine.ts \
             src/lib/intelligence/soilContaminationEngine.ts \
+            src/lib/intelligence/weatherModificationEngine.ts \
+            src/lib/intelligence/chemicalSprayingEngine.ts \
+            src/lib/intelligence/tapWaterEngine.ts \
+            src/lib/intelligence/cloudSeedingFlightEngine.ts \
+            src/lib/intelligence/environmentalReportCardEngine.ts \
             src/lib/embed/sphinxEmbedConfig.ts \
+            src/lib/geo/geocodingEngine.ts \
+            src/lib/maps/tileZoomGuard.ts \
+            src/lib/apiConfig.ts \
             src/lib/analytics/attribution.ts \
             src/lib/analytics/sphinxChatbotAnalytics.ts
           node scripts/verify_ci_engines.mjs
@@ -111,4 +122,5 @@ jobs:
           test -f .next-export/delete-account/index.html || test -f .next-export/delete-account.html
           test -f .next-export/manifest.json
           test -f .next-export/sw.js
+          test -f .next-export/data/noaa-weather-modification.json
           echo "All core distribution artifacts verified."

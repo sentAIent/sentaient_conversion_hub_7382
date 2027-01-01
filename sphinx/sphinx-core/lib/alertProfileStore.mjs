@@ -102,10 +102,15 @@ export function pruneMonitorState(monitorState = {}, timezone = 'UTC', now = Dat
     if (v && typeof v === 'object') nextBaselines[k] = v;
   }
 
+  const seenWeatherModIds = Array.isArray(monitorState?.seenWeatherModIds)
+    ? monitorState.seenWeatherModIds.filter((x) => typeof x === 'string' && x).slice(-200)
+    : [];
+
   return {
     cooldownMap: nextCooldown,
     sunMilestonesSent: nextSun,
     gaugeBaselines: nextBaselines,
+    seenWeatherModIds,
     lastEvaluatedAt: monitorState?.lastEvaluatedAt || null,
     lastSummary: monitorState?.lastSummary || null,
     recentBackgroundAlerts: recent,

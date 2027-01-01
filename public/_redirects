@@ -1,6 +1,8 @@
 /api/analytics /.netlify/functions/analytics-ingest 200!
 /api/soil/intel /.netlify/functions/soil-intel 200!
 /api/geocode /.netlify/functions/geocode 200!
+/api/weather-modification /.netlify/functions/weather-modification 200!
+/api/water-intel /.netlify/functions/water-intel 200!
 /api/alerts/profile /.netlify/functions/alert-profile 200!
 /api/alerts/monitor/* /.netlify/functions/alert-monitor-scheduled 200!
 /api/alerts/* /.netlify/functions/alert-dispatch 200!

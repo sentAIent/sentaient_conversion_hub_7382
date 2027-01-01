@@ -273,6 +273,9 @@ export function buildSphinxFullLaunchUrl(
     label?: string;
     saveHome?: boolean;
     openAlerts?: boolean;
+    openWeatherMod?: boolean;
+    weatherModState?: string;
+    openReportCard?: boolean;
   },
   hostOrigin = 'https://sentaient.com'
 ): string {
@@ -295,6 +298,9 @@ export function buildSphinxFullLaunchUrl(
   if (label) params.set('label', label);
   if (opts.saveHome) params.set('saveHome', '1');
   if (opts.openAlerts) params.set('openAlerts', '1');
+  if (opts.openWeatherMod) params.set('wm_open', '1');
+  if (opts.weatherModState) params.set('wm_st', opts.weatherModState.toUpperCase().slice(0, 2));
+  if (opts.openReportCard) params.set('report', '1');
   const q = params.toString();
   return `${base}/sphinx/${q ? `?${q}` : ''}`;
 }

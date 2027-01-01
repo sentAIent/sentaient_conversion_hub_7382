@@ -190,6 +190,18 @@
   force = true
 
 [[redirects]]
+  from = "/api/weather-modification"
+  to = "/.netlify/functions/weather-modification"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/water-intel"
+  to = "/.netlify/functions/water-intel"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/maya/tts/*"
   to = "/.netlify/functions/maya-tts"
   status = 200
@@ -450,6 +462,10 @@
 
 [functions."alert-monitor-scheduled"]
   schedule = "*/5 * * * *"
+  included_files = ["netlify/functions/data/noaa-weather-modification.json"]
+
+[functions."weather-modification"]
+  included_files = ["netlify/functions/data/noaa-weather-modification.json"]
 
 [functions."autopilot-scheduler-cron"]
   schedule = "*/30 * * * *"
