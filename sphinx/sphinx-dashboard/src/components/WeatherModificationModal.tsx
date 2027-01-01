@@ -46,6 +46,9 @@ interface WeatherModificationModalProps {
   userLon?: number | null;
   initialSearch?: string;
   initialState?: string;
+  correlatedFlightsCount?: number;
+  confirmedFlightsCount?: number;
+  correlatedFlightSummary?: string;
   onFocusLocation?: (lat: number, lon: number, record: WeatherModRecord) => void;
   onOpenAlerts?: () => void;
 }
@@ -99,6 +102,9 @@ export const WeatherModificationModal: React.FC<WeatherModificationModalProps> =
   userLon,
   initialSearch = '',
   initialState = '',
+  correlatedFlightsCount = 0,
+  confirmedFlightsCount = 0,
+  correlatedFlightSummary = '',
   onFocusLocation,
   onOpenAlerts,
 }) => {
@@ -431,6 +437,30 @@ export const WeatherModificationModal: React.FC<WeatherModificationModalProps> =
 
           {dataset && !loading && (
             <>
+              {/* Live Flight & Radar Correlation Banner */}
+              <div
+                data-testid="wm-flight-correlation-banner"
+                className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border text-[11px] ${
+                  confirmedFlightsCount > 0
+                    ? 'bg-emerald-950/40 border-emerald-500/60 text-emerald-200'
+                    : correlatedFlightsCount > 0
+                      ? 'bg-amber-950/35 border-amber-500/50 text-amber-200'
+                      : 'bg-slate-950/70 border-gray-800 text-gray-300'
+                }`}
+              >
+                <span>
+                  <strong className="uppercase tracking-wide mr-1.5">Live ADS-B Flight Correlation:</strong>
+                  {confirmedFlightsCount > 0
+                    ? `${confirmedFlightsCount} FAA-matched cloud-seeding operator aircraft active inside a NOAA target zone${correlatedFlightSummary ? ` (${correlatedFlightSummary})` : ''}.`
+                    : correlatedFlightsCount > 0
+                      ? `${correlatedFlightsCount} candidate flight(s) matching seeding fleet or zone-orbit criteria${correlatedFlightSummary ? ` (${correlatedFlightSummary})` : ''}.`
+                      : 'Monitoring live ADS-B traffic against FAA cloud-seeding fleets (WMI, NAWC/Rainmaker, DRI, WWC, RHS, TX associations) & active NOAA target zones.'}
+                </span>
+                <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/40 border border-white/10">
+                  {confirmedFlightsCount > 0 ? 'LIVE MATCH' : correlatedFlightsCount > 0 ? 'TRACKING' : 'SCANNING'}
+                </span>
+              </div>
+
               {/* 3-Step Onboarding Strip */}
               {showOnboarding && (
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cyan-950/25 border border-cyan-900/60 text-[11px] text-gray-300">

@@ -57,6 +57,7 @@ function createLocalFunctionsMiddleware() {
     '/api/soil-intel': path.resolve(__dirname, 'netlify/functions/soil-intel.js'),
     '/api/geocode': path.resolve(__dirname, 'netlify/functions/geocode.js'),
     '/api/weather-modification': path.resolve(__dirname, 'netlify/functions/weather-modification.js'),
+    '/api/water-intel': path.resolve(__dirname, 'netlify/functions/water-intel.js'),
     '/api/alerts/profile': path.resolve(__dirname, 'netlify/functions/alert-profile.js'),
     '/api/alerts/monitor/status': path.resolve(__dirname, 'netlify/functions/alert-monitor-scheduled.js'),
     '/api/alerts/monitor/run': path.resolve(__dirname, 'netlify/functions/alert-monitor-scheduled.js'),

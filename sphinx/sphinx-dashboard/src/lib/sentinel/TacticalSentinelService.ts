@@ -15,6 +15,7 @@ export type SentinelThreatType =
   | 'weather_update'
   | 'air_quality'
   | 'weather_modification'
+  | 'tap_water_quality'
   | 'severe_weather'
   | 'flood_dam_risk'
   | 'cbrn_hazard'

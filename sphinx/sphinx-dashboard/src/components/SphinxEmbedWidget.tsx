@@ -91,6 +91,10 @@ import {
   WeatherModProximitySummary,
 } from '../lib/intelligence/weatherModificationEngine';
 import {
+  fetchTapWaterIntelligence,
+  TapWaterIntelligence,
+} from '../lib/intelligence/tapWaterEngine';
+import {
   sphinxChatbotAnalytics,
   SphinxEmbedEventName,
 } from '../lib/analytics/sphinxChatbotAnalytics';
@@ -221,6 +225,7 @@ export function SphinxEmbedWidget() {
 
   const [soilIntel, setSoilIntel] = useState<GlobalSoilIntelligence | null>(null);
   const [weatherModNearby, setWeatherModNearby] = useState<WeatherModProximitySummary | null>(null);
+  const [tapWater, setTapWater] = useState<TapWaterIntelligence | null>(null);
   const [usgsHydro, setUsgsHydro] = useState<UsgsHydrologyResult | null>(null);
 
   const [radiation, setRadiation] = useState<SafecastRadiationTelemetry | null>(null);
@@ -568,6 +573,7 @@ export function SphinxEmbedWidget() {
         srm,
         soil,
         wxMod,
+        water,
         usgs,
         rad,
         iono,
@@ -595,6 +601,7 @@ export function SphinxEmbedWidget() {
         fetchSolarRadiationTelemetry(loc.lat, loc.lon, loc.label, force).catch(() => null),
         fetchGlobalSoilIntelligence(loc.lat, loc.lon, force).catch(() => null),
         fetchNearbyWeatherModification(loc.lat, loc.lon, 200).catch(() => null),
+        fetchTapWaterIntelligence(loc.lat, loc.lon, { radiusKm: 40 }).catch(() => null),
         fetchNearestUsgsStreamGauges(loc.lat, loc.lon, 0.75, force).catch(() => null),
         fetchLiveSafecastRadiation(loc.lat, loc.lon, 250, force).catch(() => null),
         fetchLiveIonosphericTelemetry(loc.lat, loc.lon, force).catch(() => null),
@@ -667,6 +674,7 @@ export function SphinxEmbedWidget() {
       }
       if (soil) setSoilIntel(soil);
       setWeatherModNearby(wxMod || null);
+      setTapWater(water || null);
       if (usgs) setUsgsHydro(usgs);
       if (rad) setRadiation(rad);
       if (iono) setIonosphere(iono);
@@ -1732,6 +1740,29 @@ export function SphinxEmbedWidget() {
                     ))}
                   </>
                 )}
+                {tapWater?.assessment && (
+                  <div
+                    data-testid="embed-tap-water-card"
+                    className="p-2.5 rounded-lg bg-sky-950/35 border border-sky-500/40 space-y-1 text-[10px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-sky-200">Tap Water &amp; PFAS (EPA SDWIS / UCMR 5)</span>
+                      <span className={`px-1.5 py-0.5 rounded font-mono text-[9px] font-bold border ${
+                        tapWater.assessment.grade === 'N/A'
+                          ? 'bg-slate-900 text-gray-300 border-gray-700'
+                          : tapWater.assessment.healthViolationCount > 0 || tapWater.assessment.pfasExceedanceCount > 0
+                            ? 'bg-red-950 text-red-300 border-red-500/60'
+                            : 'bg-emerald-950 text-emerald-300 border-emerald-500/60'
+                      }`}>
+                        Grade {tapWater.assessment.grade}
+                      </span>
+                    </div>
+                    <div className="text-gray-200">{tapWater.assessment.summary}</div>
+                    <div className="text-[9px] text-gray-400">
+                      {tapWater.systems.length} utility system(s) • {tapWater.pfasDetections.length} UCMR detection(s) • {tapWater.superfundSites.length} PFAS Superfund nearby
+                    </div>
+                  </div>
+                )}
                 {usgsHydro?.gauges?.[0] && (
                   <div className="p-2 rounded-lg bg-cyan-950/35 border border-cyan-500/30 text-[10px]">
                     <div className="font-bold text-cyan-200">Nearest USGS Gauge: {usgsHydro.gauges[0].siteName}</div>
@@ -1793,18 +1824,33 @@ export function SphinxEmbedWidget() {
       {embedCfg.showLaunchCta && (
         <div ref={footerRef} className="px-3 py-2 bg-black/80 border-t border-white/10 flex items-center justify-between gap-2 shrink-0">
           <span className="text-[9px] text-gray-400 truncate">Powered by SPHINX Tactical OS</span>
-          <a
-            href={fullLaunchUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-testid="embed-open-full-sphinx"
-            onClick={() => trackEmbed('embed_full_launch', { preset: embedCfg.preset, hasLocation: Boolean(location) })}
-            className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-black flex items-center gap-1 shrink-0"
-            style={{ background: accent }}
-          >
-            <span>Open Full 3D SPHINX</span>
-            <ExternalLink size={10} />
-          </a>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <a
+              href={buildSphinxFullLaunchUrl(
+                { lat: location?.lat, lon: location?.lon, label: location?.label, openReportCard: true },
+                hostOrigin
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="embed-open-report-card"
+              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 text-cyan-200 flex items-center gap-1 shrink-0"
+            >
+              <span>A–F Report Card</span>
+              <ExternalLink size={9} />
+            </a>
+            <a
+              href={fullLaunchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="embed-open-full-sphinx"
+              onClick={() => trackEmbed('embed_full_launch', { preset: embedCfg.preset, hasLocation: Boolean(location) })}
+              className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-black flex items-center gap-1 shrink-0"
+              style={{ background: accent }}
+            >
+              <span>Open Full 3D SPHINX</span>
+              <ExternalLink size={10} />
+            </a>
+          </div>
         </div>
       )}
     </div>

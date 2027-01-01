@@ -107,8 +107,14 @@ const ChemicalSprayingModal = dynamic(() => import('./ChemicalSprayingModal').th
 import {
   fetchWeatherModificationDataset,
   buildWeatherModGeoJson,
+  WeatherModRecord,
 } from '../lib/intelligence/weatherModificationEngine';
+import {
+  correlateCloudSeedingFlights,
+  buildCloudSeedingFlightGeoJson,
+} from '../lib/intelligence/cloudSeedingFlightEngine';
 const WeatherModificationModal = dynamic(() => import('./WeatherModificationModal').then(m => m.WeatherModificationModal), { ssr: false });
+const EnvironmentalReportCardModal = dynamic(() => import('./EnvironmentalReportCardModal').then(m => m.EnvironmentalReportCardModal), { ssr: false });
 import { CriticalInfrastructureEngine } from '../lib/intelligence/criticalInfrastructureEngine';
 import { DefenseInfrastructureEngine } from '../lib/intelligence/defenseInfrastructureEngine';
 import { FloodHydrologyEngine } from '../lib/intelligence/floodHydrologyEngine';
@@ -1022,8 +1028,11 @@ export default function SphinxMap() {
   const [activeGlobalHazardEvent, setActiveGlobalHazardEvent] = useState<GlobalHazardEvent>(CURATED_GLOBAL_HAZARD_EVENTS[0]);
   const [isAtmosphericRadarOpen, setIsAtmosphericRadarOpen] = useState(false);
   const [isWeatherModModalOpen, setIsWeatherModModalOpen] = useState(false);
+  const [isReportCardOpen, setIsReportCardOpen] = useState(false);
+  const [reportCardInit, setReportCardInit] = useState<{ lat: number | null; lon: number | null; label: string }>({ lat: null, lon: null, label: '' });
   const [weatherModInitialSearch, setWeatherModInitialSearch] = useState('');
   const [weatherModInitialState, setWeatherModInitialState] = useState('');
+  const [weatherModRecords, setWeatherModRecords] = useState<WeatherModRecord[]>([]);
   const [weatherModGeoJson, setWeatherModGeoJson] = useState<GeoJSON.FeatureCollection>({
     type: 'FeatureCollection',
     features: [],
@@ -1971,6 +1980,7 @@ export default function SphinxMap() {
       const shouldSaveHome = params.get('saveHome') === '1';
       const shouldOpenAlerts = params.get('openAlerts') === '1';
       const shouldOpenWm = params.get('wm_open') === '1';
+      const shouldOpenReport = params.get('report') === '1';
       const wmStateParam = (params.get('wm_st') || '').trim();
       const wmQueryParam = (params.get('wm_q') || '').trim();
       if (params.has('lat') && (params.has('lon') || params.has('lng')) && Number.isFinite(dLat) && Number.isFinite(dLon)) {
@@ -2004,6 +2014,15 @@ export default function SphinxMap() {
         if (wmQueryParam) setWeatherModInitialSearch(wmQueryParam);
         setTimeout(() => setIsWeatherModModalOpen(true), 550);
         params.delete('wm_open');
+      }
+      if (shouldOpenReport) {
+        setReportCardInit({
+          lat: Number.isFinite(dLat) && params.has('lat') ? dLat : null,
+          lon: Number.isFinite(dLon) && (params.has('lon') || params.has('lng')) ? dLon : null,
+          label: dLabel,
+        });
+        setTimeout(() => setIsReportCardOpen(true), 550);
+        params.delete('report');
       }
       if ((params.has('lat') === false && shouldSaveHome) || shouldOpenAlerts) {
         const qStr = params.toString();
@@ -2192,13 +2211,15 @@ export default function SphinxMap() {
   } | null>(null);
   const [liveCyberAdvisories, setLiveCyberAdvisories] = useState<CisaKevAdvisory[]>([]);
   const [liveGridOutages, setLiveGridOutages] = useState<GridOutageEvent[]>([]);
-  // Load NOAA Weather Modification target zones when layer is enabled
+  // Load NOAA Weather Modification target zones when layer, aircraft correlation, or modal is active
   useEffect(() => {
-    if (!settings.layers.weather_modification) return;
+    if (!settings.layers.weather_modification && !settings.layers.aircraft && !isWeatherModModalOpen) return;
+    if (weatherModRecords.length > 0) return;
     let cancelled = false;
     fetchWeatherModificationDataset()
       .then((dataset) => {
         if (!cancelled) {
+          setWeatherModRecords(dataset.records);
           setWeatherModGeoJson(buildWeatherModGeoJson(dataset.records));
         }
       })
@@ -2206,7 +2227,36 @@ export default function SphinxMap() {
     return () => {
       cancelled = true;
     };
-  }, [settings.layers.weather_modification]);
+  }, [settings.layers.weather_modification, settings.layers.aircraft, isWeatherModModalOpen, weatherModRecords.length]);
+
+  const cloudSeedingFlights = React.useMemo(() => {
+    if (!aircraftFeatures.length || !weatherModRecords.length) return [];
+    return correlateCloudSeedingFlights(aircraftFeatures, weatherModRecords, {
+      radarActive: Boolean(settings.layers.weather_radar),
+    });
+  }, [aircraftFeatures, weatherModRecords, settings.layers.weather_radar]);
+
+  const cloudSeedingFlightGeoJson = React.useMemo(
+    () => buildCloudSeedingFlightGeoJson(cloudSeedingFlights),
+    [cloudSeedingFlights]
+  );
+
+  // Dispatch alert if a confirmed FAA cloud-seeding operator aircraft enters an active NOAA zone
+  useEffect(() => {
+    const confirmed = cloudSeedingFlights.find((m) => m.kind === 'confirmed_operator_in_zone');
+    if (!confirmed) return;
+    if (!alertDispatchEngine.getPreferences().rules.weather_modification?.enabled) return;
+    alertDispatchEngine.dispatchAlert({
+      id: `wxmod_flight_${confirmed.aircraftId}_${new Date().toISOString().slice(0, 13)}`,
+      category: 'weather_modification',
+      title: `Active Cloud-Seeding Flight: ${confirmed.callsign}`,
+      description: `${confirmed.operator} tracked at ${confirmed.altitudeFt.toLocaleString()} ft inside ${confirmed.matchedZone?.title || 'NOAA target zone'} (${confirmed.matchedZone?.noaaNumber || ''}).`,
+      severity: 'medium',
+      distanceMeters: 0,
+      targetCoords: { lat: confirmed.lat, lng: confirmed.lon },
+      actionText: 'Open SPHINX Weather Mod (NOAA) Registry to inspect flight correlation',
+    }).catch(() => {});
+  }, [cloudSeedingFlights]);
 
   const [soilContaminationGeoJson, setSoilContaminationGeoJson] = useState<GeoJSON.FeatureCollection>({
     type: 'FeatureCollection',
@@ -4435,6 +4485,23 @@ export default function SphinxMap() {
       description: 'Hypsometric color tinting, USGS 3D terrain elevation, and alpine summits',
       active: isTopoModalOpen,
       onSelect: () => setIsTopoModalOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-report-card',
+      label: 'Environmental Report Card',
+      icon: '📋',
+      category: 'Weather & Hazards',
+      badge: 'A-F PDF',
+      description: 'Unified 6-pillar A–F environmental grade (Air, EPA Water/PFAS, Soil, Radiation, Solar, Hazards) with printable PDF & permalink',
+      active: isReportCardOpen,
+      onSelect: () => {
+        setReportCardInit({
+          lat: isHomeLocationConfigured(settings) ? settings.home_location.lat : viewState.latitude,
+          lon: isHomeLocationConfigured(settings) ? settings.home_location.lon : viewState.longitude,
+          label: settings.home_location_name || '',
+        });
+        setIsReportCardOpen(true);
+      },
     },
     {
       id: 'hud-btn-tools-weather-modification',
@@ -10216,6 +10283,40 @@ export default function SphinxMap() {
           onSelectSite={(site) => setSelectedToxicSite(site)}
           selectedSiteId={selectedToxicSite?.site_id}
         />
+        {settings.layers.aircraft && cloudSeedingFlightGeoJson.features.length > 0 && (
+          <Source id="cloud-seeding-flights-source" type="geojson" data={cloudSeedingFlightGeoJson}>
+            <Layer
+              id="cloud-seeding-flight-ring"
+              source="cloud-seeding-flights-source"
+              type="circle"
+              paint={{
+                'circle-radius': 18,
+                'circle-color': ['coalesce', ['get', 'color'], '#10b981'],
+                'circle-opacity': 0.22,
+                'circle-stroke-width': 2,
+                'circle-stroke-color': ['coalesce', ['get', 'color'], '#10b981'],
+              }}
+            />
+            <Layer
+              id="cloud-seeding-flight-label"
+              source="cloud-seeding-flights-source"
+              type="symbol"
+              layout={{
+                'text-field': ['concat', ['get', 'callsign'], ' • ', ['get', 'operator']],
+                'text-size': 10,
+                'text-offset': [0, 1.8],
+                'text-anchor': 'top',
+                'text-font': ['Noto Sans Bold'],
+              }}
+              paint={{
+                'text-color': '#a7f3d0',
+                'text-halo-color': '#020617',
+                'text-halo-width': 1.6,
+              }}
+            />
+          </Source>
+        )}
+
         {settings.layers.weather_modification && weatherModGeoJson.features.length > 0 && (
           <Source id="weather-mod-live-source" type="geojson" data={weatherModGeoJson}>
             <Layer
@@ -13146,6 +13247,9 @@ export default function SphinxMap() {
         isOpen={isWaterPotabilityOpen}
         onClose={() => setIsWaterPotabilityOpen(false)}
         selectedSource={waterPotabilitySource}
+        userLat={isHomeLocationConfigured(settings) ? settings.home_location.lat : viewState.latitude}
+        userLon={isHomeLocationConfigured(settings) ? settings.home_location.lon : viewState.longitude}
+        locationLabel={settings.home_location_name || undefined}
       />
       <TacticalRepeaterModal
         isOpen={isRepeaterModalOpen}
@@ -13612,6 +13716,9 @@ export default function SphinxMap() {
         userLon={isHomeLocationConfigured(settings) ? settings.home_location.lon : viewState.longitude}
         initialSearch={weatherModInitialSearch}
         initialState={weatherModInitialState}
+        correlatedFlightsCount={cloudSeedingFlights.length}
+        confirmedFlightsCount={cloudSeedingFlights.filter((m) => m.kind === 'confirmed_operator_in_zone').length}
+        correlatedFlightSummary={cloudSeedingFlights.slice(0, 2).map((m) => m.callsign).join(', ')}
         onOpenAlerts={() => {
           setIsWeatherModModalOpen(false);
           setIsAlertCenterOpen(true);
@@ -13624,6 +13731,13 @@ export default function SphinxMap() {
             mapRef.current.flyTo({ center: [lon, lat], zoom: 8.5, duration: 1800 });
           }
         }}
+      />
+      <EnvironmentalReportCardModal
+        isOpen={isReportCardOpen}
+        onClose={() => setIsReportCardOpen(false)}
+        initialLat={reportCardInit.lat ?? (isHomeLocationConfigured(settings) ? settings.home_location.lat : viewState.latitude)}
+        initialLon={reportCardInit.lon ?? (isHomeLocationConfigured(settings) ? settings.home_location.lon : viewState.longitude)}
+        initialLabel={reportCardInit.label || settings.home_location_name || ''}
       />
       <EntityLinkGraphModal
         isOpen={isEntityGraphOpen}

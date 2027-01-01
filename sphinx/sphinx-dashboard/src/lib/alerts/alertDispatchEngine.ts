@@ -186,6 +186,7 @@ export const LIVE_AUTOMATIC_ALERT_CATEGORIES: AlertCategory[] = [
   'weather_update',
   'air_quality',
   'weather_modification',
+  'tap_water_quality',
   'cbrn_hazard',
   'severe_weather',
   'wildfire_vector',
@@ -1099,6 +1100,16 @@ export function createDefaultRules(): Record<AlertCategory, AlertRuleConfig> {
       true,
       'low',
       160
+    ),
+    tap_water_quality: makeRule(
+      'tap_water_quality',
+      'hazards',
+      '🚰',
+      'Tap Water Quality, PFAS & EPA Violations',
+      'EPA SDWIS health-based drinking water violations, UCMR 5 PFAS MCL exceedances (4 ppt PFOA/PFOS), and Lead/Copper alerts.',
+      true,
+      'medium',
+      40
     ),
     severe_weather: makeRule(
       'severe_weather',
@@ -3406,6 +3417,27 @@ class AlertDispatchEngine {
         targetCoords: { lat: refLat, lng: refLon },
         actionText: 'Open Weather HUD → SRM & AIR tabs for live optical depth and PM2.5',
       });
+    }
+
+    if (this.prefs.rules.tap_water_quality?.enabled) {
+      const waterRadiusKm = Number(this.prefs.rules.tap_water_quality.radiusKm || 40);
+      import('../intelligence/tapWaterEngine')
+        .then(({ fetchTapWaterIntelligence }) => fetchTapWaterIntelligence(refLat, refLon, { radiusKm: waterRadiusKm }))
+        .then((water) => {
+          if (!water?.assessment) return;
+          if (water.assessment.healthViolationCount <= 0 && water.assessment.pfasExceedanceCount <= 0) return;
+          this.dispatchBackground({
+            id: `tap_water_alert_${getLocalDateIso()}_${water.systems[0]?.pwsid || 'local'}`,
+            category: 'tap_water_quality',
+            title: `EPA Drinking Water Alert (Grade ${water.assessment.grade})`,
+            description: water.assessment.summary,
+            severity: water.assessment.healthViolationCount > 0 ? 'high' : 'medium',
+            distanceMeters: 0,
+            targetCoords: { lat: refLat, lng: refLon },
+            actionText: 'Open SPHINX → Tap Water & PFAS Intelligence for utility breakdown',
+          });
+        })
+        .catch(() => {});
     }
 
     if (this.prefs.rules.weather_modification?.enabled) {

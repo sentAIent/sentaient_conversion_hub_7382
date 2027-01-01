@@ -1420,8 +1420,8 @@ if (!globalThis.CustomEvent) {
   );
   const swText = fs.readFileSync(path.join(repoRoot, 'sphinx/sphinx-dashboard/public/sw.js'), 'utf8');
   assert.ok(
-    swText.includes('sphinx-grid-down-v4') && swText.includes("rainviewer.com"),
-    'sw.js must be bumped to sphinx-grid-down-v4 and bypass caching for rainviewer.com'
+    swText.includes('sphinx-grid-down-v5') && swText.includes('rainviewer.com') && swText.includes('noaa-weather-modification.json'),
+    'sw.js must be bumped to sphinx-grid-down-v5, precache NOAA registry, and bypass rainviewer.com'
   );
 
   // Verify zero direct photon.komoot.io/api/ bypasses outside geocodingEngine.ts
@@ -1560,6 +1560,154 @@ if (!globalThis.CustomEvent) {
     );
   }
   console.log('[PASS] NOAA Weather Modification Registry (1,298 filings, Form 17-4 agents, legislation, API, GeoJSON, CSV, alerts) verified');
+}
+
+// ── EPA Tap Water/PFAS, Cloud-Seeding Flight Radar, Report Card & Alerts ─────
+{
+  const waterApi = require(path.join(repoRoot, 'netlify/functions/water-intel.js'));
+  const ucmr = waterApi.parseUcmr5Features(
+    [
+      {
+        attributes: {
+          F_PWS_ID: 'UTAH18027',
+          PWS_Name: 'JORDAN VALLEY WCD',
+          State: 'UT',
+          Population_Served: 99335,
+          Contaminant: 'PFOA',
+          CAS_Number: '335-67-1',
+          Analytical_Result_Value__ng_L_: 6.2,
+          Minimum_Reporting_Level__ng_L_: 4.0,
+          Collection_Date: '09/15/2024',
+          Latitude: 40.66,
+          Longitude: -111.95,
+        },
+      },
+      {
+        attributes: {
+          F_PWS_ID: 'UTAH18027',
+          PWS_Name: 'JORDAN VALLEY WCD',
+          Contaminant: 'PFHxS',
+          Analytical_Result_Value__ng_L_: 5.0,
+          Latitude: 40.66,
+          Longitude: -111.95,
+        },
+      },
+    ],
+    40.76,
+    -111.89
+  );
+  assert.equal(ucmr.length, 2);
+  assert.equal(ucmr[0].contaminant, 'PFOA');
+  assert.equal(ucmr[0].exceedsMcl, true, 'PFOA 6.2 ppt must exceed EPA 2024 MCL of 4.0 ppt');
+  assert.equal(ucmr[1].exceedsMcl, false, 'PFHxS 5.0 ppt is below 10.0 ppt MCL');
+
+  const viol = waterApi.parseSdwisViolations(
+    [
+      { pwsid: 'UTAH18027', violation_id: 'V1', violation_code: '01', violation_category_code: 'MCL', contaminant_code: '1005', is_health_based_ind: 'Y', compliance_status_code: 'O' },
+    ],
+    'UTAH18027'
+  );
+  assert.equal(viol[0].isHealthBased, true);
+  const lcr = waterApi.parseSdwisLcrSamples(
+    [{ pwsid: 'UTAH18027', sample_id: 'S1', contaminant_code: 'PB90', sample_measure: 0.018, unit_of_measure: 'mg/L' }],
+    'UTAH18027'
+  );
+  assert.equal(lcr[0].exceedsActionLevel, true, 'Lead 0.018 mg/L exceeds 0.015 mg/L AL');
+  const assessment = waterApi.evaluateTapWaterSafety({ systems: [{ pwsid: 'UTAH18027' }], pfasDetections: ucmr, violations: viol, lcrSamples: lcr });
+  assert.equal(assessment.status, 'violation');
+  assert.equal(assessment.pfasExceedanceCount, 1);
+  assert.equal(assessment.lcrExceedanceCount, 1);
+
+  const { resolveEpaContaminantName, buildTapWaterGeoJson } = require(path.join(compiledRoot, 'lib/intelligence/tapWaterEngine.js'));
+  assert.equal(resolveEpaContaminantName('1005'), 'Arsenic');
+  const wGeo = buildTapWaterGeoJson({
+    isLive: true,
+    sourceLabel: 'EPA',
+    observedAtIso: '2026-12-31T00:00:00Z',
+    lat: 40.76,
+    lon: -111.89,
+    radiusKm: 40,
+    assessment,
+    systems: [{ pwsid: 'UTAH18027', pwsName: 'JVWCD', state: 'UT', zipServed: '84101', populationServed: 99335, waterType: 'SW', ucmrCycle: 'UCMR 5', lat: 40.66, lon: -111.95, distanceKm: 12, source: 'EPA UCMR 5', violationCount: 1, healthViolationCount: 1, pfasDetectionCount: 2, pfasExceedanceCount: 1, latestLeadMgL: 0.018, latestCopperMgL: 0.2, echoUrl: 'https://echo.epa.gov/' }],
+    pfasDetections: ucmr,
+    violations: viol,
+    lcrSamples: lcr,
+    superfundSites: [],
+  });
+  assert.equal(wGeo.features.length, 1);
+
+  // Cloud-Seeding Flight Radar Correlation
+  const { correlateCloudSeedingFlights, buildCloudSeedingFlightGeoJson } = require(path.join(compiledRoot, 'lib/intelligence/cloudSeedingFlightEngine.js'));
+  const activeZones = [
+    {
+      id: 'ut-zone-1',
+      noaaNumber: '2027UTSC-1',
+      title: 'Six Creeks Utah',
+      lat: 40.66,
+      lon: -111.72,
+      radiusKm: 50,
+      startDateIso: '2026-10-01',
+      endDateIso: '2027-05-31',
+      documentType: 'Initial or interim report',
+    },
+  ];
+  const matches = correlateCloudSeedingFlights(
+    [
+      { geometry: { coordinates: [-111.72, 40.66] }, properties: { icao24: 'a1', callsign: 'N304WM', altitudeFt: 14500, speedKt: 165, heading: 90 } },
+      { geometry: { coordinates: [-111.70, 40.65] }, properties: { icao24: 'a2', callsign: 'DAL1234', altitudeFt: 15000, speedKt: 210, heading: 270 } },
+      { geometry: { coordinates: [-111.75, 40.68] }, properties: { icao24: 'a3', callsign: 'N999ZZ', altitudeFt: 12000, speedKt: 140, heading: 180, isLoitering: true } },
+    ],
+    activeZones,
+    { now: new Date('2026-12-31T00:00:00Z'), radarActive: true }
+  );
+  assert.equal(matches.length, 2, 'Commercial airline DAL1234 must be excluded');
+  assert.equal(matches[0].kind, 'confirmed_operator_in_zone');
+  assert.equal(matches[1].kind, 'unidentified_zone_orbit');
+  assert.equal(buildCloudSeedingFlightGeoJson(matches).features.length, 2);
+
+  // Environmental Report Card (partial-feed re-weighting, zero fake scores)
+  const { computeEnvironmentalReportCard, buildReportCardShareUrl } = require(path.join(compiledRoot, 'lib/intelligence/environmentalReportCardEngine.js'));
+  const card = computeEnvironmentalReportCard({
+    locationLabel: 'Salt Lake City, UT',
+    lat: 40.7608,
+    lon: -111.891,
+    airQuality: { current: { usAqi: 42, categoryLabel: 'Good', dominantPollutant: 'PM2.5', pm25: 9.1, pm10: 18, ozone: 55 } },
+    tapWater: { systems: [{ pwsid: 'UTAH18027' }], assessment: { score: 88, grade: 'A-', status: 'advisory', summary: 'No active violations', healthViolationCount: 0, pfasExceedanceCount: 0, lcrExceedanceCount: 0 } },
+    nwsAlertCount: 0,
+    nearbyQuakeCount: 0,
+    weatherMod: { activeNearbyCount: 2, totalNearby: 12, radiusKm: 160, stateLegislation: null },
+  });
+  assert.equal(card.coverageCount, 3, 'Only 3 supplied live pillars should be scored');
+  assert.equal(card.pillars.find((p) => p.id === 'soil').score, null, 'Missing pillar must stay null (never fabricated)');
+  assert.ok(card.overallScore >= 85 && card.overallGrade.startsWith('A'));
+  assert.ok(buildReportCardShareUrl({ lat: 40.7608, lon: -111.891, label: 'SLC' }).includes('report=1'));
+
+  // Background monitors emit tap_water_quality alert on health violation
+  const { evaluateProfileInBackground } = require(path.join(repoRoot, 'netlify/functions/lib/alertMonitorEngine.js'));
+  const { evaluateProfileInBackground: evaluateCore } = await import(
+    pathToFileURL(path.join(repoRoot, 'sphinx/sphinx-core/lib/alertMonitor.mjs')).href
+  );
+  const waterProfile = {
+    profileId: 'water-test-prof',
+    backgroundMonitoringEnabled: true,
+    homeLocation: { lat: 40.7608, lon: -111.891 },
+    timezone: 'America/Denver',
+    prefs: {
+      enabled: true,
+      channels: { web_push: { enabled: true, endpoint: 'https://example.test/push', keys: { p256dh: 'x', auth: 'y' } } },
+      rules: { tap_water_quality: { enabled: true, minSeverity: 'low', radiusKm: 40 } },
+    },
+    monitorState: {},
+  };
+  for (const [label, fn] of [['netlify', evaluateProfileInBackground], ['sphinx-core', evaluateCore]]) {
+    const out = await fn(JSON.parse(JSON.stringify(waterProfile)), {
+      now: new Date('2026-12-31T00:00:00Z'),
+      mockFeeds: { tapWaterIntel: { systems: [{ pwsid: 'UTAH18027' }], assessment } },
+      dispatchFn: async () => ({ web_push: { status: 'delivered', provider: 'web_push' } }),
+    });
+    assert.ok(out.dispatchedRecords.some((r) => r.category === 'tap_water_quality'), `${label} monitor must emit tap_water_quality alert`);
+  }
+  console.log('[PASS] EPA Tap Water/PFAS, Cloud-Seeding Flight Radar, Environmental Report Card & tap_water_quality alerts verified');
 }
 
 console.log('ALL_SPHINX_CI_TESTS_PASSED');

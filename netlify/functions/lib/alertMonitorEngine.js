@@ -1042,6 +1042,25 @@ async function evaluateProfileInBackground(
     }
   }
 
+  // Municipal Tap Water & PFAS Alerts (EPA SDWIS / UCMR 5)
+  const waterRule = rules.tap_water_quality;
+  if (waterRule?.enabled !== false && mockFeeds?.tapWaterIntel?.assessment) {
+    const wa = mockFeeds.tapWaterIntel.assessment;
+    if ((wa.healthViolationCount || 0) > 0 || (wa.pfasExceedanceCount || 0) > 0) {
+      const topSys = Array.isArray(mockFeeds.tapWaterIntel.systems) ? mockFeeds.tapWaterIntel.systems[0] : null;
+      candidates.push({
+        dedupeKey: `water:${todayIso}:${topSys?.pwsid || 'local'}`,
+        type: 'tap_water_quality',
+        title: `EPA Tap Water Alert: Grade ${wa.grade || 'D'}`,
+        description: wa.summary || 'Health-based drinking water violation or PFAS MCL exceedance detected nearby.',
+        severity: (wa.healthViolationCount || 0) > 0 ? 'high' : 'medium',
+        distanceMeters: 0,
+        targetCoords: { lat, lng: lon },
+        actionText: 'Open SPHINX Tap Water & PFAS Intelligence for utility & filter guidance',
+      });
+    }
+  }
+
   const eqRule = rules.earthquake_seismic;
   if (eqRule?.enabled !== false && Array.isArray(usgsData?.features)) {
     const maxKm = Number(eqRule?.radiusKm || 250);

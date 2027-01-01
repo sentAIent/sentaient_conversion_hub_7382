@@ -196,6 +196,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/water-intel"
+  to = "/.netlify/functions/water-intel"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/maya/tts/*"
   to = "/.netlify/functions/maya-tts"
   status = 200

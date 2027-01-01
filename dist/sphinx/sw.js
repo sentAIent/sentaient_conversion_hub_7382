@@ -1,7 +1,7 @@
 // Sphinx Tactical OSINT Hub - Autonomous Grid-Down Service Worker
-// Version: sphinx-grid-down-v4
+// Version: sphinx-grid-down-v5
 
-const CACHE_NAME = 'sphinx-grid-down-v4';
+const CACHE_NAME = 'sphinx-grid-down-v5';
 const TILE_CACHE_NAME = 'sphinx-offline-tiles-v1';
 const PACK_CACHE_NAME = 'sphinx-offline-packs-v1';
 const PRESERVED_CACHES = new Set([CACHE_NAME, TILE_CACHE_NAME, PACK_CACHE_NAME]);
@@ -25,6 +25,7 @@ const BASELINE_DATASETS = [
   'resorts/bundled_pistes_lifts.geojson',
   'resorts/mt_baldy_pistes_lifts.geojson',
   'evacuation_centers.geojson',
+  'noaa-weather-modification.json',
   'tactical_presets.json'
 ];
 

@@ -1,0 +1,40 @@
+name: SPHINX Weekly NOAA Weather Modification Sync
+
+on:
+  schedule:
+    - cron: '15 9 * * 1' # Mondays 09:15 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-noaa-weather-mod:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Node.js 22.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Sync Official NOAA & Form 17-4 Dataset
+        run: node sphinx/sphinx-dashboard/scripts/sync_noaa_weather_mod.mjs
+
+      - name: Commit & Push Updated Registry If Changed
+        run: |
+          if git diff --quiet netlify/functions/data/noaa-weather-modification.json sphinx/sphinx-dashboard/public/data/noaa-weather-modification.json; then
+            echo "No new NOAA weather modification filings detected."
+            exit 0
+          fi
+          mkdir -p dist/sphinx/data
+          cp sphinx/sphinx-dashboard/public/data/noaa-weather-modification.json dist/sphinx/data/noaa-weather-modification.json
+          git config user.name "sphinx-bot"
+          git config user.email "sphinx-bot@sentaient.com"
+          git add netlify/functions/data/noaa-weather-modification.json sphinx/sphinx-dashboard/public/data/noaa-weather-modification.json dist/sphinx/data/noaa-weather-modification.json
+          git commit -m "chore(sphinx): weekly NOAA weather modification registry sync"
+          git push origin main
