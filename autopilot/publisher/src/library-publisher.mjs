@@ -1837,6 +1837,7 @@ async function main() {
         brandName: brandMeta.name,
         geminiApiKey: args.skipLlm ? null : process.env.GEMINI_API_KEY,
         skipLlm: args.skipLlm,
+        seamlessLoop: true,
       });
       if (!audioQa.passed) {
         console.warn(`[AudioQA] FAILED on first pass (${audioQa.blockingIssues.join(' | ')}); retrying Reel with gemini-2.5-flash-preview-tts...`);
@@ -1854,6 +1855,7 @@ async function main() {
             brandName: brandMeta.name,
             geminiApiKey: args.skipLlm ? null : process.env.GEMINI_API_KEY,
             skipLlm: args.skipLlm,
+            seamlessLoop: true,
           });
         } catch (retryErr) {
           audioQa = {

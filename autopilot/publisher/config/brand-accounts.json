@@ -29,19 +29,19 @@
   },
   "brands": {
     "sentaient": { "instagramAccountIds": ["17841467094169108"], "handles": ["@sentaient.ai"], "linkedinAuthorUrns": ["urn:li:organization:103042291"] },
-    "interstellar": { "instagramAccountIds": ["17841409511908367"], "handles": ["@interstellargame"], "linkedinAuthorUrns": [] },
+    "interstellar": { "instagramAccountIds": ["17841409511908367"], "handles": ["@interstellargame"], "linkedinAuthorUrns": ["urn:li:organization:124713965"] },
     "fantasyquant": { "instagramAccountIds": ["17841410611739830"], "handles": ["@mostvaluablequant"], "linkedinAuthorUrns": [] },
-    "autopilot": { "instagramAccountIds": ["17841414269373720"], "handles": ["@flyautopilotai"], "linkedinAuthorUrns": [] },
+    "autopilot": { "instagramAccountIds": ["17841414269373720"], "handles": ["@flyautopilotai"], "linkedinAuthorUrns": ["urn:li:organization:144323884"] },
     "lightspeed": { "instagramAccountIds": ["17841414449074170", "17841447119034732"], "handles": ["@lightspeed_ai", "@lightspeedsecurity"], "linkedinAuthorUrns": [] },
     "pyramid": { "instagramAccountIds": ["17841438761175597"], "handles": ["@pyramid_ops"], "linkedinAuthorUrns": [] },
-    "mindwave": { "instagramAccountIds": ["17841441184680710"], "handles": ["@mindwave_frequencies"], "linkedinAuthorUrns": [] },
+    "mindwave": { "instagramAccountIds": ["17841441184680710"], "handles": ["@mindwave_frequencies"], "linkedinAuthorUrns": ["urn:li:organization:124743960"] },
     "icebreaker": { "instagramAccountIds": ["17841441653563229"], "handles": ["@realicebreaker"], "linkedinAuthorUrns": [] },
     "legaleagle": { "instagramAccountIds": ["17841444238790825"], "handles": ["@legal_eagle_ai"], "linkedinAuthorUrns": [] },
     "contangoquant": { "instagramAccountIds": ["17841448596806932"], "handles": ["@contangoquantai"], "linkedinAuthorUrns": [] },
     "liquid": { "instagramAccountIds": ["17841452346572262"], "handles": ["@liquid_financial"], "linkedinAuthorUrns": [] },
-    "elevate": { "instagramAccountIds": ["17841464917744496"], "handles": ["@elevate_snowboarding"], "linkedinAuthorUrns": [] },
+    "elevate": { "instagramAccountIds": ["17841464917744496"], "handles": ["@elevate_snowboarding"], "linkedinAuthorUrns": ["urn:li:organization:144339938"] },
     "maya": { "instagramAccountIds": ["17841468610651617"], "handles": ["@maya_the_avatar"], "linkedinAuthorUrns": [] },
     "matrix": { "instagramAccountIds": ["17841471897005100"], "handles": ["@the_matrix_agent"], "linkedinAuthorUrns": [] },
-    "sphinx": { "instagramAccountIds": ["17841480917335692"], "handles": ["@sphinx_defense"], "linkedinAuthorUrns": [] }
+    "sphinx": { "instagramAccountIds": ["17841480917335692"], "handles": ["@sphinx_defense"], "linkedinAuthorUrns": ["urn:li:organization:144334982"] }
   }
 }

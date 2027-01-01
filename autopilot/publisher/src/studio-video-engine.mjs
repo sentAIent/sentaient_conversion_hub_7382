@@ -182,9 +182,10 @@ export function buildBroadcastStageHtml({
 
   const presenterName = escapeHtml(avatar?.shortName || 'Maya AI');
   const presenterRole = escapeHtml(avatar?.roleTitle || 'Studio Host');
-  const headerTop = isLandscape ? 34 : 64;
-  const sidePad = isLandscape ? 60 : 52;
-  const heroHookFont = isLandscape ? 58 : 66;
+  const headerTop = isLandscape ? 34 : 296;
+  const sidePadLeft = isLandscape ? 60 : 72;
+  const sidePadRight = isLandscape ? 60 : 204;
+  const heroHookFont = isLandscape ? 58 : 60;
   const endLogoSize = isLandscape ? 92 : 108;
 
   return `<!DOCTYPE html>
@@ -269,8 +270,8 @@ export function buildBroadcastStageHtml({
   #top-header {
     position: absolute;
     top: ${headerTop}px;
-    left: ${sidePad}px;
-    right: ${sidePad}px;
+    left: ${sidePadLeft}px;
+    right: ${sidePadRight}px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -339,8 +340,8 @@ export function buildBroadcastStageHtml({
   }
   #maya-cameo-ring {
     position: absolute;
-    right: ${isLandscape ? 58 : 48}px;
-    bottom: ${isLandscape ? 62 : 340}px;
+    right: ${isLandscape ? 58 : 216}px;
+    bottom: ${isLandscape ? 62 : 600}px;
     width: ${isLandscape ? 256 : 268}px;
     height: ${isLandscape ? 256 : 268}px;
     border-radius: 50%;
@@ -374,9 +375,9 @@ export function buildBroadcastStageHtml({
   /* Beat 1 Hero Lower-Third & Kinetic Headline */
   #beat1-copy {
     position: absolute;
-    left: ${sidePad}px;
-    right: ${sidePad}px;
-    bottom: ${isLandscape ? 120 : 350}px;
+    left: ${sidePadLeft}px;
+    right: ${sidePadRight}px;
+    bottom: ${isLandscape ? 120 : 610}px;
     z-index: 25;
     pointer-events: none;
   }
@@ -551,9 +552,9 @@ export function buildBroadcastStageHtml({
   /* Beat 3 Value Proof Cards */
   #beat3-proof {
     position: absolute;
-    left: ${sidePad}px;
-    right: ${sidePad}px;
-    bottom: ${isLandscape ? 110 : 340}px;
+    left: ${sidePadLeft}px;
+    right: ${sidePadRight}px;
+    bottom: ${isLandscape ? 110 : 610}px;
     z-index: 25;
     display: flex;
     flex-direction: column;
@@ -601,7 +602,7 @@ export function buildBroadcastStageHtml({
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 80px ${sidePad + 24}px;
+    padding: ${isLandscape ? '80px 84px' : '296px 204px 610px 72px'};
     opacity: 0;
     pointer-events: none;
   }
@@ -661,9 +662,9 @@ export function buildBroadcastStageHtml({
   /* Broadcast Kinetic Captions (safe-zone positioned, transparent glow instead of black bar) */
   #captions-wrap {
     position: absolute;
-    left: ${sidePad}px;
-    right: ${sidePad}px;
-    bottom: ${isLandscape ? 46 : 196}px;
+    left: ${sidePadLeft}px;
+    right: ${sidePadRight}px;
+    bottom: ${isLandscape ? 46 : 492}px;
     z-index: 35;
     display: flex;
     justify-content: center;

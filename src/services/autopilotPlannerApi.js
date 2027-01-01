@@ -396,6 +396,20 @@ export async function loadClientWorkspaceRemote() {
   }
 }
 
+export async function importBrandDnaFromUrl({ url, brandBrief = '' } = {}) {
+  const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+  const res = await fetch('/api/autopilot-planner', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ action: 'import_brand_dna_from_url', url, brandBrief }),
+  });
+  const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.error || `Failed to import Brand DNA (HTTP ${res.status})`);
+  }
+  return data;
+}
+
 export async function saveClientWorkspaceRemote(patch = {}) {
   try {
     const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });

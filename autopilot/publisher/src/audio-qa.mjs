@@ -93,6 +93,22 @@ export function auditTranscriptCompleteness({ transcript = '', expectedScript = 
         );
       }
     }
+
+    // If script ends with a seamless loop bridge, verify its continuation anchor was actually spoken
+    const loopBridgeTailRe =
+      /(?:because\s+(?:right\s+now|every\s+\w+|even\s+today|too\s+many\s+\w+)|so\s+(?:starting\s+(?:today|now|right\s+now)|next\s+time|ask\s+yourself|remember)|and\s+(?:remember|that(?:'s|\s+is)\s+why)|which\s+is\s+(?:exactly\s+)?why),?\s*$/i;
+    if (loopBridgeTailRe.test(rawExpected) && spokenTokens.length > 0) {
+      const bridgeAnchors = ['because', 'starting', 'yourself', 'remember', 'why', 'today', 'right', 'every'];
+      const tail30Start = Math.max(0, Math.floor(spokenTokens.length * 0.7));
+      const tail30Set = new Set(spokenTokens.slice(tail30Start));
+      const expectedBridgeMatch = rawExpected.match(loopBridgeTailRe)?.[0] || '';
+      const requiredAnchors = normalizeTokens(expectedBridgeMatch).filter((t) => bridgeAnchors.includes(t));
+      if (requiredAnchors.length > 0 && !requiredAnchors.some((a) => tail30Set.has(a))) {
+        issues.push(
+          `Closing seamless loop bridge ("${expectedBridgeMatch.trim()}") was dropped from the spoken audio.`
+        );
+      }
+    }
   }
 
   return {
@@ -197,6 +213,7 @@ export async function runAudioQualityGate({
   brandName = 'SentAIent',
   geminiApiKey = process.env.GEMINI_API_KEY,
   skipLlm = false,
+  seamlessLoop = false,
 } = {}) {
   const blockingIssues = [];
   let mp4DurationSec = 0;
@@ -228,11 +245,25 @@ export async function runAudioQualityGate({
     if (!probe.hasVideo) blockingIssues.push('Rendered Reel is missing a video stream.');
     if (!probe.hasAudio) blockingIssues.push('Rendered Reel is missing an audio stream.');
     if (expectedAudioDurationSec > 0) {
-      const minRequired = Math.max(4, expectedAudioDurationSec + 0.6);
-      if (mp4DurationSec < minRequired) {
-        blockingIssues.push(
-          `Reel duration (${mp4DurationSec.toFixed(2)}s) is shorter than safe voiceover minimum (${minRequired.toFixed(2)}s) — ending may clip.`
-        );
+      if (seamlessLoop) {
+        const minRequired = Math.max(4, expectedAudioDurationSec - 0.05);
+        const maxAllowed = expectedAudioDurationSec + 0.9;
+        if (mp4DurationSec < minRequired) {
+          blockingIssues.push(
+            `Reel duration (${mp4DurationSec.toFixed(2)}s) is shorter than voiceover minimum (${minRequired.toFixed(2)}s) — ending may clip.`
+          );
+        } else if (mp4DurationSec > maxAllowed) {
+          blockingIssues.push(
+            `Reel duration (${mp4DurationSec.toFixed(2)}s) has excessive dead air after voiceover (${expectedAudioDurationSec.toFixed(2)}s; max ${maxAllowed.toFixed(2)}s) — breaks seamless replay loop.`
+          );
+        }
+      } else {
+        const minRequired = Math.max(4, expectedAudioDurationSec + 0.6);
+        if (mp4DurationSec < minRequired) {
+          blockingIssues.push(
+            `Reel duration (${mp4DurationSec.toFixed(2)}s) is shorter than safe voiceover minimum (${minRequired.toFixed(2)}s) — ending may clip.`
+          );
+        }
       }
     }
   } catch (err) {

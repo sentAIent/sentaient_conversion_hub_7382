@@ -170,9 +170,10 @@ Evaluate:
 8. highColorContrast: Every headline, subtext, label, pill, and footer across ALL slides has crisp, effortlessly readable contrast against its background (never dark text on dark backgrounds).
 9. noBakedBackgroundText: Zero unrelated baked-in background text (such as "Future of Data", "Lorem ipsum", clipped UI screenshots, or garbled AI letters) bleeding behind slide typography.
 10. lightingAndPolish: Clean studio lighting, high contrast, modern agency layout hierarchy.
+11. platformSafeZones: For 9:16 vertical Reels, confirm NO brand logo, headline, card, CTA, or caption intrudes into the top 14% (account name/header bar), bottom 25% (caption/handle/nav chrome), or right 16% (Like/Comment/Share buttons).
 
 Return ONLY valid JSON:
-{"score":0,"passed":true,"blockingIssues":[],"notes":[],"checks":{"noBoxyCutout":true,"noGarbledText":true,"noTruncatedCopy":true,"noFakeCtaButton":true,"noDebugLabels":true,"highColorContrast":true,"noBakedBackgroundText":true,"lightingAndPolish":true}}`,
+{"score":0,"passed":true,"blockingIssues":[],"notes":[],"checks":{"noBoxyCutout":true,"noGarbledText":true,"noTruncatedCopy":true,"noFakeCtaButton":true,"noDebugLabels":true,"highColorContrast":true,"noBakedBackgroundText":true,"lightingAndPolish":true,"platformSafeZones":true}}`,
       },
     ];
 

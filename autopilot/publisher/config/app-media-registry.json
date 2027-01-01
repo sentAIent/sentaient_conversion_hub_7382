@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2026-12-23T10:34:21.124Z",
+  "updatedAt": "2027-01-01T00:39:42.106Z",
   "baseUrl": "https://sentaient.com",
   "totalApps": 15,
   "brands": {
@@ -16,7 +16,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.120Z",
+      "capturedAt": "2027-01-01T00:39:42.102Z",
       "assets": [
         {
           "path": "public/app-media/sentaient/world.jpg",
@@ -48,7 +48,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 188495
+          "bytes": 150075
         },
         {
           "path": "public/app-media/sentaient/demo_02.jpg",
@@ -64,7 +64,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 135074
+          "bytes": 163278
         },
         {
           "path": "public/sentaient_cobalt_prism_keyart.jpg",
@@ -77,6 +77,30 @@
             "brand"
           ],
           "bytes": 85546
+        },
+        {
+          "path": "public/autopilot-bg/sentaient/sunlit_glass_pavilion.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "sunlit_glass_pavilion.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 553202
+        },
+        {
+          "path": "public/autopilot-bg/sentaient/alabaster_iridescent_spheres.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "alabaster_iridescent_spheres.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 323873
         },
         {
           "path": "public/app-media/sentaient/demo.mp4",
@@ -94,30 +118,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
-          "bytes": 1237458
-        },
-        {
-          "path": "public/autopilot-bg/sentaient/sunlit_glass_pavilion.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "sunlit_glass_pavilion.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/sentaient/alabaster_iridescent_spheres.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "alabaster_iridescent_spheres.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
+          "bytes": 1220817
         }
       ]
     },
@@ -133,7 +136,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.121Z",
+      "capturedAt": "2027-01-01T00:39:42.102Z",
       "assets": [
         {
           "path": "public/app-media/sphinx/world.jpg",
@@ -164,7 +167,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 344029
+          "bytes": 137085
         },
         {
           "path": "public/app-media/sphinx/demo_02.jpg",
@@ -180,7 +183,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 423940
+          "bytes": 137004
         },
         {
           "path": "public/sphinx_storm_radar_keyart.jpg",
@@ -207,6 +210,18 @@
           "bytes": 237861
         },
         {
+          "path": "public/autopilot-bg/sphinx/ridge_overlook_dusk.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "ridge_overlook_dusk.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 162226
+        },
+        {
           "path": "public/app-media/sphinx/demo.mp4",
           "type": "app_demo_video",
           "role": "in_app_demo_reel_clip",
@@ -222,19 +237,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
-          "bytes": 1790552
-        },
-        {
-          "path": "public/autopilot-bg/sphinx/ridge_overlook_dusk.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "ridge_overlook_dusk.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
+          "bytes": 441269
         }
       ]
     },
@@ -250,7 +255,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.122Z",
+      "capturedAt": "2027-01-01T00:39:42.102Z",
       "assets": [
         {
           "path": "public/app-media/contangoquant/world.jpg",
@@ -300,16 +305,40 @@
           "bytes": 105676
         },
         {
-          "path": "public/lightspeed_quantum_amber_keyart.jpg",
+          "path": "public/autopilot-bg/contangoquant/brushed_gold_waves.jpg",
           "type": "editorial_keyart",
           "role": "editorial_hero",
-          "label": "lightspeed_quantum_amber_keyart.jpg",
+          "label": "brushed_gold_waves.jpg",
           "tags": [
             "editorial",
             "keyart",
             "brand"
           ],
-          "bytes": 160192
+          "bytes": 395546
+        },
+        {
+          "path": "public/autopilot-bg/contangoquant/twilight_maritime_horizon.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "twilight_maritime_horizon.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 78895
+        },
+        {
+          "path": "public/autopilot-bg/contangoquant/amber_prism_refraction.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "amber_prism_refraction.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 422792
         },
         {
           "path": "public/app-media/contangoquant/demo.mp4",
@@ -327,41 +356,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
           "bytes": 718189
-        },
-        {
-          "path": "public/autopilot-bg/contangoquant/brushed_gold_waves.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "brushed_gold_waves.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/contangoquant/twilight_maritime_horizon.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "twilight_maritime_horizon.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/contangoquant/amber_prism_refraction.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "amber_prism_refraction.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
         }
       ]
     },
@@ -377,7 +374,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.122Z",
+      "capturedAt": "2027-01-01T00:39:42.102Z",
       "assets": [
         {
           "path": "public/app-media/liquid/world.jpg",
@@ -439,16 +436,28 @@
           "bytes": 605840
         },
         {
-          "path": "public/mindwave_calm_sanctuary.jpg",
+          "path": "public/autopilot-bg/liquid/daylight_water_caustics.jpg",
           "type": "editorial_keyart",
           "role": "editorial_hero",
-          "label": "mindwave_calm_sanctuary.jpg",
+          "label": "daylight_water_caustics.jpg",
           "tags": [
             "editorial",
             "keyart",
             "brand"
           ],
-          "bytes": 536610
+          "bytes": 364652
+        },
+        {
+          "path": "public/autopilot-bg/liquid/frosted_glass_horizon.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "frosted_glass_horizon.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 268522
         },
         {
           "path": "public/app-media/liquid/demo.mp4",
@@ -466,30 +475,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
           "bytes": 575904
-        },
-        {
-          "path": "public/autopilot-bg/liquid/daylight_water_caustics.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "daylight_water_caustics.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/liquid/frosted_glass_horizon.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "frosted_glass_horizon.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
         }
       ]
     },
@@ -505,7 +493,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.122Z",
+      "capturedAt": "2027-01-01T00:39:42.103Z",
       "assets": [
         {
           "path": "public/app-media/pyramid/world.jpg",
@@ -579,6 +567,18 @@
           "bytes": 183465
         },
         {
+          "path": "public/autopilot-bg/pyramid/travertine_steps_sunlight.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "travertine_steps_sunlight.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 307262
+        },
+        {
           "path": "public/app-media/pyramid/demo.mp4",
           "type": "app_demo_video",
           "role": "in_app_demo_reel_clip",
@@ -594,19 +594,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
           "bytes": 1506021
-        },
-        {
-          "path": "public/autopilot-bg/pyramid/travertine_steps_sunlight.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "travertine_steps_sunlight.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
         }
       ]
     },
@@ -622,7 +612,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.122Z",
+      "capturedAt": "2027-01-01T00:39:42.103Z",
       "assets": [
         {
           "path": "public/app-media/autopilot/world.jpg",
@@ -653,7 +643,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 179037
+          "bytes": 170078
         },
         {
           "path": "public/app-media/autopilot/demo_02.jpg",
@@ -669,7 +659,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 241004
+          "bytes": 239712
         },
         {
           "path": "public/autopilot_editorial_studio_keyart.jpg",
@@ -696,6 +686,18 @@
           "bytes": 123976
         },
         {
+          "path": "public/autopilot-bg/autopilot/daylight_editorial_studio.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "daylight_editorial_studio.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 250085
+        },
+        {
           "path": "public/app-media/autopilot/demo.mp4",
           "type": "app_demo_video",
           "role": "in_app_demo_reel_clip",
@@ -711,19 +713,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
-          "bytes": 1501792
-        },
-        {
-          "path": "public/autopilot-bg/autopilot/daylight_editorial_studio.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "daylight_editorial_studio.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
+          "bytes": 1522126
         }
       ]
     },
@@ -739,7 +731,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.123Z",
+      "capturedAt": "2027-01-01T00:39:42.103Z",
       "assets": [
         {
           "path": "public/app-media/maya/world.jpg",
@@ -770,7 +762,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 73404
+          "bytes": 77717
         },
         {
           "path": "public/app-media/maya/demo_02.jpg",
@@ -786,19 +778,43 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 122891
+          "bytes": 152297
         },
         {
-          "path": "public/mindwave_sleep_waves.jpg",
+          "path": "public/autopilot-bg/maya/studio_prism.jpg",
           "type": "editorial_keyart",
           "role": "editorial_hero",
-          "label": "mindwave_sleep_waves.jpg",
+          "label": "studio_prism.jpg",
           "tags": [
             "editorial",
             "keyart",
             "brand"
           ],
-          "bytes": 503138
+          "bytes": 69907
+        },
+        {
+          "path": "public/autopilot-bg/maya/silk_light_ribbon.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "silk_light_ribbon.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 94174
+        },
+        {
+          "path": "public/autopilot-bg/maya/warm_atelier_glow.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "warm_atelier_glow.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 139060
         },
         {
           "path": "public/app-media/maya/demo.mp4",
@@ -816,41 +832,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
-          "bytes": 704730
-        },
-        {
-          "path": "public/autopilot-bg/maya/studio_prism.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "studio_prism.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/maya/silk_light_ribbon.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "silk_light_ribbon.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/maya/warm_atelier_glow.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "warm_atelier_glow.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
+          "bytes": 413984
         }
       ]
     },
@@ -866,7 +850,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.123Z",
+      "capturedAt": "2027-01-01T00:39:42.104Z",
       "assets": [
         {
           "path": "public/app-media/matrix/world.jpg",
@@ -916,16 +900,40 @@
           "bytes": 96672
         },
         {
-          "path": "public/autopilot_kinetic_light_keyart.jpg",
+          "path": "public/autopilot-bg/matrix/emerald_glass_atrium.jpg",
           "type": "editorial_keyart",
           "role": "editorial_hero",
-          "label": "autopilot_kinetic_light_keyart.jpg",
+          "label": "emerald_glass_atrium.jpg",
           "tags": [
             "editorial",
             "keyart",
             "brand"
           ],
-          "bytes": 123976
+          "bytes": 479204
+        },
+        {
+          "path": "public/autopilot-bg/matrix/carbon_light_channels.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "carbon_light_channels.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 311399
+        },
+        {
+          "path": "public/autopilot-bg/matrix/concrete_studio_loft.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "concrete_studio_loft.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 417492
         },
         {
           "path": "public/app-media/matrix/demo.mp4",
@@ -943,41 +951,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
           "bytes": 720643
-        },
-        {
-          "path": "public/autopilot-bg/matrix/emerald_glass_atrium.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "emerald_glass_atrium.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/matrix/carbon_light_channels.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "carbon_light_channels.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/matrix/concrete_studio_loft.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "concrete_studio_loft.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
         }
       ]
     },
@@ -993,7 +969,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.123Z",
+      "capturedAt": "2027-01-01T00:39:42.104Z",
       "assets": [
         {
           "path": "public/app-media/lightspeed/world.jpg",
@@ -1055,6 +1031,30 @@
           "bytes": 160192
         },
         {
+          "path": "public/autopilot-bg/lightspeed/titanium_aerospace_wing.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "titanium_aerospace_wing.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 385736
+        },
+        {
+          "path": "public/autopilot-bg/lightspeed/amber_horizon_beam.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "amber_horizon_beam.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 257562
+        },
+        {
           "path": "public/app-media/lightspeed/demo.mp4",
           "type": "app_demo_video",
           "role": "in_app_demo_reel_clip",
@@ -1070,30 +1070,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
           "bytes": 687400
-        },
-        {
-          "path": "public/autopilot-bg/lightspeed/titanium_aerospace_wing.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "titanium_aerospace_wing.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/lightspeed/amber_horizon_beam.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "amber_horizon_beam.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
         }
       ]
     },
@@ -1109,7 +1088,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.124Z",
+      "capturedAt": "2027-01-01T00:39:42.104Z",
       "assets": [
         {
           "path": "public/app-media/legaleagle/world.jpg",
@@ -1140,7 +1119,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 145593
+          "bytes": 144856
         },
         {
           "path": "public/app-media/legaleagle/demo_02.jpg",
@@ -1156,19 +1135,43 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 145529
+          "bytes": 144842
         },
         {
-          "path": "public/pyramid_copper_studio_keyart.jpg",
+          "path": "public/autopilot-bg/legaleagle/sunlit_marble_colonnade.jpg",
           "type": "editorial_keyart",
           "role": "editorial_hero",
-          "label": "pyramid_copper_studio_keyart.jpg",
+          "label": "sunlit_marble_colonnade.jpg",
           "tags": [
             "editorial",
             "keyart",
             "brand"
           ],
-          "bytes": 183465
+          "bytes": 195662
+        },
+        {
+          "path": "public/autopilot-bg/legaleagle/mahogany_brass_study.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "mahogany_brass_study.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 144935
+        },
+        {
+          "path": "public/autopilot-bg/legaleagle/obsidian_glass_scales.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "obsidian_glass_scales.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 72959
         },
         {
           "path": "public/app-media/legaleagle/demo.mp4",
@@ -1186,41 +1189,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
-          "bytes": 1126887
-        },
-        {
-          "path": "public/autopilot-bg/legaleagle/sunlit_marble_colonnade.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "sunlit_marble_colonnade.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/legaleagle/mahogany_brass_study.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "mahogany_brass_study.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/legaleagle/obsidian_glass_scales.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "obsidian_glass_scales.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
+          "bytes": 532043
         }
       ]
     },
@@ -1236,7 +1207,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.124Z",
+      "capturedAt": "2027-01-01T00:39:42.104Z",
       "assets": [
         {
           "path": "public/app-media/mindwave/world.jpg",
@@ -1267,7 +1238,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 158516
+          "bytes": 156237
         },
         {
           "path": "public/app-media/mindwave/demo_02.jpg",
@@ -1283,7 +1254,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 73799
+          "bytes": 74232
         },
         {
           "path": "public/mindwave_focus_keyart.jpg",
@@ -1337,8 +1308,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
-          "bytes": 873784
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
+          "bytes": 880201
         }
       ]
     },
@@ -1354,7 +1326,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.124Z",
+      "capturedAt": "2027-01-01T00:39:42.104Z",
       "assets": [
         {
           "path": "public/app-media/elevate/world.jpg",
@@ -1441,6 +1413,18 @@
           "bytes": 838808
         },
         {
+          "path": "public/autopilot-bg/elevate/bluebird_powder_crest.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "bluebird_powder_crest.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 131564
+        },
+        {
           "path": "public/app-media/elevate/demo.mp4",
           "type": "app_demo_video",
           "role": "in_app_demo_reel_clip",
@@ -1456,19 +1440,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
           "bytes": 468267
-        },
-        {
-          "path": "public/autopilot-bg/elevate/bluebird_powder_crest.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "bluebird_powder_crest.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
         }
       ]
     },
@@ -1484,7 +1458,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.124Z",
+      "capturedAt": "2027-01-01T00:39:42.106Z",
       "assets": [
         {
           "path": "public/app-media/icebreaker/world.jpg",
@@ -1534,6 +1508,42 @@
           "bytes": 263145
         },
         {
+          "path": "public/autopilot-bg/icebreaker/sunlit_cafe_table.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "sunlit_cafe_table.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 219989
+        },
+        {
+          "path": "public/autopilot-bg/icebreaker/twilight_rooftop_bokeh.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "twilight_rooftop_bokeh.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 179831
+        },
+        {
+          "path": "public/autopilot-bg/icebreaker/morning_park_walkway.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "morning_park_walkway.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 827770
+        },
+        {
           "path": "public/app-media/icebreaker/demo.mp4",
           "type": "app_demo_video",
           "role": "in_app_demo_reel_clip",
@@ -1549,41 +1559,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
           "bytes": 799571
-        },
-        {
-          "path": "public/autopilot-bg/icebreaker/sunlit_cafe_table.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "sunlit_cafe_table.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/icebreaker/twilight_rooftop_bokeh.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "twilight_rooftop_bokeh.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/icebreaker/morning_park_walkway.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "morning_park_walkway.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
         }
       ]
     },
@@ -1599,7 +1577,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.124Z",
+      "capturedAt": "2027-01-01T00:39:42.106Z",
       "assets": [
         {
           "path": "public/app-media/interstellar/world.jpg",
@@ -1630,7 +1608,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 54737
+          "bytes": 42376
         },
         {
           "path": "public/app-media/interstellar/demo_02.jpg",
@@ -1646,7 +1624,43 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 54141
+          "bytes": 41423
+        },
+        {
+          "path": "public/autopilot-bg/interstellar/orbital_horizon.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "orbital_horizon.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 71443
+        },
+        {
+          "path": "public/autopilot-bg/interstellar/solar_sail_glint.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "solar_sail_glint.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 74938
+        },
+        {
+          "path": "public/autopilot-bg/interstellar/emerald_nebula_void.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "emerald_nebula_void.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 107999
         },
         {
           "path": "public/deep_space_bg.png",
@@ -1676,41 +1690,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
-          "bytes": 347050
-        },
-        {
-          "path": "public/autopilot-bg/interstellar/orbital_horizon.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "orbital_horizon.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/interstellar/solar_sail_glint.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "solar_sail_glint.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/interstellar/emerald_nebula_void.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "emerald_nebula_void.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
+          "bytes": 405013
         }
       ]
     },
@@ -1726,7 +1708,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2026-12-23T10:34:21.124Z",
+      "capturedAt": "2027-01-01T00:39:42.106Z",
       "assets": [
         {
           "path": "public/app-media/fantasyquant/world.jpg",
@@ -1788,6 +1770,30 @@
           "bytes": 166668
         },
         {
+          "path": "public/autopilot-bg/fantasyquant/golden_turf_macro.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "golden_turf_macro.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 345297
+        },
+        {
+          "path": "public/autopilot-bg/fantasyquant/twilight_arena_towers.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "twilight_arena_towers.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 79727
+        },
+        {
           "path": "public/app-media/fantasyquant/demo.mp4",
           "type": "app_demo_video",
           "role": "in_app_demo_reel_clip",
@@ -1803,30 +1809,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
+          "durationSec": 7.5,
+          "captureMode": "playwright_live_video",
           "bytes": 650653
-        },
-        {
-          "path": "public/autopilot-bg/fantasyquant/golden_turf_macro.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "golden_turf_macro.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
-        },
-        {
-          "path": "public/autopilot-bg/fantasyquant/twilight_arena_towers.jpg",
-          "type": "editorial_keyart",
-          "role": "editorial_hero",
-          "label": "twilight_arena_towers.jpg",
-          "tags": [
-            "editorial",
-            "keyart",
-            "clean"
-          ]
         }
       ]
     }

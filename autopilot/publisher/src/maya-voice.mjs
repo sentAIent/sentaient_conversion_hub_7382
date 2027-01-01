@@ -285,6 +285,88 @@ export async function masterVoiceBroadcastAudio(inputAudioPath, outAudioPath) {
 }
 
 /**
+ * Trims dead leading/trailing silence from mastered voiceover audio, adds an exact
+ * natural human comma breath (`leadInMs + tailBreathMs` ≈ 190ms across loop boundary),
+ * and applies zero-crossing micro-fades so infinite Reel replays never click or stall.
+ */
+export async function prepareSeamlessLoopAudio(
+  inputAudioPath,
+  outAudioPath,
+  { leadInMs = 50, tailBreathMs = 140, silenceThresholdDb = -48 } = {}
+) {
+  if (!inputAudioPath || !fs.existsSync(inputAudioPath)) {
+    return { audioPath: inputAudioPath, durationSec: 0, trimmed: false, rawDurationSec: 0 };
+  }
+  const rawDur = await probeAudioDuration(inputAudioPath, 0);
+  const tmpTrimPath = `${outAudioPath}.trim.wav`;
+  let sourceForPad = inputAudioPath;
+  let baseDur = rawDur;
+  let usedTrim = false;
+
+  try {
+    const trimFilter = [
+      `silenceremove=start_periods=1:start_duration=0.02:start_threshold=${silenceThresholdDb}dB`,
+      'areverse',
+      `silenceremove=start_periods=1:start_duration=0.02:start_threshold=${silenceThresholdDb}dB`,
+      'areverse',
+    ].join(',');
+    await execFileAsync(ffmpegStatic, [
+      '-y',
+      '-i', inputAudioPath,
+      '-af', trimFilter,
+      '-c:a', 'pcm_s16le',
+      '-ar', '48000',
+      '-ac', '1',
+      tmpTrimPath,
+    ]);
+    if (fs.existsSync(tmpTrimPath) && fs.statSync(tmpTrimPath).size > 1000) {
+      const trimmedDur = await probeAudioDuration(tmpTrimPath, 0);
+      if (trimmedDur >= 2.2 && (rawDur <= 0 || trimmedDur >= rawDur * 0.58)) {
+        sourceForPad = tmpTrimPath;
+        baseDur = trimmedDur;
+        usedTrim = true;
+      }
+    }
+  } catch {
+    // Safety fallback to untrimmed audio so soft syllables are never clipped
+  }
+
+  const safeLeadMs = Math.max(0, Math.round(Number(leadInMs) || 0));
+  const safeTailSec = Math.max(0, (Number(tailBreathMs) || 0) / 1000);
+  const expectedFinal = baseDur + safeLeadMs / 1000 + safeTailSec;
+  const fadeOutStart = Math.max(0.1, expectedFinal - 0.02);
+  const loopFilter = [
+    safeLeadMs > 0 ? `adelay=${safeLeadMs}|${safeLeadMs}` : null,
+    safeTailSec > 0 ? `apad=pad_dur=${safeTailSec.toFixed(3)}` : null,
+    'afade=t=in:st=0:d=0.015',
+    `afade=t=out:st=${fadeOutStart.toFixed(3)}:d=0.02`,
+  ].filter(Boolean).join(',');
+
+  try {
+    await execFileAsync(ffmpegStatic, [
+      '-y',
+      '-i', sourceForPad,
+      '-af', loopFilter,
+      '-c:a', 'pcm_s16le',
+      '-ar', '48000',
+      '-ac', '1',
+      outAudioPath,
+    ]);
+    if (fs.existsSync(outAudioPath) && fs.statSync(outAudioPath).size > 1000) {
+      const durationSec = await probeAudioDuration(outAudioPath, expectedFinal);
+      return { audioPath: outAudioPath, durationSec, trimmed: usedTrim, rawDurationSec: rawDur };
+    }
+  } catch {
+    // Graceful fallback if loop mastering fails
+  } finally {
+    if (fs.existsSync(tmpTrimPath)) {
+      try { fs.unlinkSync(tmpTrimPath); } catch { /* ignore */ }
+    }
+  }
+  return { audioPath: inputAudioPath, durationSec: rawDur, trimmed: false, rawDurationSec: rawDur };
+}
+
+/**
  * Synthesizes speech using Maya's pronunciation rules and failover chain:
  * Gemini 2.5 Flash TTS -> OpenAI TTS -> Google TTS -> Silent AAC.
  */
@@ -299,6 +381,7 @@ export async function synthesizeSpeechSegment({
   fallbackDurationSec = 12,
   allowRoboticFallback = false,
   preferredModel = null,
+  seamlessLoop = false,
 }) {
   const language = typeof lang === 'string' ? resolveLanguage(lang) : resolveLanguage(lang?.code);
   const rawNormalized = String(text || '').replace(/\[[^\]]+\]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -312,14 +395,25 @@ export async function synthesizeSpeechSegment({
   const finalizeSynth = async (hit) => {
     if (!hit || hit.usedFallbackAudio) return hit;
     const masteredPath = await masterVoiceBroadcastAudio(hit.audioPath, `${outBasePath}_mastered.wav`);
-    const durationSec = masteredPath !== hit.audioPath
+    let finalPath = masteredPath;
+    let durationSec = masteredPath !== hit.audioPath
       ? await probeAudioDuration(masteredPath, hit.durationSec)
       : hit.durationSec;
+    let seamlessLoopMastered = false;
+    if (seamlessLoop) {
+      const looped = await prepareSeamlessLoopAudio(masteredPath, `${outBasePath}_looped.wav`);
+      if (looped?.audioPath && looped.audioPath !== masteredPath) {
+        finalPath = looped.audioPath;
+        durationSec = looped.durationSec;
+        seamlessLoopMastered = true;
+      }
+    }
     return {
       ...hit,
-      audioPath: masteredPath,
+      audioPath: finalPath,
       durationSec,
       mastered: masteredPath !== hit.audioPath,
+      seamlessLoopMastered,
     };
   };
 

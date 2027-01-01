@@ -46,6 +46,185 @@ function sanitizeTenantUid(uid) {
   return String(uid || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 96);
 }
 
+function validatePublicHttpsUrl(rawUrl) {
+  const input = String(rawUrl || '').trim();
+  if (!input) return { ok: false, error: 'Website URL is required.' };
+  const candidate = /^https?:\/\//i.test(input) ? input : `https://${input}`;
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return { ok: false, error: 'Enter a valid public website URL (e.g. https://yourbrand.com).' };
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return { ok: false, error: 'Only http/https URLs are allowed.' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: 'URLs with embedded credentials are not allowed.' };
+  }
+  const host = String(parsed.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || (!host.includes('.') && host !== 'localhost')) {
+    return { ok: false, error: 'Enter a valid public domain name.' };
+  }
+  if (
+    host === 'localhost' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.localhost') ||
+    host === '::1' ||
+    host.startsWith('fc') ||
+    host.startsWith('fd') ||
+    host.startsWith('fe80:')
+  ) {
+    return { ok: false, error: 'Local, private, and internal addresses are blocked for security.' };
+  }
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const [a, b] = [Number(ipv4Match[1]), Number(ipv4Match[2])];
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      a >= 224
+    ) {
+      return { ok: false, error: 'Private, loopback, and metadata IP ranges are blocked for security.' };
+    }
+  }
+  parsed.protocol = 'https:';
+  parsed.hash = '';
+  return { ok: true, url: parsed.toString(), hostname: host };
+}
+
+function decodeHtmlEntities(s) {
+  return String(s || '')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractMetaContent(html, patternList = []) {
+  for (const re of patternList) {
+    const m = html.match(re);
+    if (m && m[1]) return decodeHtmlEntities(m[1]);
+  }
+  return '';
+}
+
+function extractBrandSignalsFromHtml(html = '', url = '') {
+  const safeHtml = String(html || '').slice(0, 260000);
+  let hostname = '';
+  try { hostname = new URL(url).hostname.replace(/^www\./i, ''); } catch { hostname = ''; }
+  const title = extractMetaContent(safeHtml, [
+    /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i,
+    /<title[^>]*>([\s\S]*?)<\/title>/i,
+  ]);
+  const description = extractMetaContent(safeHtml, [
+    /<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:description["']/i,
+    /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["']/i,
+  ]);
+  const ogImage = extractMetaContent(safeHtml, [
+    /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i,
+  ]);
+  const themeColor = extractMetaContent(safeHtml, [
+    /<meta[^>]+name=["']theme-color["'][^>]+content=["'](#[0-9a-f]{3,8})["']/i,
+  ]);
+  const iconHref = extractMetaContent(safeHtml, [
+    /<link[^>]+rel=["'](?:apple-touch-icon|icon|shortcut icon)["'][^>]+href=["']([^"']+)["']/i,
+    /<link[^>]+href=["']([^"']+)["'][^>]+rel=["'](?:apple-touch-icon|icon|shortcut icon)["']/i,
+  ]);
+  const h1Match = safeHtml.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  const h1 = h1Match ? decodeHtmlEntities(h1Match[1].replace(/<[^>]+>/g, ' ')).slice(0, 140) : '';
+  const h2Matches = Array.from(safeHtml.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi))
+    .map((m) => decodeHtmlEntities(m[1].replace(/<[^>]+>/g, ' ')).slice(0, 90))
+    .filter((t) => t.length >= 6 && t.length <= 90)
+    .slice(0, 5);
+  const priceHints = Array.from(new Set(
+    (safeHtml.replace(/<[^>]+>/g, ' ').match(/\$\d{1,4}(?:\.\d{2})?(?:\s*\/\s*(?:mo|month|yr|year))?/gi) || [])
+      .slice(0, 6)
+  ));
+  let logoUrl = '';
+  const rawIcon = iconHref || ogImage;
+  if (rawIcon && url) {
+    try { logoUrl = new URL(rawIcon, url).toString(); } catch { logoUrl = ''; }
+  }
+  const fallbackName = hostname
+    ? hostname.split('.')[0].replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    : 'My Brand';
+  const cleanedBrandName = (title.split(/[|\-–—•:]/)[0] || '').trim() || fallbackName;
+
+  return {
+    name: cleanedBrandName.slice(0, 48),
+    title: title.slice(0, 120),
+    description: description.slice(0, 260),
+    h1,
+    h2s: h2Matches,
+    themeColor: /^#[0-9a-f]{6}$/i.test(themeColor) ? themeColor : '',
+    logoUrl,
+    ogImage,
+    priceHints,
+    hostname,
+  };
+}
+
+function buildStarterOnboardingAssets(brandDna) {
+  const brandName = brandDna.name || 'Your Brand';
+  const slug = brandDna.id || 'client-brand';
+  const hooks = Array.isArray(brandDna.plainEnglishHooks) && brandDna.plainEnglishHooks.length >= 3
+    ? brandDna.plainEnglishHooks
+    : [
+        `Why teams switch to ${brandName}`,
+        `3 mistakes ${brandName} eliminates`,
+        `How ${brandName} delivers faster results`,
+      ];
+  const formats = [
+    { id: 'editorial_motion_reel', label: '9:16 Seamless Loop Reel', platforms: ['instagram', 'facebook'] },
+    { id: 'editorial_carousel', label: '5-Slide Carousel', platforms: ['instagram', 'linkedin'] },
+    { id: 'comparison_vs_card', label: 'Old Way vs New Way Card', platforms: ['instagram', 'facebook'] },
+    { id: 'editorial_poster', label: 'High-Contrast Editorial Poster', platforms: ['linkedin', 'facebook'] },
+  ];
+  const times = ['09:30', '16:30'];
+  const startDate = new Date();
+  const starterCalendarSlots = [];
+  for (let d = 0; d < 7; d += 1) {
+    const dt = new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate() + d));
+    const dateKey = dt.toISOString().slice(0, 10);
+    for (let s = 0; s < 2; s += 1) {
+      const idx = d * 2 + s;
+      const fmt = formats[idx % formats.length];
+      starterCalendarSlots.push({
+        slotNumber: idx + 1,
+        date: dateKey,
+        timeUtc: times[s],
+        brandId: slug,
+        brandName,
+        formatId: fmt.id,
+        formatLabel: fmt.label,
+        suggestedHook: hooks[idx % hooks.length],
+        platforms: fmt.platforms,
+        potentialScore: 86 + ((idx * 3) % 11),
+        status: 'planned',
+      });
+    }
+  }
+  const starterSkus = [
+    { skuKey: `${slug}_starter`, name: `${brandName} Starter`, price: 49, annualPrice: 490, currency: 'usd', mode: 'subscription', interval: 'month', description: `Essential ${brandName} access for solo operators.` },
+    { skuKey: `${slug}_pro`, name: `${brandName} Pro`, price: 149, annualPrice: 1490, currency: 'usd', mode: 'subscription', interval: 'month', description: `Full automation & growth toolkit for growing teams.` },
+    { skuKey: `${slug}_enterprise`, name: `${brandName} Enterprise`, price: 399, annualPrice: 3990, currency: 'usd', mode: 'subscription', interval: 'month', description: `Multi-seat governance, priority support, and custom integrations.` },
+  ];
+  return { starterCalendarSlots, starterSkus };
+}
+
 async function sbFetch(cfg, path, options = {}) {
   if (!cfg.enabled) return { ok: false, status: 0, data: null };
   try {
@@ -2168,6 +2347,161 @@ exports.handler = async (event) => {
     };
   }
 
+  if (action === 'import_brand_dna_from_url') {
+    const urlCheck = validatePublicHttpsUrl(body.url);
+    if (!urlCheck.ok) {
+      return { statusCode: 400, headers: secHeaders, body: JSON.stringify({ ok: false, error: urlCheck.error }) };
+    }
+    const brief = sanitizePromptInput(String(body.brandBrief || ''), 500);
+    let html = '';
+    let fetchError = null;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort('brand_import_timeout'), 6000);
+    try {
+      const pageRes = await fetch(urlCheck.url, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: ctrl.signal,
+        headers: { 'User-Agent': 'SentAIentAutoPilotBot/1.0 (+https://sentaient.com/autopilot)' },
+      });
+      if (pageRes.ok) {
+        const reader = pageRes.body?.getReader?.();
+        if (reader) {
+          let total = 0;
+          const chunks = [];
+          while (total < 250000) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            total += value.byteLength;
+          }
+          html = Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf-8');
+          await reader.cancel().catch(() => {});
+        } else {
+          html = (await pageRes.text()).slice(0, 250000);
+        }
+      } else {
+        fetchError = `HTTP ${pageRes.status}`;
+      }
+    } catch (err) {
+      fetchError = err?.message || 'Unable to fetch site HTML';
+    } finally {
+      clearTimeout(timer);
+    }
+
+    const signals = extractBrandSignalsFromHtml(html, urlCheck.url);
+    let rawSlug = signals.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'client-brand';
+    if (isInternalBrandId(rawSlug)) {
+      rawSlug = `${rawSlug}-client`;
+    }
+    const defaultKeyword = (signals.name.split(/\s+/)[0] || 'START').replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 10) || 'START';
+    let synthesized = {
+      id: rawSlug,
+      name: signals.name,
+      websiteUrl: urlCheck.url,
+      category: 'SaaS & Digital Product',
+      tagline: signals.description || signals.h1 || `Modern software built for faster outcomes at ${signals.hostname}.`,
+      accentHex: signals.themeColor || '#22D3EE',
+      logoUrl: signals.logoUrl || '',
+      audience: 'Founders, operators, and growth-focused teams',
+      voiceRules: 'Clear, direct, concrete benefits. Zero hype or empty buzzwords.',
+      commentKeyword: defaultKeyword,
+      featureBenefits: signals.h2s.length >= 2
+        ? signals.h2s.slice(0, 3)
+        : [
+            `Launch faster with ${signals.name}`,
+            'Clear workflows with zero manual friction',
+            'Built for measurable everyday results',
+          ],
+      plainEnglishHooks: [
+        signals.h1 && signals.h1.length <= 54 ? signals.h1 : `Why teams switch to ${signals.name}`,
+        `3 mistakes ${signals.name} helps you avoid`,
+        `How ${signals.name} saves hours every week`,
+      ],
+      source: html ? 'html_signals' : 'domain_fallback',
+      fetchWarning: fetchError,
+    };
+
+    const geminiKey = String(process.env.GEMINI_API_KEY || '').trim();
+    if (geminiKey && (html || brief)) {
+      for (const model of ['gemini-3-flash-preview', 'gemini-3.5-flash-lite']) {
+        const gCtrl = new AbortController();
+        const gTimer = setTimeout(() => gCtrl.abort('gemini_onboard_timeout'), 12000);
+        try {
+          const prompt = `Extract a clean social marketing Brand DNA JSON from this website data.
+URL: ${urlCheck.url}
+Title: ${signals.title}
+H1: ${signals.h1}
+H2s: ${signals.h2s.join(' | ')}
+Meta Description: ${signals.description}
+Price Hints: ${signals.priceHints.join(', ')}
+User Brief: ${brief}
+
+Return ONLY valid JSON:
+{"name":"","category":"","tagline":"","audience":"","voiceRules":"","commentKeyword":"","featureBenefits":["","",""],"plainEnglishHooks":["","",""]}`;
+          const gRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: gCtrl.signal,
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                  responseMimeType: 'application/json',
+                  temperature: 0.3,
+                  ...(!/lite/i.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+                },
+              }),
+            }
+          );
+          if (!gRes.ok) continue;
+          const gData = await gRes.json().catch(() => null);
+          const text = gData?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) continue;
+          const parsed = JSON.parse(text);
+          const nextName = sanitizePromptInput(String(parsed?.name || synthesized.name), 48);
+          synthesized = {
+            ...synthesized,
+            name: nextName || synthesized.name,
+            category: sanitizePromptInput(String(parsed?.category || synthesized.category), 48),
+            tagline: sanitizePromptInput(String(parsed?.tagline || synthesized.tagline), 160),
+            audience: sanitizePromptInput(String(parsed?.audience || synthesized.audience), 120),
+            voiceRules: sanitizePromptInput(String(parsed?.voiceRules || synthesized.voiceRules), 180),
+            commentKeyword: String(parsed?.commentKeyword || synthesized.commentKeyword).replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 12) || synthesized.commentKeyword,
+            featureBenefits: Array.isArray(parsed?.featureBenefits) && parsed.featureBenefits.length >= 2
+              ? parsed.featureBenefits.map((b) => sanitizePromptInput(String(b), 72)).filter(Boolean).slice(0, 3)
+              : synthesized.featureBenefits,
+            plainEnglishHooks: Array.isArray(parsed?.plainEnglishHooks) && parsed.plainEnglishHooks.length >= 2
+              ? parsed.plainEnglishHooks.map((h) => sanitizePromptInput(String(h), 56)).filter(Boolean).slice(0, 3)
+              : synthesized.plainEnglishHooks,
+            source: `gemini:${model}`,
+          };
+          break;
+        } catch {
+          // continue to fallback model
+        } finally {
+          clearTimeout(gTimer);
+        }
+      }
+    }
+
+    const { starterCalendarSlots, starterSkus } = buildStarterOnboardingAssets(synthesized);
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        brandDna: {
+          ...synthesized,
+          starterCalendarSlots,
+          starterSkus,
+        },
+        priceHints: signals.priceHints,
+      }),
+    };
+  }
+
   if (action === 'get_client_workspace') {
     if (!preAuth.authenticated || !preAuth.uid) {
       return { statusCode: 401, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'Sign in required to load your cloud workspace.' }) };
@@ -2283,6 +2617,7 @@ exports.handler = async (event) => {
       plans: Array.isArray(body.plans) ? body.plans.slice(0, 30) : Array.isArray(prev?.plans) ? prev.plans : [],
       rules: Array.isArray(body.rules) ? body.rules.slice(0, 100) : Array.isArray(prev?.rules) ? prev.rules : [],
       socialAccounts: nextSocialAccounts,
+      onboardingCompletedAt: body.onboardingCompletedAt || prev?.onboardingCompletedAt || null,
       updatedAt: new Date().toISOString(),
     };
 
@@ -2309,4 +2644,7 @@ exports.handler = async (event) => {
 exports._test = {
   isInternalBrandId,
   INTERNAL_SENTAIENT_BRAND_SLUGS,
+  validatePublicHttpsUrl,
+  extractBrandSignalsFromHtml,
+  buildStarterOnboardingAssets,
 };
