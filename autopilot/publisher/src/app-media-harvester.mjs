@@ -296,6 +296,7 @@ function parseCliArgs(argv = process.argv.slice(2)) {
 function resolveBrowserExecutable() {
   const home = process.env.HOME || '';
   const candidates = [
+    process.env.PLAYWRIGHT_CHROME_PATH,
     findChromeExecutable(),
     path.join(home, 'Library/Caches/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-x64/chrome-headless-shell'),
   ].filter((p) => p && fs.existsSync(p));
@@ -482,6 +483,25 @@ async function handleAppModalsAndGates(page, app) {
         await page.keyboard.press('Escape').catch(() => {});
         await page.waitForTimeout(700);
       }
+    } else if (id === 'sphinx') {
+      await page.evaluate(() => {
+        document.querySelectorAll('button').forEach((b) => {
+          const clean = (b.textContent || '').trim().toLowerCase().replace(/^[✓✔✕×•\s]+/, '');
+          if (clean === 'skip for now' || clean === 'got it' || clean === 'dismiss') {
+            try { b.click(); } catch {}
+          }
+        });
+      }).catch(() => {});
+      await page.waitForTimeout(700);
+      await page.evaluate(() => {
+        document.querySelectorAll('button').forEach((b) => {
+          const clean = (b.textContent || '').trim().toLowerCase().replace(/^[✓✔✕×•\s]+/, '');
+          if (clean === 'accept all' || clean === 'essential only' || clean === 'accept') {
+            try { b.click(); } catch {}
+          }
+        });
+      }).catch(() => {});
+      await page.waitForTimeout(500);
     } else if (id === 'interstellar') {
       await page.evaluate(() => {
         const btn = Array.from(document.querySelectorAll('button')).find((b) =>
@@ -493,9 +513,10 @@ async function handleAppModalsAndGates(page, app) {
     } else if (id === 'maya') {
       for (let step = 0; step < 5; step += 1) {
         const clicked = await page.evaluate(() => {
-          const btn = Array.from(document.querySelectorAll('button')).find((b) =>
-            /^(Next|Skip|Get Started|Enter|Continue|Start|Done)\b/i.test((b.textContent || '').trim())
-          );
+          const btn = Array.from(document.querySelectorAll('button')).find((b) => {
+            const clean = (b.textContent || '').trim().replace(/^[✓✔✕×•\s]+/, '');
+            return /^(Next|Skip|Get Started|Enter|Continue|Start|Done|Accept All|Accept & Continue|I Consent & Continue|Got it)\b/i.test(clean);
+          });
           if (btn) {
             btn.click();
             return true;
@@ -503,9 +524,32 @@ async function handleAppModalsAndGates(page, app) {
           return false;
         });
         if (!clicked) break;
-        await page.waitForTimeout(750);
+        await page.waitForTimeout(700);
       }
-      await page.waitForTimeout(2400);
+      // Explicitly clear bottom Privacy & Consent bar if still present
+      await page.evaluate(() => {
+        document.querySelectorAll('button').forEach((b) => {
+          const clean = (b.textContent || '').trim().toLowerCase().replace(/^[✓✔✕×•\s]+/, '');
+          if (
+            clean === 'accept all' ||
+            clean === 'accept' ||
+            clean === 'got it' ||
+            clean.includes('accept & continue') ||
+            clean.includes('consent & continue')
+          ) {
+            try { b.click(); } catch {}
+          }
+        });
+      }).catch(() => {});
+      // Wait up to 12s for 3D companion avatar to finish loading past spinner
+      for (let i = 0; i < 24; i += 1) {
+        const stillLoading = await page.evaluate(() =>
+          /Loading companion avatar/i.test(document.body?.innerText || '')
+        ).catch(() => false);
+        if (!stillLoading) break;
+        await page.waitForTimeout(500);
+      }
+      await page.waitForTimeout(800);
     } else if (id === 'contangoquant') {
       await page.evaluate(() => {
         const btn = Array.from(document.querySelectorAll('button')).find((b) =>
@@ -550,6 +594,30 @@ async function openEcosystemSandboxView(page, baseUrl, sandboxKey) {
   await page.waitForTimeout(500);
 }
 
+export function computeLiveVideoTrimStartSec(setupElapsedMs = 0) {
+  const safeMs = Number.isFinite(Number(setupElapsedMs)) ? Math.max(0, Number(setupElapsedMs)) : 0;
+  return Math.round(Math.max(0.9, safeMs / 1000 + 0.35) * 100) / 100;
+}
+
+export function shouldDismissModalButton(text = '', aria = '') {
+  const rawText = String(text || '').trim().toLowerCase();
+  const rawAria = String(aria || '').trim().toLowerCase();
+  if (/close sandbox|close drawer|studio|menu|tab|mode/i.test(`${rawText} ${rawAria}`)) {
+    return false;
+  }
+  const clean = rawText.replace(/^[✓✔✕×•\s]+/, '').trim();
+  return (
+    clean === 'skip for now' ||
+    clean === 'accept' ||
+    clean === 'accept all' ||
+    clean === 'essential only' ||
+    clean === 'got it' ||
+    clean === 'dismiss' ||
+    clean.includes('accept & continue') ||
+    clean.includes('consent & continue')
+  );
+}
+
 async function dismissTransientModals(page) {
   await page
     .evaluate(() => {
@@ -565,13 +633,16 @@ async function dismissTransientModals(page) {
           const aria = (el.getAttribute('aria-label') || '').toLowerCase();
           // Never close the sandbox drawer we intentionally opened!
           if (/close sandbox|close drawer|studio|menu|tab|mode/i.test(`${text} ${aria}`)) return;
+          const clean = text.replace(/^[✓✔✕×•\s]+/, '').trim();
           if (
-            text === 'skip for now' ||
-            text === 'accept' ||
-            text === 'accept all' ||
-            text === 'got it' ||
-            text === 'dismiss' ||
-            text.includes('accept & continue')
+            clean === 'skip for now' ||
+            clean === 'accept' ||
+            clean === 'accept all' ||
+            clean === 'essential only' ||
+            clean === 'got it' ||
+            clean === 'dismiss' ||
+            clean.includes('accept & continue') ||
+            clean.includes('consent & continue')
           ) {
             try { el.click(); } catch {}
           }
@@ -861,6 +932,7 @@ export async function recordLiveAppDemoVideo({
   let page = null;
   let rawWebmPath = null;
   try {
+    const ctxCreatedAt = Date.now();
     ctx = await browser.newContext({
       viewport: { width: 540, height: 960 },
       deviceScaleFactor: 1,
@@ -878,6 +950,8 @@ export async function recordLiveAppDemoVideo({
         await page.waitForTimeout(1600);
         await handleAppModalsAndGates(page, app);
         await dismissTransientModals(page);
+        await page.waitForTimeout(600);
+        await dismissTransientModals(page);
         loaded = true;
         break;
       } catch {
@@ -885,38 +959,40 @@ export async function recordLiveAppDemoVideo({
       }
     }
     if (!loaded) throw new Error(`Could not load live video target for ${app.brandId}`);
+    const trimStartSec = computeLiveVideoTrimStartSec(Date.now() - ctxCreatedAt);
 
-    // Choreographed ~7.8s live app interaction sequence
+    // Choreographed ~8.4s live app interaction sequence (recorded strictly after trimStartSec)
     if (app.brandId === 'mindwave') {
-      await smoothScrollPage(page, 280, 1800);
+      await smoothScrollPage(page, 280, 2000);
       await page.evaluate(() => {
         const btn = Array.from(document.querySelectorAll('button')).find((b) => /theta|alpha|delta|gamma|focus/i.test(b.textContent || ''));
         if (btn) btn.click();
       }).catch(() => {});
-      await page.waitForTimeout(1600);
-      await smoothScrollPage(page, 420, 2400);
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(1800);
+      await smoothScrollPage(page, 420, 2600);
+      await page.waitForTimeout(2000);
     } else if (app.brandId === 'interstellar') {
-      await page.waitForTimeout(1400);
+      await page.waitForTimeout(1600);
       await page.evaluate(() => {
         const btn = Array.from(document.querySelectorAll('button')).find((b) => /missions|starmap|base|fly/i.test(b.textContent || ''));
         if (btn) btn.click();
       }).catch(() => {});
-      await page.waitForTimeout(2400);
-      await smoothScrollPage(page, 320, 2200);
-      await page.waitForTimeout(1400);
+      await page.waitForTimeout(2600);
+      await smoothScrollPage(page, 320, 2400);
+      await page.waitForTimeout(1800);
     } else if (app.brandId === 'autopilot' && app.secondaryAppUrl) {
-      await smoothScrollPage(page, 340, 2000);
+      await smoothScrollPage(page, 340, 2200);
       const baseOrigin = new URL(page.url()).origin;
       await page.goto(`${baseOrigin}${app.secondaryAppUrl}`, { waitUntil: 'domcontentloaded', timeout: 22000 }).catch(() => {});
       await page.addStyleTag({ content: CLEAN_DEMO_CSS }).catch(() => {});
+      await page.waitForTimeout(2000);
+      await smoothScrollPage(page, 380, 2400);
       await page.waitForTimeout(1800);
-      await smoothScrollPage(page, 380, 2000);
     } else {
-      await smoothScrollPage(page, 460, 2400);
-      await page.waitForTimeout(900);
-      await smoothScrollPage(page, 460, 2400);
-      await page.waitForTimeout(900);
+      await smoothScrollPage(page, 460, 2600);
+      await page.waitForTimeout(1100);
+      await smoothScrollPage(page, 460, 2600);
+      await page.waitForTimeout(1000);
       await smoothScrollPage(page, -240, 1400);
     }
 
@@ -935,7 +1011,7 @@ export async function recordLiveAppDemoVideo({
       ffmpegStatic,
       [
         '-y',
-        '-ss', '0.9',
+        '-ss', String(trimStartSec),
         '-i', rawWebmPath,
         '-t', '7.5',
         '-vf', 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,format=yuv420p',

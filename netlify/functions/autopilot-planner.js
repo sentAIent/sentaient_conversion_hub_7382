@@ -2506,7 +2506,7 @@ Return ONLY valid JSON:
     if (!preAuth.authenticated || !preAuth.uid) {
       return { statusCode: 401, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'Sign in required to load your cloud workspace.' }) };
     }
-    const emptyWorkspace = { brands: {}, plans: [], rules: [], socialAccounts: {}, updatedAt: null };
+    const emptyWorkspace = { brands: {}, plans: [], rules: [], socialAccounts: {}, planTier: 'starter', usage: null, publishLog: [], onboardingCompletedAt: null, updatedAt: null };
     const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
     const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
     if (!sbUrl || !sbKey) {
@@ -2531,6 +2531,10 @@ Return ONLY valid JSON:
           plans: Array.isArray(loaded?.plans) ? loaded.plans : [],
           rules: Array.isArray(loaded?.rules) ? loaded.rules : [],
           socialAccounts: loaded?.socialAccounts && typeof loaded.socialAccounts === 'object' ? loaded.socialAccounts : {},
+          planTier: loaded?.planTier || 'starter',
+          usage: loaded?.usage || null,
+          publishLog: Array.isArray(loaded?.publishLog) ? loaded.publishLog.slice(-25) : [],
+          onboardingCompletedAt: loaded?.onboardingCompletedAt || null,
           updatedAt: loaded?.updatedAt || null,
         },
       }),
@@ -2617,6 +2621,9 @@ Return ONLY valid JSON:
       plans: Array.isArray(body.plans) ? body.plans.slice(0, 30) : Array.isArray(prev?.plans) ? prev.plans : [],
       rules: Array.isArray(body.rules) ? body.rules.slice(0, 100) : Array.isArray(prev?.rules) ? prev.rules : [],
       socialAccounts: nextSocialAccounts,
+      planTier: prev?.planTier || 'starter',
+      usage: prev?.usage || null,
+      publishLog: Array.isArray(prev?.publishLog) ? prev.publishLog : [],
       onboardingCompletedAt: body.onboardingCompletedAt || prev?.onboardingCompletedAt || null,
       updatedAt: new Date().toISOString(),
     };
