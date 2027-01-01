@@ -41,8 +41,10 @@ const PyramidOrderPortal = React.lazy(() => import('./pages/PyramidOrderPortal')
 const Interstellar = React.lazy(() => import('./pages/Interstellar'));
 const MayaEmbedPage = React.lazy(() => import('./pages/MayaEmbedPage'));
 const MindWaveEmbedPage = React.lazy(() => import('./pages/MindWaveEmbedPage'));
+const IcebreakerEmbedPage = React.lazy(() => import('./pages/IcebreakerEmbedPage'));
 const SentaientMindWaveEmbed = React.lazy(() => import('./components/ecosystem/MindWaveEmbedWidget'));
 const SentaientSphinxEmbed = React.lazy(() => import('./components/ecosystem/SphinxEmbedHostWidget'));
+const SentaientIcebreakerEmbed = React.lazy(() => import('./components/ecosystem/IcebreakerEmbedWidget'));
 const SharedClipPage = React.lazy(() => import('./pages/SharedClipPage'));
 const AutopilotAvatarStudioPage = React.lazy(() => import('./pages/AutopilotAvatarStudioPage'));
 const AutopilotPlannerPage = React.lazy(() => import('./pages/AutopilotPlannerPage'));
@@ -419,6 +421,106 @@ const GlobalSphinxHost = () => {
   );
 };
 
+const GlobalIcebreakerHost = () => {
+  const location = useLocation();
+  const path = location?.pathname || '/';
+  const [bottomOffset, setBottomOffset] = useState(212);
+
+  const excludedPrefixes = [
+    '/icebreaker',
+    '/embed',
+    '/clip',
+    '/admin',
+    '/analytics',
+    '/account-deletion',
+    '/privacy',
+    '/tos',
+    '/autopilot/privacy',
+    '/autopilot/terms',
+    '/maya',
+    '/sphinx',
+  ];
+
+  const isExcluded = excludedPrefixes.some((prefix) => path.startsWith(prefix));
+
+  React.useEffect(() => {
+    if (isExcluded || typeof window === 'undefined' || typeof document === 'undefined') return undefined;
+
+    const computeOffset = () => {
+      try {
+        const candidates = document.querySelectorAll(
+          '[data-testid="sphinx-launcher-collapsed-circle"], [data-testid="sphinx-launcher-minimized"], [data-testid="sphinx-launcher-root"], [data-testid="mindwave-launcher-minimized"], [data-testid="mindwave-launcher-collapsed-circle"], [data-testid="maya-launcher-minimized-lotus"], button[aria-label*="Ask Maya"]'
+        );
+        let nextOffset = 20;
+        const vh = window.innerHeight || 800;
+        const vw = window.innerWidth || 1280;
+        candidates.forEach((el) => {
+          const rect = el.getBoundingClientRect();
+          if (
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rect.right > vw * 0.5 &&
+            rect.bottom > vh * 0.4 &&
+            rect.top < vh
+          ) {
+            const candidate = Math.max(148, Math.ceil(vh - rect.top) + 12);
+            if (candidate > nextOffset) nextOffset = candidate;
+          }
+        });
+        setBottomOffset((prev) => (prev === nextOffset ? prev : nextOffset));
+      } catch {
+        // Ignore measurement errors during transitions
+      }
+    };
+
+    computeOffset();
+    const rafId = window.requestAnimationFrame(computeOffset);
+    const lateTimer = window.setTimeout(computeOffset, 600);
+
+    let mo = null;
+    if (typeof MutationObserver !== 'undefined' && document.body) {
+      mo = new MutationObserver(() => computeOffset());
+      mo.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style', 'class'],
+      });
+    }
+
+    window.addEventListener('resize', computeOffset);
+    window.addEventListener('sentaient:exempt-sync', computeOffset);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(lateTimer);
+      if (mo) mo.disconnect();
+      window.removeEventListener('resize', computeOffset);
+      window.removeEventListener('sentaient:exempt-sync', computeOffset);
+    };
+  }, [isExcluded, path]);
+
+  const handleLocalFeature = React.useCallback((app, feat, meta) => {
+    try {
+      analytics.trackFeature(app, feat, meta);
+    } catch {
+      // Non-blocking
+    }
+  }, []);
+
+  if (isExcluded) return null;
+
+  return (
+    <React.Suspense fallback={null}>
+      <SentaientIcebreakerEmbed
+        defaultMode="minimized"
+        position="bottom-right"
+        bottomOffset={bottomOffset}
+        onLocalFeature={handleLocalFeature}
+      />
+    </React.Suspense>
+  );
+};
+
 const ProjectRoutes = () => {
   return (
     <BrowserRouter>
@@ -428,6 +530,7 @@ const ProjectRoutes = () => {
             <GlobalMayaConciergeHost />
             <GlobalMindWaveHost />
             <GlobalSphinxHost />
+            <GlobalIcebreakerHost />
             <GlobalPageTint />
             <React.Suspense fallback={<PageLoader />}>
             <RouterRoutes>
@@ -482,6 +585,7 @@ const ProjectRoutes = () => {
               <Route path="/mindwave.html" element={<MindWaveRedirect />} />
               <Route path="/embed/maya" element={<MayaEmbedPage />} />
               <Route path="/embed/mindwave" element={<MindWaveEmbedPage />} />
+              <Route path="/embed/icebreaker" element={<IcebreakerEmbedPage />} />
               <Route path="/mi-amor" element={<MiAmorPage />} />
               <Route path="/clip" element={<SharedClipPage />} />
               <Route path="/autopilot" element={<AISolutionsExperienceCenter />} />
