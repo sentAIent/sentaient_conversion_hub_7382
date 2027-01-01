@@ -10,9 +10,54 @@ import { loadRemoteJsonState, saveRemoteJsonState } from './library-publisher.mj
 
 const REPLIED_CACHE_PATH = path.join(PUBLISHER_ROOT, 'logs', 'replied_comments.json');
 const REMOTE_REPLIED_COMMENTS_OBJECT = 'replied-comments.json';
+const CONVERSION_LOG_PATH = path.join(PUBLISHER_ROOT, 'logs', 'comment_conversion_log.json');
+const REMOTE_CONVERSION_LOG_OBJECT = 'comment-conversion-log.json';
+const PRICING_OFFERS_PATH = path.join(PUBLISHER_ROOT, 'config', 'pricing-offers.json');
 const BRAND_ACCOUNTS_PATH = path.join(PUBLISHER_ROOT, 'config', 'brand-accounts.json');
 const META_GRAPH_VERSION = 'v22.0';
 const DEFAULT_FB_PAGE_ID = '215095011697482';
+
+function getLinkedinApiVersion(env = process.env) {
+  const override = String(env.LINKEDIN_API_VERSION || '').trim();
+  if (/^\d{6}$/.test(override)) return override;
+  const d = new Date();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() - 2);
+  return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Loads the first active, non-expired verified Stripe offer matching `brandId` or global scope.
+ * Never fabricates unverified discounts.
+ */
+export function loadActiveVerifiedPromoForBrand(brandId = '', offersPath = PRICING_OFFERS_PATH) {
+  try {
+    if (!fs.existsSync(offersPath)) return null;
+    const parsed = JSON.parse(fs.readFileSync(offersPath, 'utf-8'));
+    const offers = Array.isArray(parsed?.offers) ? parsed.offers : Array.isArray(parsed) ? parsed : [];
+    const now = Date.now();
+    const normBrand = String(brandId || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    for (const o of offers) {
+      if (!o || o.active === false || !o.code) continue;
+      if (o.startsAt && new Date(o.startsAt).getTime() > now) continue;
+      if (o.expiresAt && new Date(o.expiresAt).getTime() < now) continue;
+      const scopeBrands = Array.isArray(o.brands)
+        ? o.brands.map((b) => String(b || '').toLowerCase().replace(/[^a-z0-9]/g, ''))
+        : [];
+      const brandMatches = scopeBrands.length === 0 || scopeBrands.includes('all') || (normBrand && scopeBrands.includes(normBrand));
+      if (!brandMatches) continue;
+      return {
+        code: String(o.code).trim(),
+        percentOff: Number.isFinite(Number(o.percentOff)) ? Number(o.percentOff) : null,
+        amountOffCents: Number.isFinite(Number(o.amountOffCents)) ? Number(o.amountOffCents) : null,
+        headline: String(o.headline || o.label || '').trim() || null,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 const SPAM_RE = /http:\/\/|https:\/\/|whatsapp|crypto promo|dm for collab|follow back|telegram\.me|t\.me\//i;
 
@@ -81,6 +126,7 @@ export function buildPrivateDmReply({
   commentText = '',
   intent = 'keyword_trigger',
   platform = 'instagram_dm',
+  activePromo = null,
 } = {}) {
   const activeBrand = brand || {
     id: 'sentaient',
@@ -99,9 +145,47 @@ export function buildPrivateDmReply({
     platform,
     angle: `dm_${intent}`,
   });
+  const promo = activePromo === null ? loadActiveVerifiedPromoForBrand(activeBrand.id) : activePromo;
+  const promoLine = promo?.code
+    ? promo.percentOff
+      ? `Verified active offer: use code ${promo.code} for ${promo.percentOff}% off at checkout.`
+      : promo.amountOffCents
+      ? `Verified active offer: use code ${promo.code} for $${(promo.amountOffCents / 100).toFixed(2).replace(/\.00$/, '')} off at checkout.`
+      : `Verified active offer: use code ${promo.code} at checkout.`
+    : null;
+
+  if (intent === 'pricing_question') {
+    return [
+      `Here is the direct link to explore ${activeBrand.name} live and see current plans:`,
+      webUrl,
+      ...(promoLine ? ['', promoLine] : []),
+      '',
+      `Want help picking the best tier? Chat live with Maya (our AI pricing concierge): ${mayaUrl}`,
+    ].join('\n');
+  }
+
+  if (intent === 'maya_interest') {
+    return [
+      `You can talk live with Maya right now inside your browser about ${activeBrand.name}:`,
+      mayaUrl,
+      '',
+      `Or jump straight into ${activeBrand.name}: ${webUrl}`,
+    ].join('\n');
+  }
+
+  if (intent === 'store_question') {
+    return [
+      `No App Store wait — ${activeBrand.name} runs live right now in any phone or desktop browser (zero download needed):`,
+      webUrl,
+      '',
+      `Need a quick walkthrough or pricing? Chat live with Maya: ${mayaUrl}`,
+    ].join('\n');
+  }
+
   return [
     `Here is your direct link to try ${activeBrand.name} right in your browser (no download required):`,
     webUrl,
+    ...(promoLine ? ['', promoLine] : []),
     '',
     `Want a quick walkthrough or pricing info? Chat live with Maya: ${mayaUrl}`,
   ].join('\n');
@@ -263,6 +347,240 @@ async function saveRepliedIdsSynced(set, env = process.env) {
   }
 }
 
+export async function saveCommentConversionEvents(events = [], env = process.env) {
+  const valid = (Array.isArray(events) ? events : []).filter((e) => e && e.commentId && !e.dryRun);
+  if (valid.length === 0) return { savedCount: 0 };
+  let existing = [];
+  try {
+    if (fs.existsSync(CONVERSION_LOG_PATH)) {
+      const local = JSON.parse(fs.readFileSync(CONVERSION_LOG_PATH, 'utf-8'));
+      if (Array.isArray(local)) existing = local;
+    }
+  } catch {
+    existing = [];
+  }
+  const byKey = new Map();
+  for (const row of [...existing, ...valid]) {
+    if (row?.commentId) byKey.set(`${row.platform || 'meta'}:${row.commentId}`, row);
+  }
+  const merged = Array.from(byKey.values()).slice(-1000);
+  try {
+    fs.mkdirSync(path.dirname(CONVERSION_LOG_PATH), { recursive: true });
+    fs.writeFileSync(CONVERSION_LOG_PATH, JSON.stringify(merged, null, 2), 'utf-8');
+  } catch {
+    // Non-fatal local persist
+  }
+  try {
+    await saveRemoteJsonState(REMOTE_CONVERSION_LOG_OBJECT, { updatedAt: new Date().toISOString(), events: merged }, env);
+  } catch {
+    // Non-fatal remote persist
+  }
+  return { savedCount: valid.length, totalStored: merged.length };
+}
+
+async function notifyHighIntentLeadTelegram(event, env = process.env, fetchImpl = fetch) {
+  const botToken = String(env.TELEGRAM_BOT_TOKEN || '').trim();
+  const chatId = String(env.TELEGRAM_CHAT_ID || '').trim();
+  if (!botToken || !chatId || !event || event.dryRun) return false;
+  if (!['pricing_question', 'maya_interest', 'keyword_trigger'].includes(event.intent)) return false;
+  const lines = [
+    `High-Intent Social Lead (${event.platform})`,
+    `Brand: ${event.brandId}`,
+    `Intent: ${event.intent}`,
+    `DM Sent: ${event.dmSent ? 'Yes' : 'No'} | Public Reply: ${event.replySent ? 'Yes' : 'No'}`,
+    event.commentText ? `Comment: "${String(event.commentText).slice(0, 140)}"` : null,
+    event.handoffUrl ? `Link: ${event.handoffUrl}` : null,
+  ].filter(Boolean);
+  try {
+    const res = await fetchImpl(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text: lines.join('\n'), disable_web_page_preview: true }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+function loadLinkedinOrgTargetsMap() {
+  try {
+    if (!fs.existsSync(BRAND_ACCOUNTS_PATH)) return [{ orgUrn: 'urn:li:organization:103042291', brandId: 'sentaient' }];
+    const parsed = JSON.parse(fs.readFileSync(BRAND_ACCOUNTS_PATH, 'utf-8'));
+    const byUrn = new Map();
+    for (const u of parsed?.globalDefaults?.linkedinAuthorUrns || []) {
+      const s = String(u || '').trim();
+      if (s.startsWith('urn:li:organization:')) byUrn.set(s, { orgUrn: s, brandId: 'sentaient' });
+    }
+    for (const [brandId, cfg] of Object.entries(parsed?.brands || {})) {
+      for (const u of cfg?.linkedinAuthorUrns || []) {
+        const s = String(u || '').trim();
+        if (s.startsWith('urn:li:organization:') && !byUrn.has(s)) {
+          byUrn.set(s, { orgUrn: s, brandId });
+        }
+      }
+    }
+    return byUrn.size > 0 ? Array.from(byUrn.values()) : [{ orgUrn: 'urn:li:organization:103042291', brandId: 'sentaient' }];
+  } catch {
+    return [{ orgUrn: 'urn:li:organization:103042291', brandId: 'sentaient' }];
+  }
+}
+
+export async function runDirectLinkedinCommentResponder({
+  dryRun = false,
+  limit = 4,
+  env = process.env,
+  fetchImpl = fetch,
+  orgTargetsOverride = null,
+  repliedIdsOverride = null,
+} = {}) {
+  const token = String(env.LINKEDIN_ORG_ACCESS_TOKEN || env.LINKEDIN_ACCESS_TOKEN || '').trim();
+  if (!token || token.length < 8) {
+    return { status: dryRun ? 'dry_run_no_linkedin_token' : 'skipped_no_linkedin_token', scannedOrgs: 0, scannedPosts: 0, scannedComments: 0, repliedCount: 0, actions: [], errors: [] };
+  }
+  const catalog = loadBrandCatalog();
+  const orgTargets = Array.isArray(orgTargetsOverride) ? orgTargetsOverride : loadLinkedinOrgTargetsMap();
+  const ownOrgSet = new Set(orgTargets.map((o) => String(o.orgUrn || '').trim()));
+  const repliedIds = repliedIdsOverride instanceof Set ? repliedIdsOverride : await loadRepliedIdsSynced(env);
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'LinkedIn-Version': getLinkedinApiVersion(env),
+    'X-Restli-Protocol-Version': '2.0.0',
+  };
+
+  let scannedPosts = 0;
+  let scannedComments = 0;
+  const actions = [];
+  const errors = [];
+
+  for (const target of orgTargets) {
+    const orgUrn = String(target.orgUrn || '').trim();
+    if (!orgUrn) continue;
+    try {
+      const postsRes = await fetchImpl(
+        `https://api.linkedin.com/rest/posts?q=author&author=${encodeURIComponent(orgUrn)}&count=${Math.min(limit, 6)}`,
+        { headers }
+      );
+      if (!postsRes.ok) {
+        errors.push(`LI ${orgUrn} posts HTTP ${postsRes.status}`);
+        continue;
+      }
+      const postsData = await postsRes.json().catch(() => ({}));
+      const posts = Array.isArray(postsData?.elements) ? postsData.elements : [];
+
+      for (const post of posts) {
+        const postUrn = String(post.id || post.urn || '').trim();
+        if (!postUrn) continue;
+        scannedPosts += 1;
+        const cRes = await fetchImpl(
+          `https://api.linkedin.com/rest/socialActions/${encodeURIComponent(postUrn)}/comments?count=20`,
+          { headers }
+        );
+        if (!cRes.ok) continue;
+        const cData = await cRes.json().catch(() => ({}));
+        const comments = Array.isArray(cData?.elements) ? cData.elements : [];
+
+        for (const c of comments) {
+          scannedComments += 1;
+          const commentId = String(c.id || c.$URN || '').trim();
+          const actor = String(c.actor || '').trim();
+          const text = String(c?.message?.text || '').trim();
+          if (!commentId || repliedIds.has(commentId)) continue;
+          if (actor && ownOrgSet.has(actor)) continue;
+          if (/^explore\s+.+\s+live\s+in\s+your\s+browser/i.test(text)) continue;
+
+          const intent = classifyCommentIntent(text);
+          if (intent === 'ignore') continue;
+
+          const matchedBrand = detectBrandFromText(`${text} ${post.commentary || ''}`, catalog.brands, target.brandId || 'sentaient');
+          const replyText = buildCommentReply({ commentText: text, brand: matchedBrand, platform: 'linkedin', intent });
+          if (!replyText) continue;
+          const handoffUrl = buildTrackingUrl(matchedBrand.webUrl, {
+            platform: 'linkedin',
+            brandId: matchedBrand.id,
+            angle: `reply_${intent}`,
+          });
+
+          if (dryRun) {
+            actions.push({
+              platform: 'linkedin',
+              accountId: orgUrn,
+              postUrn,
+              commentId,
+              brandId: matchedBrand.id,
+              intent,
+              commentText: text,
+              handoffUrl,
+              plannedPublicReply: replyText,
+              dryRun: true,
+            });
+            continue;
+          }
+
+          try {
+            const replyRes = await fetchImpl(
+              `https://api.linkedin.com/rest/socialActions/${encodeURIComponent(postUrn)}/comments`,
+              {
+                method: 'POST',
+                headers: { ...headers, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  actor: orgUrn,
+                  object: postUrn,
+                  message: { text: replyText },
+                }),
+              }
+            );
+            const ok = replyRes.ok;
+            if (ok) repliedIds.add(commentId);
+            actions.push({
+              platform: 'linkedin',
+              accountId: orgUrn,
+              postUrn,
+              commentId,
+              brandId: matchedBrand.id,
+              intent,
+              commentText: text,
+              handoffUrl,
+              replySent: ok,
+              dmSent: false,
+              ...(ok ? {} : { replyError: `HTTP ${replyRes.status}` }),
+            });
+          } catch (err) {
+            actions.push({
+              platform: 'linkedin',
+              accountId: orgUrn,
+              postUrn,
+              commentId,
+              brandId: matchedBrand.id,
+              intent,
+              replySent: false,
+              dmSent: false,
+              replyError: err?.message || String(err),
+            });
+          }
+        }
+      }
+    } catch (err) {
+      errors.push(`LI ${orgUrn}: ${err?.message || err}`);
+    }
+  }
+
+  if (!dryRun && !(repliedIdsOverride instanceof Set) && actions.some((a) => a.replySent)) {
+    await saveRepliedIdsSynced(repliedIds, env);
+  }
+
+  return {
+    mode: 'direct_linkedin_org',
+    status: dryRun ? 'dry_run' : 'completed',
+    scannedOrgs: orgTargets.length,
+    scannedPosts,
+    scannedComments,
+    repliedCount: actions.filter((a) => a.replySent || a.dryRun).length,
+    errors,
+    actions,
+  };
+}
+
 async function deriveFacebookPageAccessToken(pageId, userToken, fetchImpl = fetch) {
   try {
     const res = await fetchImpl(
@@ -410,6 +728,8 @@ export async function runDirectMetaCommentResponder({
             commentId,
             brandId: matchedBrand.id,
             intent,
+            commentText: text,
+            handoffUrl: buildTrackingUrl(matchedBrand.webUrl, { platform: 'instagram_dm', brandId: matchedBrand.id, angle: `dm_${intent}` }),
             dmSent,
             replySent,
             ...(dmError && !dmSent ? { dmError } : {}),
@@ -538,8 +858,50 @@ export async function runCommentResponder({
   fetchImpl = fetch,
 } = {}) {
   const metaToken = String(env.META_PAGE_ACCESS_TOKEN || env.FACEBOOK_PAGE_ACCESS_TOKEN || env.META_ACCESS_TOKEN || '').trim();
-  if (metaToken && metaToken.length >= 8) {
-    return runDirectMetaCommentResponder({ dryRun, limit, env, fetchImpl });
+  const liToken = String(env.LINKEDIN_ORG_ACCESS_TOKEN || env.LINKEDIN_ACCESS_TOKEN || '').trim();
+  if ((metaToken && metaToken.length >= 8) || (liToken && liToken.length >= 8)) {
+    const meta = metaToken && metaToken.length >= 8
+      ? await runDirectMetaCommentResponder({ dryRun, limit, env, fetchImpl })
+      : null;
+    const linkedin = liToken && liToken.length >= 8
+      ? await runDirectLinkedinCommentResponder({ dryRun, limit: Math.min(limit, 4), env, fetchImpl })
+      : null;
+    const combinedActions = [...(meta?.actions || []), ...(linkedin?.actions || [])];
+    if (!dryRun) {
+      const liveEvents = combinedActions
+        .filter((a) => a.replySent || a.dmSent)
+        .map((a) => ({
+          timestamp: new Date().toISOString(),
+          platform: a.platform,
+          accountId: a.accountId || a.pageId || null,
+          brandId: a.brandId,
+          intent: a.intent,
+          commentId: a.commentId,
+          commentText: a.commentText || '',
+          dmSent: Boolean(a.dmSent),
+          replySent: Boolean(a.replySent),
+          handoffUrl: a.handoffUrl || null,
+        }));
+      if (liveEvents.length > 0) {
+        await saveCommentConversionEvents(liveEvents, env);
+        for (const ev of liveEvents) {
+          await notifyHighIntentLeadTelegram(ev, env, fetchImpl);
+        }
+      }
+    }
+    return {
+      mode: 'direct_omnichannel',
+      status: dryRun ? 'dry_run' : 'completed',
+      meta,
+      linkedin,
+      scannedPosts: (meta?.scannedPosts || 0) + (linkedin?.scannedPosts || 0),
+      scannedComments: (meta?.scannedComments || 0) + (linkedin?.scannedComments || 0),
+      repliedCount: (meta?.repliedCount || 0) + (linkedin?.repliedCount || 0),
+      dmSentCount: meta?.dmSentCount || 0,
+      linkedinRepliedCount: linkedin?.repliedCount || 0,
+      actions: combinedActions,
+      errors: [...(meta?.errors || []), ...(linkedin?.errors || [])],
+    };
   }
 
   const catalog = loadBrandCatalog();

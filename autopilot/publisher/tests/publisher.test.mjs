@@ -4723,6 +4723,123 @@ test('fetchDirectLinkedInOrgMetrics parses live LinkedIn share statistics and fo
   assert.equal(multi.byOrg['urn:li:organization:144323884'].followers, 12);
 });
 
+test('intent-personalized comment-to-DM replies include verified promo only when active and LinkedIn org responder skips own posts', async () => {
+  const {
+    buildPrivateDmReply,
+    loadActiveVerifiedPromoForBrand,
+    runDirectLinkedinCommentResponder,
+  } = await import('../src/comment-responder.mjs');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-promo-test-'));
+  try {
+    const offersFile = path.join(tmpDir, 'pricing-offers.json');
+    fs.writeFileSync(
+      offersFile,
+      JSON.stringify({
+        offers: [
+          {
+            code: 'LAUNCH20',
+            percentOff: 20,
+            brands: ['legaleagle'],
+            active: true,
+            expiresAt: new Date(Date.now() + 86400000).toISOString(),
+          },
+        ],
+      })
+    );
+    const activePromo = loadActiveVerifiedPromoForBrand('legaleagle', offersFile);
+    assert.equal(activePromo.code, 'LAUNCH20');
+    assert.equal(loadActiveVerifiedPromoForBrand('mindwave', offersFile), null);
+
+    const dmPricing = buildPrivateDmReply({
+      brand: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle' },
+      commentText: 'How much is pricing?',
+      intent: 'pricing_question',
+      activePromo,
+    });
+    assert.ok(dmPricing.includes('LAUNCH20') && dmPricing.includes('20% off'));
+    assert.ok(/maya/i.test(dmPricing));
+
+    const postedBodies = [];
+    const fakeFetch = async (url, opts) => {
+      if (url.includes('/rest/posts?q=author')) {
+        return {
+          ok: true,
+          json: async () => ({
+            elements: [{ id: 'urn:li:share:555', commentary: 'Spot risky indemnity clauses in Legal Eagle' }],
+          }),
+        };
+      }
+      if (url.includes('/comments?count=20')) {
+        return {
+          ok: true,
+          json: async () => ({
+            elements: [
+              { id: 'c_own', actor: 'urn:li:organization:103042291', message: { text: 'Link here' } },
+              { id: 'c_prospect', actor: 'urn:li:person:abc', message: { text: 'How do I try this? Send link!' } },
+            ],
+          }),
+        };
+      }
+      if (opts?.method === 'POST' && url.includes('/comments')) {
+        postedBodies.push(JSON.parse(opts.body));
+        return { ok: true, json: async () => ({}) };
+      }
+      return { ok: false, json: async () => ({}) };
+    };
+
+    const liRes = await runDirectLinkedinCommentResponder({
+      dryRun: false,
+      env: { LINKEDIN_ORG_ACCESS_TOKEN: 'li_valid_token_999' },
+      fetchImpl: fakeFetch,
+      orgTargetsOverride: [{ orgUrn: 'urn:li:organization:103042291', brandId: 'sentaient' }],
+      repliedIdsOverride: new Set(),
+    });
+    assert.equal(liRes.repliedCount, 1);
+    assert.equal(postedBodies.length, 1);
+    assert.equal(postedBodies[0].actor, 'urn:li:organization:103042291');
+    assert.ok(postedBodies[0].message.text.includes('sentaient.com/legaleagle'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('FOCUS_8_BRANDS covers all 8 focus apps and auditRecordedDemoVideo validates real H.264 1080x1920 clips', async () => {
+  const { execFile } = await import('child_process');
+  const { promisify } = await import('util');
+  const ffmpegStatic = (await import('ffmpeg-static')).default;
+  const { FOCUS_8_BRANDS, auditRecordedDemoVideo } = await import('../src/app-media-harvester.mjs');
+
+  assert.deepEqual(
+    [...FOCUS_8_BRANDS].sort(),
+    ['autopilot', 'icebreaker', 'interstellar', 'legaleagle', 'maya', 'mindwave', 'sentaient', 'sphinx']
+  );
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-demo-qa-'));
+  const execFileAsync = promisify(execFile);
+  try {
+    const blackMp4 = path.join(tmpDir, 'black.mp4');
+    await execFileAsync(ffmpegStatic, [
+      '-y', '-f', 'lavfi', '-t', '5.5', '-i', 'color=c=black:s=1080x1920:r=30',
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', blackMp4,
+    ]);
+    const badQa = await auditRecordedDemoVideo({ videoPath: blackMp4, minBytes: 1000 });
+    assert.equal(badQa.passed, false, 'Blank black video must fail auditRecordedDemoVideo');
+
+    const goodMp4 = path.join(tmpDir, 'good.mp4');
+    await execFileAsync(ffmpegStatic, [
+      '-y', '-f', 'lavfi', '-t', '5.5', '-i', 'testsrc=size=1080x1920:rate=30',
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', goodMp4,
+    ]);
+    const goodQa = await auditRecordedDemoVideo({ videoPath: goodMp4, minBytes: 1000 });
+    assert.equal(goodQa.passed, true, `Valid colorful 1080x1920 video failed QA: ${goodQa.issues.join(' | ')}`);
+    assert.equal(goodQa.width, 1080);
+    assert.equal(goodQa.height, 1920);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('editorial cover, carousel slide, and native story render peripheral AutoPilot credit stamp without duplicating AutoPilot icon', async () => {
   const { buildEditorialCoverHtml, buildCarouselSlideHtml, buildNativeStoryHtml } = await import('../src/editorial-studio.mjs');
   const creative = {
