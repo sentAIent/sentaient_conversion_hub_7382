@@ -1866,12 +1866,17 @@ test('creative director eliminates ellipsis truncation, hanging endings, and bui
 test('selectVisualDirection alternates dark vs light/color polarity, avoids repeating last 5 archetypes, and cycles 6 formats', () => {
   assert.equal(EDITORIAL_ARCHETYPES.length, 11);
   assert.deepEqual(POST_FORMATS, [
+    'ugc_avatar_reel',
     'editorial_carousel',
-    'editorial_poster',
-    'editorial_motion_reel',
+    'founder_dispatch_reel',
     'product_demo_reel',
+    'bts_team_reel',
+    'editorial_motion_reel',
+    'dual_avatar_skit_reel',
     'data_stat_card',
+    'council_debate_reel',
     'visual_bento_showcase',
+    'editorial_poster',
   ]);
 
   // After a dark post, must pick non-dark/non-cinema and never repeat recent 3-5 archetypes
@@ -3898,7 +3903,7 @@ test('auditCompleteThought, headline guardrails, ALL 90 CURATED_FRESH_BANK entri
       assert.equal(integrity.valid, true, `${brandId} failed brand integrity: ${integrity.reason}`);
     }
   }
-  assert.equal(totalEntries, 90);
+  assert.equal(totalEntries, 92);
 
   // 6. Audit all 15 brands in brand-creative-dna.json
   const dnaRaw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'autopilot', 'publisher', 'config', 'brand-creative-dna.json'), 'utf-8'));

@@ -8,6 +8,7 @@ import { directCreativePackage, completeSentenceTrim } from './creative-director
 import {
   EDITORIAL_ARCHETYPES,
   loadBrandCreativeDna,
+  renderAvatarLedReel,
   renderEditorialCarousel,
   renderEditorialCover,
   renderEditorialMotionReel,
@@ -15,6 +16,12 @@ import {
   renderProductDemoReel,
   selectVisualDirection,
 } from './editorial-studio.mjs';
+import {
+  FOCUS_8_BRANDS,
+  castAvatarForFormat,
+  isAvatarLedReelFormat,
+  isReelVideoFormat,
+} from './content-format-matrix.mjs';
 import { generatePostVisualArt } from './visual-art-generator.mjs';
 import { runVisualQualityGate } from './visual-qa.mjs';
 import { runAudioQualityGate } from './audio-qa.mjs';
@@ -735,6 +742,46 @@ export function checkRateLimitSafety({
  * Deduplicates and ranks accumulated library candidates strictly by overall_score (desc),
  * skipping items already published in the ledger and separating repeated brands.
  */
+const FOCUS_8_SET = new Set(FOCUS_8_BRANDS);
+
+/**
+ * Ranks library candidates so open Focus-8 accounts—especially starved brands
+ * like Icebreaker (>=18h since last live post)—never get buried behind high-score
+ * items from recently posted brands or non-Focus-8 apps.
+ */
+export function rankLibraryCandidatesByFairness({
+  candidates = [],
+  ledgerEntries = [],
+  nowMs = Date.now(),
+  starvationHours = 18,
+  appOpenMap = null,
+} = {}) {
+  const enriched = (candidates || []).map((c, idx) => {
+    const brandId = normalizeBrandKey(c.brandId || c.brandName);
+    const isFocus8 = FOCUS_8_SET.has(brandId);
+    const lastBrandTs = (ledgerEntries || [])
+      .filter((e) => !e.dryRun && normalizeBrandKey(e.brandId || e.brandName) === brandId)
+      .reduce((mx, e) => Math.max(mx, new Date(e.publishedAt || 0).getTime() || 0), 0);
+    const hoursSinceBrandPost = lastBrandTs > 0 ? (nowMs - lastBrandTs) / 3600000 : Infinity;
+    const brandStarved = isFocus8 && hoursSinceBrandPost >= starvationHours;
+    const appOpen = appOpenMap ? Boolean(appOpenMap.get(c.libraryId ?? idx)) : true;
+    const scoreBand = Number(c.score || 0) >= 90 ? 1 : 0;
+    return { c, idx, brandId, isFocus8, lastBrandTs, brandStarved, appOpen, scoreBand };
+  });
+
+  enriched.sort((a, b) => {
+    if (a.appOpen !== b.appOpen) return a.appOpen ? -1 : 1;
+    if (a.isFocus8 !== b.isFocus8) return a.isFocus8 ? -1 : 1;
+    if (a.brandStarved !== b.brandStarved) return a.brandStarved ? -1 : 1;
+    if (a.lastBrandTs !== b.lastBrandTs) return a.lastBrandTs - b.lastBrandTs;
+    if (a.scoreBand !== b.scoreBand) return b.scoreBand - a.scoreBand;
+    if (Number(b.c.score || 0) !== Number(a.c.score || 0)) return Number(b.c.score || 0) - Number(a.c.score || 0);
+    return a.idx - b.idx;
+  });
+
+  return enriched.map((x) => x.c);
+}
+
 export function selectTopLibraryCandidates({
   rawItems = [],
   ledgerEntries = [],
@@ -1306,10 +1353,11 @@ async function main() {
     );
   } else if (tierInventory && tierInventory.autoEligible.length > 0) {
     if (!args.brand) {
-      // Smart Open-Account Rotation: prefer candidates whose brand-specific IG account is currently OPEN
-      // so high-frequency app-page publishing cycles cleanly across independent brand accounts.
+      // Smart Focus-8 Fairness + Open-Account Rotation: starved Focus-8 brands (like Icebreaker)
+      // jump ahead of recently posted apps and non-Focus-8 backlog items.
       const envForProbe = { ...process.env, AUTOPILOT_USE_CONFIG_DEFAULTS: 'true' };
-      const enriched = tierInventory.autoEligible.map((c, idx) => {
+      const appOpenMap = new Map();
+      tierInventory.autoEligible.forEach((c, idx) => {
         const bMeta = resolveLibraryBrandMeta(c.brandName || c.brandId, catalog);
         const igProbe = resolveBrandPlatformTargets({
           platform: 'instagram',
@@ -1332,20 +1380,15 @@ async function main() {
           appOnlyIds.length > 0
             ? appOnlyIds.some((id) => (check.allowedInstagramAccountPlacements[id] || []).length > 0)
             : check.allowedPlatforms.includes('instagram');
-        const scoreBand = c.score >= 90 ? 1 : 0;
-        const lastBrandTs = (ledger.entries || [])
-          .filter((e) => !e.dryRun && String(e.brandId || '').toLowerCase() === bMeta.id)
-          .reduce((mx, e) => Math.max(mx, new Date(e.publishedAt || 0).getTime() || 0), 0);
-        return { c, idx, appOpen, scoreBand, lastBrandTs };
+        appOpenMap.set(c.libraryId ?? idx, appOpen);
       });
-      enriched.sort((a, b) => {
-        if (a.appOpen !== b.appOpen) return a.appOpen ? -1 : 1;
-        if (a.scoreBand !== b.scoreBand) return b.scoreBand - a.scoreBand;
-        if (a.lastBrandTs !== b.lastBrandTs) return a.lastBrandTs - b.lastBrandTs;
-        return a.idx - b.idx;
+      const fairRanked = rankLibraryCandidatesByFairness({
+        candidates: tierInventory.autoEligible,
+        ledgerEntries: ledger.entries,
+        appOpenMap,
       });
-      selected = enriched.slice(0, maxCandidateAttempts).map((x) => ({
-        ...x.c,
+      selected = fairRanked.slice(0, maxCandidateAttempts).map((c) => ({
+        ...c,
         contentOrigin: 'library_archive',
       }));
     } else {
@@ -1460,11 +1503,19 @@ async function main() {
     if (args.safeFallback) {
       direction = { ...direction, postFormat: 'editorial_carousel' };
       console.log(`[SelfHeal] --safe-fallback active: forcing editorial_carousel with verified zero-text gallery backdrops for ${brandMeta.name}.`);
-    } else if (wantIgPost && !wantIgReel && (direction.postFormat === 'editorial_motion_reel' || direction.postFormat === 'product_demo_reel')) {
+    } else if (wantIgPost && !wantIgReel && isReelVideoFormat(direction.postFormat)) {
       direction = { ...direction, postFormat: 'editorial_carousel' };
-    } else if (wantIgReel && !wantIgPost && args.format === 'auto') {
+    } else if (wantIgReel && !wantIgPost && args.format === 'auto' && !isReelVideoFormat(direction.postFormat)) {
       direction = { ...direction, postFormat: 'editorial_motion_reel' };
     }
+
+    const avatarCast = isAvatarLedReelFormat(direction.postFormat)
+      ? castAvatarForFormat({
+          brandId: brandMeta.id,
+          postFormat: direction.postFormat,
+          seed: (ledger.entries || []).length,
+        })
+      : null;
 
     const ruleEvalPre = evaluateContentRules({
       config: rulesConfig,
@@ -1487,6 +1538,7 @@ async function main() {
       optimizationPolicy,
       postFormat: direction.postFormat,
       archetypeId: direction.archetypeId,
+      avatarCast,
       runId,
       skipLlm: args.skipLlm,
     });
@@ -1596,6 +1648,40 @@ async function main() {
           captionsBurned: false,
           musicDucked: false,
           usedFallbackAudio: false,
+        };
+      } else if (isAvatarLedReelFormat(dir.postFormat)) {
+        const res = await renderAvatarLedReel({
+          postFormat: dir.postFormat,
+          archetypeId: dir.archetypeId,
+          creative,
+          brandMeta,
+          brandProfile,
+          issueNumber,
+          dynamicHeroPaths,
+          recentBackgroundPaths,
+          outDir,
+          cast: avatarCast,
+          includeVoiceover: creativeControls.includeReelVoiceover !== false,
+          preferredTtsModel,
+          burnCaptions: true,
+        });
+        storyBeatPngPath = res.storyBeatPngPath || null;
+        baseMedia = {
+          formatId: dir.postFormat,
+          cardPath: res.coverPath,
+          videoPath: res.videoPath,
+          landscapeVideoPath: null,
+          squareVideoPath: null,
+          carouselPaths: [],
+          durationSec: res.durationSec,
+          voiceoverDurationSec: res.voiceoverDurationSec || 0,
+          avatarRenderMode: `${dir.postFormat}:${res.castMeta?.primaryAvatarId || 'auto'}`,
+          backgroundSource: artResult.source,
+          backgroundAsset: res.backgroundAsset || null,
+          captionsBurned: res.captionsBurned === true,
+          musicDucked: false,
+          usedFallbackAudio: !res.hasVoiceover,
+          castMeta: res.castMeta || null,
         };
       } else if (dir.postFormat === 'product_demo_reel') {
         const res = await renderProductDemoReel({

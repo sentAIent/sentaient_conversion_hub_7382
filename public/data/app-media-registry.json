@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2027-01-01T18:41:31.068Z",
+  "updatedAt": "2027-01-02T02:41:17.721Z",
   "baseUrl": "https://sentaient.com",
   "totalApps": 15,
   "brands": {
@@ -16,7 +16,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:27.919Z",
+      "capturedAt": "2027-01-02T02:41:15.710Z",
       "assets": [
         {
           "path": "public/app-media/sentaient/world.jpg",
@@ -48,7 +48,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 150075
+          "bytes": 180786
         },
         {
           "path": "public/app-media/sentaient/demo_02.jpg",
@@ -64,7 +64,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 163278
+          "bytes": 164783
         },
         {
           "path": "public/sentaient_cobalt_prism_keyart.jpg",
@@ -118,9 +118,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
+          "durationSec": 15.97,
           "captureMode": "playwright_live_video",
-          "bytes": 1220817
+          "bytes": 3767459
         }
       ]
     },
@@ -136,7 +136,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:29.373Z",
+      "capturedAt": "2027-01-02T02:41:15.861Z",
       "assets": [
         {
           "path": "public/app-media/sphinx/world.jpg",
@@ -255,7 +255,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:29.422Z",
+      "capturedAt": "2027-01-02T02:41:16.250Z",
       "assets": [
         {
           "path": "public/app-media/contangoquant/world.jpg",
@@ -374,7 +374,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:29.493Z",
+      "capturedAt": "2027-01-02T02:41:16.342Z",
       "assets": [
         {
           "path": "public/app-media/liquid/world.jpg",
@@ -493,7 +493,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:29.852Z",
+      "capturedAt": "2027-01-02T02:41:16.452Z",
       "assets": [
         {
           "path": "public/app-media/pyramid/world.jpg",
@@ -612,7 +612,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:30.118Z",
+      "capturedAt": "2027-01-02T02:41:16.525Z",
       "assets": [
         {
           "path": "public/app-media/autopilot/world.jpg",
@@ -643,7 +643,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 170078
+          "bytes": 177275
         },
         {
           "path": "public/app-media/autopilot/demo_02.jpg",
@@ -659,7 +659,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 239712
+          "bytes": 243762
         },
         {
           "path": "public/autopilot_editorial_studio_keyart.jpg",
@@ -713,9 +713,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
+          "durationSec": 16,
           "captureMode": "playwright_live_video",
-          "bytes": 1522126
+          "bytes": 3261164
         }
       ]
     },
@@ -731,7 +731,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:30.188Z",
+      "capturedAt": "2027-01-02T02:41:16.987Z",
       "assets": [
         {
           "path": "public/app-media/maya/world.jpg",
@@ -850,7 +850,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:30.270Z",
+      "capturedAt": "2027-01-02T02:41:17.100Z",
       "assets": [
         {
           "path": "public/app-media/matrix/world.jpg",
@@ -969,7 +969,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:30.322Z",
+      "capturedAt": "2027-01-02T02:41:17.207Z",
       "assets": [
         {
           "path": "public/app-media/lightspeed/world.jpg",
@@ -1088,7 +1088,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:30.361Z",
+      "capturedAt": "2027-01-02T02:41:17.326Z",
       "assets": [
         {
           "path": "public/app-media/legaleagle/world.jpg",
@@ -1119,7 +1119,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 144856
+          "bytes": 144729
         },
         {
           "path": "public/app-media/legaleagle/demo_02.jpg",
@@ -1135,7 +1135,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 144842
+          "bytes": 144749
         },
         {
           "path": "public/autopilot-bg/legaleagle/sunlit_marble_colonnade.jpg",
@@ -1189,9 +1189,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7.5,
+          "durationSec": 16,
           "captureMode": "playwright_live_video",
-          "bytes": 532043
+          "bytes": 1728299
         }
       ]
     },
@@ -1207,7 +1207,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:30.426Z",
+      "capturedAt": "2027-01-02T02:41:17.414Z",
       "assets": [
         {
           "path": "public/app-media/mindwave/world.jpg",
@@ -1238,7 +1238,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 156237
+          "bytes": 180678
         },
         {
           "path": "public/app-media/mindwave/demo_02.jpg",
@@ -1254,7 +1254,7 @@
           ],
           "width": 1200,
           "height": 1500,
-          "bytes": 74232
+          "bytes": 70966
         },
         {
           "path": "public/mindwave_focus_keyart.jpg",
@@ -1308,9 +1308,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
+          "durationSec": 16,
           "captureMode": "playwright_live_video",
-          "bytes": 880201
+          "bytes": 1115452
         }
       ]
     },
@@ -1326,7 +1326,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:30.508Z",
+      "capturedAt": "2027-01-02T02:41:17.500Z",
       "assets": [
         {
           "path": "public/app-media/elevate/world.jpg",
@@ -1458,7 +1458,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:30.595Z",
+      "capturedAt": "2027-01-02T02:41:17.563Z",
       "assets": [
         {
           "path": "public/app-media/icebreaker/world.jpg",
@@ -1559,9 +1559,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
+          "durationSec": 16,
           "captureMode": "playwright_live_video",
-          "bytes": 799571
+          "bytes": 1077249
         }
       ]
     },
@@ -1577,7 +1577,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:30.908Z",
+      "capturedAt": "2027-01-02T02:41:17.627Z",
       "assets": [
         {
           "path": "public/app-media/interstellar/world.jpg",
@@ -1690,9 +1690,9 @@
           ],
           "width": 1080,
           "height": 1920,
-          "durationSec": 7,
+          "durationSec": 16,
           "captureMode": "playwright_live_video",
-          "bytes": 405013
+          "bytes": 605536
         }
       ]
     },
@@ -1708,7 +1708,7 @@
       "hasWorld3d": true,
       "hasDemoImages": true,
       "hasDemoVideo": true,
-      "capturedAt": "2027-01-01T18:41:31.068Z",
+      "capturedAt": "2027-01-02T02:41:17.721Z",
       "assets": [
         {
           "path": "public/app-media/fantasyquant/world.jpg",
