@@ -13,6 +13,11 @@ import {
   buildAiProvenanceXmp,
   AI_PROVENANCE_DIGITAL_SOURCE_TYPE,
 } from './platform-growth-rules.mjs';
+import {
+  castAvatarForFormat,
+  isAvatarLedReelFormat,
+  isReelVideoFormat,
+} from './content-format-matrix.mjs';
 
 export const AUTOPILOT_LOGO_PUBLIC_URL = '/public/autopilot_logo.png';
 
@@ -260,12 +265,17 @@ const MIME_MAP = {
 };
 
 export const POST_FORMATS = [
+  'ugc_avatar_reel',
   'editorial_carousel',
-  'editorial_poster',
-  'editorial_motion_reel',
+  'founder_dispatch_reel',
   'product_demo_reel',
+  'bts_team_reel',
+  'editorial_motion_reel',
+  'dual_avatar_skit_reel',
   'data_stat_card',
+  'council_debate_reel',
   'visual_bento_showcase',
+  'editorial_poster',
 ];
 
 export const EDITORIAL_ARCHETYPES = [
@@ -579,11 +589,21 @@ export function selectVisualDirection({
     comparison: 'data_stat_card',
     bento: 'visual_bento_showcase',
     visual_bento_showcase: 'visual_bento_showcase',
+    ugc: 'ugc_avatar_reel',
+    ugc_avatar_reel: 'ugc_avatar_reel',
+    founder: 'founder_dispatch_reel',
+    founder_dispatch_reel: 'founder_dispatch_reel',
+    bts: 'bts_team_reel',
+    bts_team_reel: 'bts_team_reel',
+    council: 'council_debate_reel',
+    council_debate_reel: 'council_debate_reel',
+    skit: 'dual_avatar_skit_reel',
+    dual_avatar_skit_reel: 'dual_avatar_skit_reel',
   };
 
   let postFormat = formatAliases[normalizedFormatOverride] || null;
   if (!postFormat) {
-    // Rotate cleanly across all 6 formats without letting any brand hijack repetition
+    // Rotate cleanly across all 11 formats without letting any brand hijack repetition
     const eligibleFormats = POST_FORMATS.filter((f) => {
       if (f === 'data_stat_card' && dna.requireFullBleedVisual && !dnaAllowedSet.has('comparison_vs_card') && !dnaAllowedSet.has('sculptural_data_poster')) {
         return false;
@@ -595,8 +615,7 @@ export function selectVisualDirection({
     });
     const fallbackFormats = POST_FORMATS.filter((f) => f !== lastFormat);
     const fmtPool = eligibleFormats.length > 0 ? eligibleFormats : fallbackFormats;
-    // Discovery-first weighting on cold start: Reels & multi-slide Carousels dominate discovery,
-    // while still honoring a clear proven UCB1 winner from live optimization data.
+    // Discovery-first weighting on cold start: Avatar Reels, Demo Reels & Carousels lead discovery
     const hasStrongUcbWinner = fmtPool.some((f) => {
       const entry = optimizationPolicy?.formats?.[f];
       const ucb = Number(entry?.ucbScore ?? entry?.ucb);
@@ -604,9 +623,7 @@ export function selectVisualDirection({
     });
     const discoveryPreferred = hasStrongUcbWinner
       ? []
-      : fmtPool.filter((f) =>
-          f === 'editorial_motion_reel' || f === 'product_demo_reel' || f === 'editorial_carousel'
-        );
+      : fmtPool.filter((f) => isReelVideoFormat(f) || f === 'editorial_carousel');
     const finalFmtPool = discoveryPreferred.length > 0 ? discoveryPreferred : fmtPool;
     const idx = lastFormat ? POST_FORMATS.indexOf(lastFormat) : -1;
     postFormat = pickWithUcb(finalFmtPool, optimizationPolicy?.formats, (f) => f, Math.max(0, idx + 1) + published.length);
@@ -3294,4 +3311,429 @@ export async function renderGridContactSheet({
     .png()
     .toFile(outPath);
   return outPath;
+}
+
+/**
+ * Renders a crisp, safe-zone-compliant 9:16 (or 4:5 cover) beat frame featuring an
+ * audience-matched Avatar (Everyday UGC, Founder, BTS Team Employee, Dual Skit, or 4-Voice Council).
+ */
+export function buildAvatarReelBeatHtml({
+  width = 1080,
+  height = 1920,
+  beatKind = 'hook',
+  postFormat = 'ugc_avatar_reel',
+  cast = null,
+  creative = {},
+  brandMeta = {},
+  brandProfile = null,
+  platformProfile = 'universal_reel',
+  seatIndex = 0,
+  dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
+} = {}) {
+  const palette = getBrandPalette(brandMeta?.id, brandMeta?.accentHex);
+  const dna = loadBrandCreativeDna(brandMeta?.id);
+  const activeCast = cast || castAvatarForFormat({ brandId: brandMeta?.id, postFormat });
+  const isCouncil = postFormat === 'council_debate_reel' && Array.isArray(activeCast.seats) && activeCast.seats.length > 0;
+  const activeSeat = isCouncil ? activeCast.seats[seatIndex % activeCast.seats.length] : null;
+  const isSecondarySpeaker = beatKind === 'skit_reply' && activeCast.secondary;
+  const speaker = activeSeat?.avatar || (isSecondarySpeaker ? activeCast.secondary : activeCast.primary);
+  const accentHex = activeSeat?.accentHex || palette.darkAccent || '#22D3EE';
+  const isTall = height >= 1600;
+  const sz = PLATFORM_SAFE_ZONES[platformProfile] || PLATFORM_SAFE_ZONES.universal_reel;
+  const pad = isTall
+    ? `${sz.top}px ${sz.right}px ${sz.bottom}px ${sz.left}px`
+    : '76px 68px 80px 68px';
+
+  const heroSel = resolveHeroSelection(brandMeta, brandProfile, seatIndex, {
+    dynamicHeroPaths,
+    rotationSeed: seatIndex + 3,
+    archetypeId: 'cinematic_action_poster',
+    slideKind: 'cover',
+    headline: creative?.coverHeadline || brandMeta?.name || '',
+    recentBackgroundPaths,
+  });
+  const bgUrl = heroSel?.publicUrl || '';
+  const logoUrl = getLogoUrl(
+    { ...brandMeta, logoAsset: brandMeta?.logoAsset || dna?.logoAsset || 'public/sentaient_logo_final.png' },
+    brandProfile
+  );
+  const avatarPublicUrl = speaker?.thumbAsset ? `/${speaker.thumbAsset.replace(/^\/+/, '')}` : '';
+
+  const badgeText = isCouncil
+    ? `4-VOICE COUNCIL • SEAT ${seatIndex + 1}/4 • ${String(activeSeat?.role || '').toUpperCase()}`
+    : postFormat === 'dual_avatar_skit_reel'
+      ? (isSecondarySpeaker ? 'LIVE PROOF • RESPONSE' : 'SKEPTIC QUESTION')
+      : activeCast.badgeLabel || 'REAL USE CASE';
+
+  const defaultHeadline = String(creative?.coverHeadline || brandMeta?.name || '').trim();
+  const slides = Array.isArray(creative?.slides) ? creative.slides : [];
+  let beatHeadline = defaultHeadline;
+  let beatBody = String(creative?.subheadline || dna?.featureBenefits?.[0] || brandMeta?.tagline || '').trim();
+  if (beatKind === 'proof') {
+    beatHeadline = String(slides[0]?.headline || 'How It Actually Works').trim();
+    beatBody = String(slides[0]?.body || beatBody).trim();
+  } else if (beatKind === 'cta') {
+    beatHeadline = String(slides[2]?.headline || `Try ${brandMeta?.name || 'It'} Live Today`).trim();
+    beatBody = String(slides[2]?.takeaway || creative?.closingCta || dna?.ctaVerbs?.[0] || 'Explore live in your browser').trim();
+  } else if (beatKind === 'skit_reply') {
+    beatHeadline = String(slides[1]?.newWay || slides[0]?.headline || 'Zero download—open it right now').trim();
+    beatBody = String(slides[1]?.body || beatBody).trim();
+  } else if (beatKind === 'council_seat') {
+    const seatCopy = [
+      { h: defaultHeadline, b: beatBody },
+      { h: String(slides[0]?.headline || 'What Matters Right Now'), b: String(slides[0]?.body || beatBody) },
+      { h: String(slides[1]?.oldWay || 'Where Old Playbooks Fail'), b: String(slides[1]?.newWay || beatBody) },
+      { h: String(slides[2]?.headline || 'Who Wins This Shift?'), b: String(slides[2]?.takeaway || 'Drop 1, 2, 3, or 4 in comments.') },
+    ][seatIndex % 4];
+    beatHeadline = seatCopy.h;
+    beatBody = seatCopy.b;
+  }
+
+  const brandName = escapeHtml(brandMeta?.name || dna?.name || 'SentAIent');
+  const speakerName = escapeHtml(speaker?.shortName || speaker?.name || 'Presenter');
+  const speakerRole = escapeHtml(speaker?.roleTitle || (activeSeat?.role ? `${activeSeat.role} Seat` : ''));
+  const shortDomain = escapeHtml(creative?.shortDomain || 'sentaient.com');
+  const avatarSize = isTall ? 390 : 320;
+  const hSize = isTall ? getHeadlineFontSize(beatHeadline, 54, 38, 60) : getHeadlineFontSize(beatHeadline, 56, 40, 62);
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: #050811; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif; color: #f8fafc; }
+  .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.28; filter: blur(6px) saturate(1.2); transform: scale(1.06); }
+  .scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,8,17,0.88) 0%, rgba(5,8,17,0.72) 45%, rgba(5,8,17,0.94) 100%); }
+  .glow { position: absolute; width: 680px; height: 680px; border-radius: 50%; top: ${isTall ? 300 : 120}px; left: 50%; transform: translateX(-50%); background: radial-gradient(circle, ${accentHex}44 0%, transparent 68%); }
+  .safe { position: relative; z-index: 2; width: 100%; height: 100%; padding: ${pad}; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo-box { width: 54px; height: 54px; border-radius: 14px; background: rgba(6,11,24,0.92); border: 2px solid ${accentHex}; display: flex; align-items: center; justify-content: center; padding: 7px; }
+  .logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .brand-name { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+  .pill { display: inline-flex; align-items: center; padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; background: ${accentHex}22; border: 2px solid ${accentHex}; color: ${accentHex}; white-space: nowrap; }
+  .stage { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px; margin: auto 0; }
+  .portrait-ring { width: ${avatarSize}px; height: ${avatarSize}px; border-radius: 44px; padding: 7px; background: linear-gradient(145deg, ${accentHex}, rgba(255,255,255,0.22)); box-shadow: 0 28px 64px rgba(0,0,0,0.58); }
+  .portrait-inner { width: 100%; height: 100%; border-radius: 36px; overflow: hidden; background: #0f172a; }
+  .portrait-inner img { width: 100%; height: 100%; object-fit: cover; object-position: center 12%; transform: scale(1.16); }
+  .lower-third { display: inline-flex; align-items: center; gap: 9px; padding: 9px 20px; border-radius: 999px; background: rgba(15,23,42,0.92); border: 1.5px solid rgba(255,255,255,0.18); font-size: 20px; }
+  .lt-name { font-weight: 800; color: #ffffff; }
+  .lt-dot { color: ${accentHex}; font-weight: 900; }
+  .lt-role { font-weight: 600; color: #cbd5e1; }
+  .headline { font-size: ${hSize}px; line-height: 1.05; font-weight: 900; letter-spacing: -0.03em; color: #ffffff; max-width: 100%; text-wrap: balance; }
+  .body { font-size: ${isTall ? 26 : 24}px; line-height: 1.32; font-weight: 500; color: #e2e8f0; max-width: 96%; }
+  .footer { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(255,255,255,0.16); padding-top: 14px; }
+  .cta { font-size: 20px; font-weight: 800; color: ${accentHex}; letter-spacing: 0.04em; text-transform: uppercase; }
+  .stamp { font-size: 15px; font-weight: 700; color: rgba(203,213,225,0.68); letter-spacing: 0.1em; text-transform: uppercase; }
+</style>
+</head>
+<body>
+  ${bgUrl ? `<img class="bg" src="${bgUrl}" alt="" />` : ''}
+  <div class="scrim"></div>
+  <div class="glow"></div>
+  <div class="safe">
+    <div class="top">
+      <div class="brand">
+        <div class="logo-box"><img src="${logoUrl}" alt="" /></div>
+        <div class="brand-name">${brandName}</div>
+      </div>
+      <div class="pill">${escapeHtml(badgeText)}</div>
+    </div>
+    <div class="stage">
+      <div class="portrait-ring">
+        <div class="portrait-inner">
+          ${avatarPublicUrl ? `<img src="${avatarPublicUrl}" alt="${speakerName}" />` : ''}
+        </div>
+      </div>
+      <div class="lower-third">
+        <span class="lt-name">${speakerName}</span>
+        <span class="lt-dot">•</span>
+        <span class="lt-role">${speakerRole}</span>
+      </div>
+      <div class="headline">${escapeHtml(beatHeadline)}</div>
+      <div class="body">${escapeHtml(beatBody)}</div>
+    </div>
+    <div class="footer">
+      <div class="cta">${beatKind === 'cta' ? `VISIT ${shortDomain} →` : shortDomain}</div>
+      <div class="stamp">BY AUTOPILOT</div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+/**
+ * Renders an Avatar-Led 9:16 Reel (UGC Problem->Relief, Founder Dispatch,
+ * Behind-the-Scenes Team, Dual-Avatar Skit, or 4-Voice AI Council Debate).
+ * Automatically cuts to the brand's live 16s in-app demo.mp4 when available.
+ */
+export async function renderAvatarLedReel({
+  postFormat = 'ugc_avatar_reel',
+  archetypeId = 'cinematic_action_poster',
+  creative = {},
+  brandMeta = {},
+  brandProfile = null,
+  issueNumber = '01',
+  dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
+  outDir,
+  cast = null,
+  includeVoiceover = true,
+  preferredTtsModel = null,
+  burnCaptions = true,
+  platformProfile = 'universal_reel',
+  seamlessLoop = true,
+} = {}) {
+  const activeCast = cast || castAvatarForFormat({ brandId: brandMeta?.id, postFormat });
+  fs.mkdirSync(outDir, { recursive: true });
+  const coverPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_${postFormat}_cover.png`);
+  const isCouncil = postFormat === 'council_debate_reel';
+  const isSkit = postFormat === 'dual_avatar_skit_reel';
+  const demoVideoPath = !isCouncil ? getBrandDemoVideoPath(brandMeta?.id) : null;
+  const hasDemoVideo = Boolean(demoVideoPath && fs.existsSync(demoVideoPath) && fs.statSync(demoVideoPath).size > 30000);
+
+  const jobs = [
+    {
+      width: 1080,
+      height: 1350,
+      outPath: coverPath,
+      brandName: brandMeta?.name || 'SentAIent',
+      html: buildAvatarReelBeatHtml({
+        width: 1080,
+        height: 1350,
+        beatKind: isCouncil ? 'council_seat' : 'hook',
+        postFormat,
+        cast: activeCast,
+        creative,
+        brandMeta,
+        brandProfile,
+        platformProfile,
+        seatIndex: 0,
+        dynamicHeroPaths,
+        recentBackgroundPaths,
+      }),
+    },
+  ];
+
+  const beatPaths = [];
+  if (isCouncil) {
+    for (let s = 0; s < 4; s += 1) {
+      const bp = path.join(outDir, `avatar_beat_${s + 1}.png`);
+      beatPaths.push(bp);
+      jobs.push({
+        width: 1080,
+        height: 1920,
+        outPath: bp,
+        brandName: brandMeta?.name || 'SentAIent',
+        html: buildAvatarReelBeatHtml({
+          width: 1080,
+          height: 1920,
+          beatKind: 'council_seat',
+          postFormat,
+          cast: activeCast,
+          creative,
+          brandMeta,
+          brandProfile,
+          platformProfile,
+          seatIndex: s,
+          dynamicHeroPaths,
+          recentBackgroundPaths,
+        }),
+      });
+    }
+  } else {
+    const kinds = hasDemoVideo
+      ? ['hook', 'cta']
+      : isSkit
+        ? ['hook', 'skit_reply', 'cta']
+        : ['hook', 'proof', 'cta'];
+    for (let i = 0; i < kinds.length; i += 1) {
+      const bp = path.join(outDir, `avatar_beat_${i + 1}.png`);
+      beatPaths.push(bp);
+      jobs.push({
+        width: 1080,
+        height: 1920,
+        outPath: bp,
+        brandName: brandMeta?.name || 'SentAIent',
+        html: buildAvatarReelBeatHtml({
+          width: 1080,
+          height: 1920,
+          beatKind: kinds[i],
+          postFormat,
+          cast: activeCast,
+          creative,
+          brandMeta,
+          brandProfile,
+          platformProfile,
+          seatIndex: i,
+          dynamicHeroPaths,
+          recentBackgroundPaths,
+        }),
+      });
+    }
+  }
+
+  await renderHtmlPagesWithChrome(jobs, dynamicHeroPaths);
+
+  let audioPath = null;
+  let voiceProvider = null;
+  let voDurationSec = 0;
+  const chosenVoice = activeCast?.primary?.voiceName || 'Aoede';
+  if (includeVoiceover && creative?.voiceoverScript) {
+    try {
+      const vo = await synthesizeSpeechSegment({
+        text: creative.voiceoverScript,
+        voiceName: String(chosenVoice),
+        outBasePath: path.join(outDir, `${postFormat}_voiceover`),
+        lang: 'en',
+        preferredModel: preferredTtsModel,
+        seamlessLoop,
+      });
+      voiceProvider = vo?.provider || null;
+      if (
+        vo?.audioPath &&
+        fs.existsSync(vo.audioPath) &&
+        vo.durationSec >= 4 &&
+        !vo.usedFallbackAudio &&
+        !vo.isRoboticFallback &&
+        vo.provider !== 'google_tts'
+      ) {
+        audioPath = vo.audioPath;
+        voDurationSec = vo.durationSec;
+      }
+    } catch {
+      audioPath = null;
+    }
+  }
+
+  const fps = 24;
+  const fade = 0.25;
+  const videoPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_${postFormat}.mp4`);
+  const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
+  let totalDur = 14.0;
+  let inputs = [];
+  let filterComplex = '';
+  let audioInputIdx = 0;
+
+  if (hasDemoVideo && beatPaths.length === 2) {
+    const timing = computeReelTiming({
+      audioDurationSec: audioPath ? voDurationSec : 0,
+      mode: 'product_demo',
+      fade,
+      seamlessLoop: Boolean(seamlessLoop && audioPath),
+    });
+    const hookDur = Math.max(3.0, timing.hookDur);
+    const demoDur = Math.max(7.0, timing.demoDur);
+    const endDur = Math.max(3.0, timing.endDur);
+    totalDur = Math.round((hookDur + demoDur + endDur - fade * 2) * 100) / 100;
+    const o1 = Math.round((hookDur - fade) * 100) / 100;
+    const o2 = Math.round((hookDur + demoDur - fade * 2) * 100) / 100;
+    audioInputIdx = 3;
+    inputs = [
+      '-y',
+      '-loop', '1', '-t', String(hookDur), '-i', beatPaths[0],
+      '-stream_loop', '-1', '-t', String(demoDur), '-i', demoVideoPath,
+      '-loop', '1', '-t', String(endDur), '-i', beatPaths[1],
+      ...(audioPath
+        ? ['-i', audioPath]
+        : ['-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100']),
+    ];
+    filterComplex = [
+      `[0:v]${streamPrep},trim=duration=${hookDur},setpts=PTS-STARTPTS[v0]`,
+      `[1:v]${streamPrep},trim=duration=${demoDur},setpts=PTS-STARTPTS[v1]`,
+      `[2:v]${streamPrep},trim=duration=${endDur},setpts=PTS-STARTPTS[v2]`,
+      `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${o1}[x1]`,
+      `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${o2},format=yuv420p[vout]`,
+    ].join(';');
+  } else {
+    const n = beatPaths.length;
+    const targetDur = audioPath ? Math.max(11.0, Math.min(35.0, voDurationSec + 0.6)) : n * 3.6;
+    const segDur = Math.round(((targetDur + fade * (n - 1)) / n) * 100) / 100;
+    totalDur = Math.round((segDur * n - fade * (n - 1)) * 100) / 100;
+    audioInputIdx = n;
+    inputs = ['-y'];
+    const parts = [];
+    for (let i = 0; i < n; i += 1) {
+      inputs.push('-loop', '1', '-t', String(segDur), '-i', beatPaths[i]);
+      parts.push(`[${i}:v]${streamPrep},trim=duration=${segDur},setpts=PTS-STARTPTS[v${i}]`);
+    }
+    inputs.push(
+      ...(audioPath
+        ? ['-i', audioPath]
+        : ['-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100'])
+    );
+    let last = 'v0';
+    for (let i = 1; i < n; i += 1) {
+      const out = i === n - 1 ? 'vout' : `x${i}`;
+      const off = Math.round((segDur * i - fade * i) * 100) / 100;
+      parts.push(`[${last}][v${i}]xfade=transition=${i % 2 === 1 ? 'smoothleft' : 'fade'}:duration=${fade}:offset=${off}${i === n - 1 ? ',format=yuv420p' : ''}[${out}]`);
+      last = out;
+    }
+    filterComplex = parts.join(';');
+  }
+
+  let captionsAssPath = null;
+  let captionsBurned = false;
+  if (burnCaptions && audioPath && creative?.voiceoverScript && voDurationSec > 1) {
+    try {
+      captionsAssPath = path.join(outDir, `${postFormat}_captions.ass`);
+      fs.writeFileSync(
+        captionsAssPath,
+        buildReelCaptionsAss({ script: creative.voiceoverScript, durationSec: voDurationSec, width: 1080, height: 1920, platformProfile }),
+        'utf-8'
+      );
+      filterComplex = filterComplex.replace(/\[vout\]$/, `,ass='${escapeFfmpegFilterPath(captionsAssPath)}'[vout]`);
+      captionsBurned = true;
+    } catch {
+      captionsBurned = false;
+    }
+  }
+
+  const audioMap = audioPath ? `[aout]` : `${audioInputIdx}:a:0`;
+  const audioPad = audioPath ? `;[${audioInputIdx}:a:0]apad=whole_dur=${totalDur}[aout]` : '';
+  await execFileAsync(
+    ffmpegStatic,
+    [
+      ...inputs,
+      '-filter_complex', `${filterComplex}${audioPad}`,
+      '-map', '[vout]',
+      '-map', audioMap,
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-crf', '22',
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac',
+      '-b:a', '128k',
+      '-movflags', '+faststart',
+      '-shortest',
+      '-metadata', 'software=SentAIent AutoPilot AI',
+      '-metadata', 'artist=SentAIent AutoPilot',
+      '-metadata', `comment=AI-assisted avatar reel produced by SentAIent AutoPilot (${AI_PROVENANCE_DIGITAL_SOURCE_TYPE})`,
+      videoPath,
+    ],
+    { timeout: 150000 }
+  );
+
+  return {
+    coverPath,
+    videoPath,
+    storyBeatPngPath: beatPaths[0] || coverPath,
+    durationSec: totalDur,
+    voiceoverDurationSec: voDurationSec,
+    hasVoiceover: Boolean(audioPath),
+    voiceProvider,
+    captionsBurned,
+    usedAppDemoVideo: hasDemoVideo,
+    backgroundAsset: null,
+    castMeta: {
+      castType: activeCast.castType,
+      primaryAvatarId: activeCast.primary?.id || null,
+      primaryAvatarName: activeCast.primary?.shortName || activeCast.primary?.name || null,
+      voiceName: chosenVoice,
+      secondaryAvatarId: activeCast.secondary?.id || null,
+      seatCount: activeCast.seats?.length || 0,
+    },
+  };
 }

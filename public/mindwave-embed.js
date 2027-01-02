@@ -336,7 +336,7 @@
   subtitleRow.style.fontSize = '10px';
   subtitleRow.style.fontFamily = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
   subtitleRow.style.color = hexToRgba(accentColor, 0.92);
-  subtitleRow.textContent = 'Binaural \u2022 Soundscapes';
+  subtitleRow.textContent = 'Energy \u2022 Frequency \u2022 Vibration';
 
   labelWrap.appendChild(titleRow);
   labelWrap.appendChild(subtitleRow);
@@ -599,7 +599,7 @@
       circlePulseDot.style.boxShadow = 'none';
       circlePulsePing.style.opacity = '0';
       circlePulsePing.style.animation = 'none';
-      subtitleRow.textContent = 'Binaural \u2022 Soundscapes';
+      subtitleRow.textContent = 'Energy \u2022 Frequency \u2022 Vibration';
       pauseBtn.style.display = 'none';
       launcherPill.style.border = '1px solid ' + hexToRgba(accentColor, 0.72);
       launcherCircle.style.boxShadow = '0 0 18px ' + hexToRgba(accentColor, 0.36) + ', 0 6px 20px rgba(2, 6, 23, 0.55)';

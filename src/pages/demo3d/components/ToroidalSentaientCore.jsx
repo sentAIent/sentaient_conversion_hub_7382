@@ -1279,7 +1279,7 @@ export default function ToroidalSentaientCore({
                     color: '#D8B4FE',
                   }}
                 >
-                  AI Guide
+                  sentAIent Avatars
                 </span>
               </div>
             </div>
@@ -1298,12 +1298,12 @@ export default function ToroidalSentaientCore({
       >
         <Text
           ref={taglineTextRef}
-          font="/fonts/Roboto.woff"
+          font="/fonts/Luminari.ttf"
           fallbackFonts={[]}
           position={[0, 0, 0]}
-          fontSize={emblemW * 0.082}
-          fontWeight="bold"
-          letterSpacing={0.08}
+          fontSize={emblemW * 0.092}
+          fontWeight="normal"
+          letterSpacing={0.05}
           color="#60A9FF"
           outlineWidth={0.2875}
           outlineOpacity={1}
@@ -1312,7 +1312,7 @@ export default function ToroidalSentaientCore({
           anchorY="middle"
           toneMapped={false}
         >
-          Autonomous AI App Ecosystem
+          Intelligent Digital Ecosystems
         </Text>
       </group>
       )}

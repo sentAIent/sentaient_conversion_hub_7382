@@ -6,7 +6,9 @@
 
 import {
   DEFAULT_LAUNCHER_CONFIG,
+  LEGACY_LAUNCHER_SUBTITLE_RE,
   buildLauncherDataAttributes,
+  formatBrandAvatarsSubtitle,
   getAppLauncherDefaults,
   normalizeLauncherConfig,
   type LauncherPosition,
@@ -335,16 +337,23 @@ export function validateConciergeConfig(config: Partial<ConciergeConfig>): { val
 }
 
 function buildWireConfig(config: ConciergeConfig) {
+  const safeSiteName = sanitizePromptInput(config.siteName, 80) || 'Website';
+  const brandSubtitle = formatBrandAvatarsSubtitle(safeSiteName);
+  const rawSub = config.launcher?.subtitle;
+  const shouldUseBrandSub =
+    !config.ecosystemAppId?.trim() &&
+    (!rawSub || rawSub === 'sentAIent Avatars' || LEGACY_LAUNCHER_SUBTITLE_RE.test(rawSub));
   const resolvedLauncher = normalizeLauncherConfig(
     {
       ...(config.launcher || {}),
+      ...(shouldUseBrandSub ? { subtitle: brandSubtitle } : {}),
       position: config.launcher?.position || config.position,
     },
-    DEFAULT_LAUNCHER_CONFIG
+    { ...DEFAULT_LAUNCHER_CONFIG, subtitle: brandSubtitle }
   );
   return {
     siteId: sanitizePromptInput(config.siteId, 80) || 'site_demo',
-    siteName: sanitizePromptInput(config.siteName, 80) || 'Website',
+    siteName: safeSiteName,
     specializedRole: sanitizePromptInput(config.specializedRole || 'sales_concierge', 60),
     roleTitle: sanitizePromptInput(config.roleTitle || 'AI Website Representative', 100),
     roleInstructions: sanitizePromptInput(config.roleInstructions || '', 1600),

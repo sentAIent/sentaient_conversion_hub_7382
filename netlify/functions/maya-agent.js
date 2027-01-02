@@ -15,6 +15,10 @@ const {
   sanitizePromptInput,
   verifyBearerAuth,
 } = require('./_security');
+const {
+  loadLatestMayaSportsFeed,
+  buildMayaSportsPromptBriefing,
+} = require('./maya-sports-feed');
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -940,6 +944,10 @@ exports.handler = async (event) => {
     !isExternalClient && typeof body.customSystemPrompt === 'string'
       ? sanitizePromptInput(body.customSystemPrompt, 2500)
       : '';
+  const worldPersonContext =
+    typeof body.worldPersonContext === 'string'
+      ? sanitizePromptInput(body.worldPersonContext, 3200)
+      : '';
   const language = sanitizePromptInput(body.language || 'en-US', 32) || 'en-US';
   const VALID_CEFR = new Set(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
   const cefrLevel = VALID_CEFR.has(String(body.cefrLevel || '').toUpperCase())
@@ -1032,6 +1040,21 @@ exports.handler = async (event) => {
           .join('\n')}`
       : '';
 
+  const SPORTS_BRIEFING_RX =
+    /\b(nfl|fantasy|injury|injuries|lineup|start|sit|flex|waiver|touchdown|quarterback|qb|rb|wr|te|prop|spread|over\/under|week\s+\d+|sports\s+network|podcast|recap|matchup|corum|winston|rashee|spann-ford|chase\s+brown|perine|bijan|swift|bryant)\b/i;
+  let sportsBriefingBlock = '';
+  if (currentAppId === 'fantasy' || SPORTS_BRIEFING_RX.test(String(message || ''))) {
+    try {
+      const { feed: liveSportsFeed } = await loadLatestMayaSportsFeed({ env: process.env });
+      if (liveSportsFeed) {
+        const analystHint = String(rawAvatarIdentity?.id || rawAvatarIdentity?.analystId || '').trim();
+        sportsBriefingBlock = buildMayaSportsPromptBriefing(liveSportsFeed, { analystId: analystHint });
+      }
+    } catch {
+      // Never block Maya chat if scheduled sports feed is unavailable
+    }
+  }
+
   const isTutorMode = allowLanguageLearning && workflowMode === 'language_tutor';
   let langRule = '';
   if (isTutorMode) {
@@ -1112,6 +1135,7 @@ exports.handler = async (event) => {
     : '';
 
   const systemPrompt = [
+    worldPersonContext,
     clientIdentityPrompt || PERSONA_PROMPTS[personaId],
     avatarIdentityRule,
     customSystemPrompt,
@@ -1126,6 +1150,7 @@ exports.handler = async (event) => {
       : '',
     allowEcosystem ? ECOSYSTEM_CONTEXT : 'IMPORTANT RULE: NEVER mention or recommend CloveH2O under any circumstances.',
     knowledgeBlock,
+    sportsBriefingBlock,
     allowEcosystem
       ? `SESSION CONTEXT: Active sentAIent app is "${currentAppId}". Current route is "${currentPath}". Visitor Universal Passport balance is ${passportCredits} CR. Active tier is "${userTier}".`
       : `SESSION CONTEXT: Embedded visitor session on "${String(rawSiteConfig?.siteName || currentPath)}".`,

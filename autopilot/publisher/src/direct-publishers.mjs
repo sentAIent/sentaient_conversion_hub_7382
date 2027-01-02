@@ -17,6 +17,7 @@ import {
   replaceLinkedinCommentPromiseWithDomain,
   appendAutopilotCaptionDisclosure,
 } from './platform-growth-rules.mjs';
+import { isReelVideoFormat } from './content-format-matrix.mjs';
 
 const PLACEHOLDER_RE = /^(your[_-]|placeholder|dummy|xxx|test[_-]|replace[_-]|changeme|null$|undefined$)/i;
 const DEFAULT_LINKEDIN_ORG_URN = 'urn:li:organization:103042291';
@@ -908,7 +909,7 @@ export async function publishDirectFacebook({ brand, copy, media, env = process.
     .filter((p) => p && fs.existsSync(p))
     .slice(0, 10);
   const isCarousel = media?.formatId === 'editorial_carousel' && carouselFiles.length >= 2;
-  const isReelVideo = hasVideo && (!hasCard || media?.formatId === 'editorial_motion_reel' || media?.formatId === 'product_demo_reel' || media?.formatId === 'vertical_avatar_reel');
+  const isReelVideo = hasVideo && (!hasCard || isReelVideoFormat(media?.formatId));
   const accountResults = [];
 
   for (const pageId of pageIds) {
@@ -1109,7 +1110,7 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
     !isCarousel &&
     media?.videoPath &&
     fs.existsSync(media.videoPath) &&
-    (!media?.cardPath || media?.formatId === 'vertical_avatar_reel' || media?.formatId === 'editorial_motion_reel' || media?.formatId === 'product_demo_reel')
+    (!media?.cardPath || isReelVideoFormat(media?.formatId))
   );
   const caption = stripLinksForPlatform(
     String(copy?.videoCaption || copy?.shortPost || '').trim(),
@@ -1196,14 +1197,15 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
     let hostedStoryVideo = null;
     let tempStoryJpg = null;
 
-    // Order hub account first when present so hub gets primary Reel discovery and app account gets distinct 4:5 Post/Carousel
+    // Prioritize each app's dedicated IG account FIRST so app pages (@realicebreaker, etc.) get the primary Reel,
+    // while @sentaient.ai / @sentaient.sai hubs receive differentiated secondary coverage.
     const HUB_IG_SET = new Set(['17841467094169108', '17841466889608731']);
     const allowMapPre = media?.allowedInstagramAccountPlacements && typeof media.allowedInstagramAccountPlacements === 'object'
       ? media.allowedInstagramAccountPlacements
       : null;
     const eligibleIgIds = igIds
       .filter((id) => !allowMapPre || (Array.isArray(allowMapPre[id]) && allowMapPre[id].length > 0))
-      .sort((a, b) => (HUB_IG_SET.has(a) ? -1 : 0) - (HUB_IG_SET.has(b) ? -1 : 0));
+      .sort((a, b) => (HUB_IG_SET.has(a) ? 1 : 0) - (HUB_IG_SET.has(b) ? 1 : 0));
 
     const multiAccountPlan = resolveMultiAccountIgPlacements({
       accountIds: eligibleIgIds,
@@ -2315,7 +2317,7 @@ export async function publishDirectTelegram({ brand, copy, media, env = process.
     .filter((p) => p && fs.existsSync(p))
     .slice(0, 10);
   const isCarousel = media?.formatId === 'editorial_carousel' && carouselFiles.length >= 2;
-  const isReelVideo = Boolean((media?.formatId === 'editorial_motion_reel' || media?.formatId === 'product_demo_reel') && media?.videoPath && fs.existsSync(media.videoPath));
+  const isReelVideo = Boolean(isReelVideoFormat(media?.formatId) && media?.videoPath && fs.existsSync(media.videoPath));
   const accountResults = [];
 
   for (let chatId of chatTargets) {

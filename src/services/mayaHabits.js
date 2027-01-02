@@ -1,5 +1,5 @@
 /**
- * Maya Habits Engine — Muse-Style Scheduled AI Rituals & Proactive Automations
+ * Maya Habits Engine — Flow-Style Scheduled AI Rituals & Proactive Automations
  * Shared 1:1 with maya/src/lib/maya-habits.ts via localStorage key + custom event.
  */
 
@@ -22,7 +22,7 @@ export const HABIT_ACTION_TYPES = [
   { id: 'ecosystem_pulse', label: 'Ecosystem Pulse', badge: 'Pulse', color: 'emerald', description: 'Orchestrate insights across selected sentAIent apps' },
   { id: 'content_creator', label: 'Content Blueprint', badge: 'Creator', color: 'violet', description: 'Draft a directed script & save to Autopilot Vault' },
   { id: 'digital_admin', label: 'Digital Admin', badge: 'Admin', color: 'amber', description: 'Check inbox, calendar, legal, or operational queues' },
-  { id: 'muse_coach', label: 'Muse Coach', badge: 'Muse', color: 'rose', description: 'Proactive habit coaching, reflection, or skill drill' },
+  { id: 'flow_coach', label: 'Flow Coach', badge: 'Flow', color: 'rose', description: 'Proactive habit coaching, reflection, or skill drill' },
   { id: 'custom_agent', label: 'Custom Agent', badge: 'Agent', color: 'sky', description: 'Run any bespoke prompt with custom tone & webhook' },
 ];
 
@@ -40,7 +40,7 @@ export const HABIT_CATEGORIES = [
   { id: 'daily_rituals', label: 'Daily Rituals' },
   { id: 'executive_ops', label: 'Executive Ops' },
   { id: 'creator_autopilot', label: 'Creator & Autopilot' },
-  { id: 'wellness_muse', label: 'Wellness & Muse' },
+  { id: 'wellness_flow', label: 'Wellness & Flow' },
   { id: 'milestones_annual', label: 'Milestones & Annual' },
 ];
 
@@ -59,6 +59,12 @@ export const HABIT_TARGET_APPS = [
   { id: 'mindwave', label: 'MindWave' },
   { id: 'fantasy', label: 'Fantasy Quant' },
   { id: 'legal', label: 'Legal' },
+  { id: 'pyramid', label: 'Pyramid' },
+  { id: 'matrix', label: 'Matrix' },
+  { id: 'lightspeed', label: 'LightSpeed' },
+  { id: 'elevate', label: 'Elevate' },
+  { id: 'icebreaker', label: 'Icebreaker' },
+  { id: 'interstellar', label: 'Interstellar' },
 ];
 
 export const MAYA_HABIT_TEMPLATES = [
@@ -85,12 +91,12 @@ export const MAYA_HABIT_TEMPLATES = [
   },
   {
     id: 'tpl_hourly_focus_posture',
-    category: 'wellness_muse',
+    category: 'wellness_flow',
     icon: '🧘',
     title: 'Hourly Focus & Posture Reset',
     description: 'Gentle top-of-the-hour check-in with breathing cue and MindWave focus nudge (quiet 8 PM–8 AM).',
     prompt: 'Give me a crisp 2-sentence hourly focus, hydration, and posture reset inspired by MindWave. Ask one quick question about what I am finishing before the next hour.',
-    actionType: 'muse_coach',
+    actionType: 'flow_coach',
     targetApps: ['mindwave'],
     tone: 'calm',
     expressionId: 'empathetic',
@@ -147,12 +153,12 @@ export const MAYA_HABIT_TEMPLATES = [
   },
   {
     id: 'tpl_daily_language_coach',
-    category: 'wellness_muse',
+    category: 'wellness_flow',
     icon: '🗣️',
     title: 'Daily Language Micro-Drill',
     description: 'At 6:00 PM daily, Maya runs a lively 3-minute conversational fluency mini-challenge.',
-    prompt: 'Act as my playful daily language & communication muse. Give me one realistic real-world scenario, 2 idiomatic upgrades, and invite me to reply aloud.',
-    actionType: 'muse_coach',
+    prompt: 'Act as my playful daily language & communication flow coach. Give me one realistic real-world scenario, 2 idiomatic upgrades, and invite me to reply aloud.',
+    actionType: 'flow_coach',
     targetApps: ['maya'],
     tone: 'playful',
     expressionId: 'happy',
@@ -215,7 +221,7 @@ export const MAYA_HABIT_TEMPLATES = [
     title: 'Sunday Strategy Reset',
     description: 'Every Sunday at 5:00 PM, synthesize the upcoming week across Contango and Autopilot.',
     prompt: 'Run my Sunday strategy reset across Contango pipeline and Autopilot content calendar. Propose 3 weekly themes, 1 deep-work block plan, and what to drop.',
-    actionType: 'muse_coach',
+    actionType: 'flow_coach',
     targetApps: ['contango', 'autopilot'],
     tone: 'coach',
     expressionId: 'thinking',
@@ -273,12 +279,12 @@ export const MAYA_HABIT_TEMPLATES = [
   },
   {
     id: 'tpl_monthly_mi_amor_spark',
-    category: 'wellness_muse',
+    category: 'wellness_flow',
     icon: '💖',
     title: 'Monthly Mi Amor Connection Spark',
     description: 'On the 15th of every month at 6:00 PM, inspire a thoughtful date or keepsake moment.',
     prompt: 'Suggest 3 warm, creative connection rituals or surprise keepsake ideas for my Mi Amor space this month — one playful, one deeply meaningful, and one low-effort.',
-    actionType: 'muse_coach',
+    actionType: 'flow_coach',
     targetApps: ['maya'],
     tone: 'warm',
     expressionId: 'happy',
@@ -382,12 +388,12 @@ export const MAYA_HABIT_TEMPLATES = [
   },
   {
     id: 'tpl_morning_biometric_readiness',
-    category: 'wellness_muse',
+    category: 'wellness_flow',
     icon: '💓',
     title: 'Morning Readiness & Schedule Fit',
-    description: 'Daily 7:00 AM Muse check-in aligning Oura/Apple Health readiness with your calendar load.',
+    description: 'Daily 7:00 AM Flow check-in aligning Oura/Apple Health readiness with your calendar load.',
     prompt: 'Pair my morning readiness and sleep metrics with today’s calendar density. Recommend how to pace deep work, meetings, recovery breaks, and focus audio.',
-    actionType: 'muse_coach',
+    actionType: 'flow_coach',
     targetApps: ['mindwave'],
     connectedAppIds: ['oura_ring', 'apple_health', 'google_calendar'],
     tone: 'calm',
@@ -400,6 +406,90 @@ export const MAYA_HABIT_TEMPLATES = [
       timeOfDay: '07:00',
       weekdaysOnly: false,
       quietHours: { enabled: false, start: '21:00', end: '07:00' },
+    },
+  },
+  {
+    id: 'tpl_pyramid_margin_pulse',
+    category: 'executive_ops',
+    icon: '📐',
+    title: 'Weekly Pyramid Margin & Profit Pulse',
+    description: 'Every Monday at 8:30 AM, unify Pyramid unit economics with Liquid treasury.',
+    prompt: 'Review Pyramid profit levers alongside Liquid treasury balances. Highlight margin variance, LTV:CAC trends, and top 2 growth bets to prioritize this week.',
+    actionType: 'ecosystem_pulse',
+    targetApps: ['pyramid', 'liquid'],
+    tone: 'executive',
+    expressionId: 'confident',
+    bodyPoseId: 'confident',
+    speakAloud: true,
+    notifyBrowser: true,
+    schedule: {
+      frequency: 'weekly',
+      daysOfWeek: [1],
+      timeOfDay: '08:30',
+      quietHours: { enabled: false, start: '21:00', end: '07:00' },
+    },
+  },
+  {
+    id: 'tpl_matrix_lightspeed_ship',
+    category: 'executive_ops',
+    icon: '⚡',
+    title: 'Matrix & LightSpeed Ship Readiness',
+    description: 'Weekday 9:30 AM engineering architecture, CI/CD, and zero-trust posture check.',
+    prompt: 'Check Matrix architecture health and LightSpeed edge security posture. Summarize open code risks, CSP or latency items, and today’s safest ship plan.',
+    actionType: 'ecosystem_pulse',
+    targetApps: ['matrix', 'lightspeed'],
+    tone: 'executive',
+    expressionId: 'thinking',
+    bodyPoseId: 'neutral',
+    speakAloud: false,
+    notifyBrowser: true,
+    schedule: {
+      frequency: 'daily',
+      timeOfDay: '09:30',
+      weekdaysOnly: true,
+      quietHours: { enabled: false, start: '21:00', end: '07:00' },
+    },
+  },
+  {
+    id: 'tpl_icebreaker_venue_drop',
+    category: 'creator_autopilot',
+    icon: '❄️',
+    title: 'Friday Icebreaker Social & Venue Drop',
+    description: 'Every Friday at 2:00 PM, draft a live social invite clip for Icebreaker & Autopilot.',
+    prompt: 'Draft a lively 15-second Icebreaker venue & community invite video script with authentic hooks and queue it for Autopilot social distribution.',
+    actionType: 'content_creator',
+    targetApps: ['icebreaker', 'autopilot'],
+    tone: 'energetic',
+    expressionId: 'excited',
+    bodyPoseId: 'wave',
+    speakAloud: false,
+    notifyBrowser: true,
+    schedule: {
+      frequency: 'weekly',
+      daysOfWeek: [5],
+      timeOfDay: '14:00',
+      quietHours: { enabled: false, start: '21:00', end: '07:00' },
+    },
+  },
+  {
+    id: 'tpl_elevate_readiness_check',
+    category: 'wellness_flow',
+    icon: '🏔️',
+    title: 'Elevate Training & Recovery Check-In',
+    description: 'Daily 6:45 AM athletic readiness, hydration & MindWave focus alignment.',
+    prompt: 'Deliver my Elevate athletic recovery & training check-in paired with MindWave cognitive pacing. Recommend today’s zone-2 vs. intensity split and recovery cue.',
+    actionType: 'flow_coach',
+    targetApps: ['elevate', 'mindwave'],
+    tone: 'coach',
+    expressionId: 'happy',
+    bodyPoseId: 'open',
+    speakAloud: true,
+    notifyBrowser: true,
+    schedule: {
+      frequency: 'daily',
+      timeOfDay: '06:45',
+      weekdaysOnly: false,
+      quietHours: { enabled: false, start: '21:00', end: '06:00' },
     },
   },
 ];
@@ -962,7 +1052,7 @@ export function parseNaturalLanguageHabit(text, nowDate = new Date()) {
     bodyPoseId = 'confident';
     icon = '⚡';
   } else if (/\bcoach\b|\bposture\b|\bbreath\b|\bfocus\b|\breflect\b|\bcheck[\s-]in\b|\blanguage\b|\bhabit\b/.test(lower)) {
-    actionType = 'muse_coach';
+    actionType = 'flow_coach';
     tone = 'calm';
     expressionId = 'empathetic';
     bodyPoseId = 'relaxed';

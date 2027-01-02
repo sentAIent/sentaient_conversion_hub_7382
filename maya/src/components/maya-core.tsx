@@ -17,6 +17,39 @@ import { ConvoExportModal } from "./convo-export-modal";
 import ContentCreationStudioModal, { type ContentStudioTab } from "./content-creation-studio-modal";
 import MayaHabitsModal from "./maya-habits-modal";
 import MayaConnectionsModal from "./maya-connections-modal";
+import MayaFlowModal from "./maya-flow-modal";
+import MayaWorldsModal from "./maya-worlds-modal";
+import MayaSportsNetworkModal from "./maya-sports-network-modal";
+import { fetchMayaSportsFeed } from "@/lib/maya-sports-feed";
+import {
+  MAYA_WORLDS_CHANGE_EVENT,
+  MAYA_WORLDS_STORAGE_KEY,
+  buildAutopilotCastPayloadFromWorldPerson,
+  compileWorldPersonSystemPrompt,
+  createStarterWorldsState,
+  getAllWorldPeople,
+  loadMayaWorldsState,
+  recordWorldCall,
+  saveMayaWorldsState,
+  stageWorldCastForAutopilot,
+  updatePersonInWorld,
+  type MayaWorld,
+  type MayaWorldsState,
+  type WorldPerson,
+} from "@/lib/maya-worlds";
+import {
+  QUICK_PERSONALITY_TWEAK_CHIPS,
+  architectPersonalityWithAI,
+  type PersonalitySynthesisResult,
+} from "@/lib/maya-personality-architect";
+import {
+  MAYA_FLOW_CHANGE_EVENT,
+  MAYA_FLOW_STORAGE_KEY,
+  createDefaultFlowState,
+  getPendingApprovalsCount,
+  loadFlowState,
+  type MayaFlowState,
+} from "@/lib/maya-flow-engine";
 import {
   MAYA_CONNECTED_APPS_CHANGE_EVENT,
   MAYA_CONNECTED_APPS_STORAGE_KEY,
@@ -296,6 +329,76 @@ const MayaCore = () => {
   const [pendingHabitDraft, setPendingHabitDraft] = useState<Partial<MayaHabit> | null>(null);
   const connectedAppsCount = Object.keys(connectionsState.connections || {}).length;
   const habitEligibleApps = getHabitEligibleApps(connectionsState);
+  const [showFlowModal, setShowFlowModal] = useState(false);
+  const [flowState, setFlowState] = useState<MayaFlowState>(() => createDefaultFlowState());
+  const pendingApprovalsCount = getPendingApprovalsCount(flowState);
+  const flowPaused = Boolean(flowState.privacy?.masterKillSwitch);
+  const [showWorldsModal, setShowWorldsModal] = useState(false);
+  const [showSportsNetworkModal, setShowSportsNetworkModal] = useState(false);
+  const [sportsAlertsCount, setSportsAlertsCount] = useState(0);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.search.includes('openSportsNetwork=1')) {
+      setShowSportsNetworkModal(true);
+    }
+    let active = true;
+    fetchMayaSportsFeed()
+      .then((feed) => {
+        if (active && feed?.breakingInjuryAlerts) {
+          setSportsAlertsCount(feed.breakingInjuryAlerts.length);
+        }
+      })
+      .catch(() => {
+        // non-blocking
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const [worldsState, setWorldsState] = useState<MayaWorldsState>(() => createStarterWorldsState());
+  const [activeWorldCall, setActiveWorldCall] = useState<{ world: MayaWorld; person: WorldPerson } | null>(null);
+  const [showLiveTuneBar, setShowLiveTuneBar] = useState(false);
+  const [liveTuneInput, setLiveTuneInput] = useState("");
+  const [liveTuneBusy, setLiveTuneBusy] = useState(false);
+  const [liveTuneDiff, setLiveTuneDiff] = useState<string[] | null>(null);
+  const worldsPeopleCount = getAllWorldPeople(worldsState).length;
+
+  useEffect(() => {
+    setWorldsState(loadMayaWorldsState());
+    if (typeof window !== 'undefined' && window.location.search.includes('openWorlds=1')) {
+      setShowWorldsModal(true);
+    }
+    const syncWorlds = (e: Event) => {
+      const detail = (e as CustomEvent<MayaWorldsState>).detail;
+      setWorldsState(detail && typeof detail === 'object' ? detail : loadMayaWorldsState());
+    };
+    const onWorldsStorage = (e: StorageEvent) => {
+      if (e.key === MAYA_WORLDS_STORAGE_KEY) setWorldsState(loadMayaWorldsState());
+    };
+    window.addEventListener(MAYA_WORLDS_CHANGE_EVENT, syncWorlds);
+    window.addEventListener('storage', onWorldsStorage);
+    return () => {
+      window.removeEventListener(MAYA_WORLDS_CHANGE_EVENT, syncWorlds);
+      window.removeEventListener('storage', onWorldsStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    setFlowState(loadFlowState());
+    const syncFlow = (e: Event) => {
+      const detail = (e as CustomEvent<MayaFlowState>).detail;
+      setFlowState(detail && typeof detail === 'object' ? detail : loadFlowState());
+    };
+    const onFlowStorage = (e: StorageEvent) => {
+      if (e.key === MAYA_FLOW_STORAGE_KEY) setFlowState(loadFlowState());
+    };
+    window.addEventListener(MAYA_FLOW_CHANGE_EVENT, syncFlow);
+    window.addEventListener('storage', onFlowStorage);
+    return () => {
+      window.removeEventListener(MAYA_FLOW_CHANGE_EVENT, syncFlow);
+      window.removeEventListener('storage', onFlowStorage);
+    };
+  }, []);
 
   useEffect(() => {
     setConnectionsState(loadConnectedAppsState());
@@ -1153,6 +1256,9 @@ const MayaCore = () => {
             : curPers;
         const persContextBlock = buildPersonalityContextForAvatar(latestPers);
         const augmentedSystemPrompt = [
+          activeWorldCall?.person
+            ? compileWorldPersonSystemPrompt(activeWorldCall.person, activeWorldCall.world)
+            : '',
           settings.customSystemPrompt || '',
           `[LIVE USER PERSONALITY EVALUATION & CATEGORY PROGRESS]\n${persContextBlock}\nWhenever the user asks about their personality progress, traits, remaining categories, or wishes to continue in conversation, speak the exact X/48 counts, category completion statuses, confidence %, and next recommended burst naturally.`,
         ]
@@ -1363,6 +1469,7 @@ const MayaCore = () => {
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (runningHabitRef.current) return;
+      if (loadFlowState().privacy?.masterKillSwitch) return;
       const due = getDueHabits(loadHabitsState());
       if (due.length > 0) {
         handleExecuteStudioHabitRef.current(due[0], 'scheduled');
@@ -2211,6 +2318,14 @@ const MayaCore = () => {
       <MayaHeader
         isSpeaking={isSpeaking}
         openSettings={() => setShowSettingsPanel(true)}
+        openWorlds={() => setShowWorldsModal(true)}
+        worldsPeopleCount={worldsPeopleCount}
+        activeWorldCallName={activeWorldCall?.person?.name || null}
+        openSportsNetwork={() => setShowSportsNetworkModal(true)}
+        sportsAlertsCount={sportsAlertsCount}
+        openFlow={() => setShowFlowModal(true)}
+        pendingApprovalsCount={pendingApprovalsCount}
+        flowPaused={flowPaused}
         openConnections={() => setShowConnectionsModal(true)}
         connectedAppsCount={connectedAppsCount}
         openHabits={() => setShowHabitsModal(true)}
@@ -2220,6 +2335,161 @@ const MayaCore = () => {
         onMinimizeToLotus={() => handleSetAppMinimized(true)}
         onOpenWebConcierge={() => setIsConciergeOpen(true)}
       />
+
+      {activeWorldCall?.person && (
+        <div
+          data-testid="maya-studio-active-world-call-bar"
+          className="relative z-20 px-4 py-2 border-b border-emerald-400/40 bg-emerald-950/75 backdrop-blur-md space-y-2 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+              <span className="font-extrabold text-emerald-200 truncate">
+                On Call: {activeWorldCall.person.name} · {activeWorldCall.person.roleTitle}
+              </span>
+              <span className="hidden sm:inline text-emerald-100/70 text-[11px] truncate">
+                ({activeWorldCall.world.name})
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-testid="maya-studio-live-tune-btn"
+                onClick={() => setShowLiveTuneBar((v) => !v)}
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                  showLiveTuneBar
+                    ? "bg-violet-500 text-white border-violet-300"
+                    : "bg-violet-500/25 hover:bg-violet-500/35 border-violet-400/45 text-violet-100"
+                }`}
+              >
+                ✨ Tune Personality
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const payload = buildAutopilotCastPayloadFromWorldPerson(
+                    activeWorldCall.person,
+                    activeWorldCall.world
+                  );
+                  stageWorldCastForAutopilot(payload);
+                  if (typeof window !== 'undefined') {
+                    window.open(
+                      `/autopilot/studio?from=maya_world&worldId=${encodeURIComponent(payload.worldId || '')}&personId=${encodeURIComponent(payload.personId || '')}`,
+                      '_blank',
+                      'noopener,noreferrer'
+                    );
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg bg-cyan-500/25 hover:bg-cyan-500/35 border border-cyan-400/45 text-cyan-100 text-[11px] font-bold cursor-pointer"
+              >
+                Cast in Autopilot
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowWorldsModal(true)}
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold cursor-pointer"
+              >
+                Switch Person
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveWorldCall(null);
+                  setShowLiveTuneBar(false);
+                  setLiveTuneDiff(null);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 text-[11px] font-bold cursor-pointer"
+              >
+                End Call
+              </button>
+            </div>
+          </div>
+          {showLiveTuneBar && (
+            <div className="pt-2 border-t border-emerald-400/25 flex flex-col gap-1.5">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const txt = liveTuneInput.trim();
+                  if (!txt || liveTuneBusy) return;
+                  setLiveTuneBusy(true);
+                  try {
+                    const res = (await architectPersonalityWithAI({
+                      mode: "refine",
+                      description: txt,
+                      existingPerson: activeWorldCall.person,
+                    })) as PersonalitySynthesisResult;
+                    if (res?.person) {
+                      setWorldsState(
+                        saveMayaWorldsState(
+                          updatePersonInWorld(worldsState, activeWorldCall.world.id, activeWorldCall.person.id, res.person)
+                        )
+                      );
+                      setActiveWorldCall({ ...activeWorldCall, person: res.person });
+                      setLiveTuneDiff(res.diffSummary);
+                      setLiveTuneInput("");
+                    }
+                  } finally {
+                    setLiveTuneBusy(false);
+                  }
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  value={liveTuneInput}
+                  onChange={(e) => setLiveTuneInput(e.target.value)}
+                  placeholder="Describe a live personality tweak (e.g. warmer, funnier, simpler analogies)..."
+                  className="flex-1 px-3 py-1.5 rounded-lg bg-slate-950/90 border border-violet-400/40 text-xs text-white focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={liveTuneBusy || !liveTuneInput.trim()}
+                  className="px-3 py-1.5 rounded-lg bg-violet-500 hover:bg-violet-400 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
+                >
+                  {liveTuneBusy ? "…" : "Apply Live"}
+                </button>
+              </form>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {QUICK_PERSONALITY_TWEAK_CHIPS.slice(0, 6).map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    disabled={liveTuneBusy}
+                    onClick={async () => {
+                      setLiveTuneBusy(true);
+                      try {
+                        const res = (await architectPersonalityWithAI({
+                          mode: "refine",
+                          description: chip.prompt,
+                          existingPerson: activeWorldCall.person,
+                        })) as PersonalitySynthesisResult;
+                        if (res?.person) {
+                          setWorldsState(
+                            saveMayaWorldsState(
+                              updatePersonInWorld(worldsState, activeWorldCall.world.id, activeWorldCall.person.id, res.person)
+                            )
+                          );
+                          setActiveWorldCall({ ...activeWorldCall, person: res.person });
+                          setLiveTuneDiff(res.diffSummary);
+                        }
+                      } finally {
+                        setLiveTuneBusy(false);
+                      }
+                    }}
+                    className="px-2 py-0.5 rounded-full bg-white/10 hover:bg-violet-500/30 text-[10px] text-violet-100 cursor-pointer"
+                  >
+                    + {chip.label}
+                  </button>
+                ))}
+                {liveTuneDiff && (
+                  <span className="text-[10px] text-emerald-200 font-semibold ml-auto">
+                    ✓ {liveTuneDiff.slice(0, 3).join(" • ")}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       
       <main className="flex-1 min-h-0 h-full flex flex-col md:flex-row overflow-hidden">
         <MayaDisplay 
@@ -2757,6 +3027,59 @@ const MayaCore = () => {
         }}
       />
 
+      <MayaWorldsModal
+        isOpen={showWorldsModal}
+        onClose={() => setShowWorldsModal(false)}
+        worldsState={worldsState}
+        onStateChange={setWorldsState}
+        activeCallPersonId={activeWorldCall?.person?.id || null}
+        onCallPerson={(world, person) => {
+          setActiveWorldCall({ world, person });
+          setWorldsState(saveMayaWorldsState(recordWorldCall(worldsState, world.id, person.id)));
+          handleUpdateSettings({
+            ...settings,
+            mayaUrl: person.avatarUrl || settings.mayaUrl,
+            voiceName: person.voiceName || settings.voiceName,
+          });
+          setConversation((prev) => [
+            ...prev,
+            {
+              role: 'assistant',
+              content: `**[On Call: ${person.name} — ${person.roleTitle}${person.companyName ? ` @ ${person.companyName}` : ''}]**\n${person.greeting}`,
+              timestamp: new Date().toISOString(),
+            },
+          ]);
+          speak(person.greeting);
+        }}
+        onStartRoundtable={({ prompt }) => {
+          setActiveWorldCall(null);
+          handleSendMessage(prompt);
+        }}
+        onPreviewVoice={(sampleText) => {
+          speak(sampleText);
+        }}
+        onCastInAutopilot={(payload) => {
+          stageWorldCastForAutopilot(payload);
+          if (typeof window !== 'undefined') {
+            window.open(`/autopilot/studio?from=maya_world&worldId=${encodeURIComponent(payload.worldId || '')}&personId=${encodeURIComponent(payload.personId || '')}`, '_blank', 'noopener,noreferrer');
+          }
+        }}
+      />
+
+      <MayaFlowModal
+        isOpen={showFlowModal}
+        onClose={() => setShowFlowModal(false)}
+        flowState={flowState}
+        habitsState={habitsState}
+        connectionsState={connectionsState}
+        onStateChange={setFlowState}
+        onSpeakBriefing={(script) => speak(script)}
+        onSendToChat={(txt) => {
+          setConversation((prev) => [...prev, { role: 'assistant', content: txt, timestamp: new Date().toISOString() }]);
+          setShowFlowModal(false);
+        }}
+      />
+
       <VTuberBroadcastModal
         isOpen={isVTuberOpen}
         onClose={() => setIsVTuberOpen(false)}
@@ -2815,6 +3138,14 @@ const MayaCore = () => {
         isOpen={isBreathworkOpen}
         onClose={() => setIsBreathworkOpen(false)}
         onSpeak={(t) => {
+          speak(t);
+        }}
+      />
+
+      <MayaSportsNetworkModal
+        isOpen={showSportsNetworkModal}
+        onClose={() => setShowSportsNetworkModal(false)}
+        onSpeakSegment={(t) => {
           speak(t);
         }}
       />

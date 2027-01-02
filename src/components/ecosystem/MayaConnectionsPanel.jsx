@@ -276,7 +276,7 @@ export default function MayaConnectionsPanel({
           {[
             { id: 'directory', label: `Directory (${MAYA_CONNECTED_APP_CATALOG.length})` },
             { id: 'connected', label: `Connected (${connectedList.length})` },
-            { id: 'bundles', label: 'Muse Bundles' },
+            { id: 'bundles', label: 'Flow Bundles' },
             { id: 'audit', label: `Audit (${auditLog.length})` },
           ].map((tab) => (
             <button
@@ -345,6 +345,88 @@ export default function MayaConnectionsPanel({
                   </div>
                 </div>
               </div>
+
+              {/* 1-Click OAuth / Embedded Plaid Link */}
+              {['oauth2'].includes(managingSpec.connectionProtocol) || ['slack', 'notion', 'github', 'hubspot'].includes(managingSpec.id) ? (
+                <button
+                  type="button"
+                  data-testid="connection-oauth-btn"
+                  disabled={Boolean(busyAction)}
+                  onClick={async () => {
+                    setBusyAction('oauth');
+                    try {
+                      const res = await fetch('/api/maya-oauth', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'start_oauth', provider: managingSpec.id }),
+                      });
+                      const json = await res.json().catch(() => ({}));
+                      if (json?.mode === 'live_oauth' && json.authUrl) {
+                        window.open(json.authUrl, 'maya_oauth', 'width=540,height=680');
+                        setActionResult({ ok: true, summary: `Opened 1-click OAuth popup for ${managingSpec.name}.` });
+                      } else {
+                        setActionResult({
+                          ok: true,
+                          summary: json?.setupHint || `Add OAuth client keys for ${managingSpec.name} in Netlify env vars to enable 1-click popup sign-in, or use Sandbox Preview / BYOK token below.`,
+                        });
+                      }
+                    } catch {
+                      setActionResult({
+                        ok: true,
+                        summary: `OAuth endpoint is offline in static preview. Ready for 1-click PKCE OAuth once deployed with server env keys, or use Sandbox Preview now.`,
+                      });
+                    } finally {
+                      setBusyAction('');
+                    }
+                  }}
+                  className="w-full py-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-500 text-white text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                >
+                  <Plug className="w-3.5 h-3.5" />
+                  {busyAction === 'oauth' ? 'Preparing OAuth…' : `1-Click OAuth Connect (${managingSpec.shortName})`}
+                </button>
+              ) : null}
+
+              {['plaid', 'brokerage_bridge'].includes(managingSpec.connectionProtocol) && (
+                <button
+                  type="button"
+                  data-testid="connection-plaid-link-btn"
+                  disabled={Boolean(busyAction)}
+                  onClick={async () => {
+                    setBusyAction('plaid');
+                    try {
+                      const res = await fetch('/api/maya-oauth', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          action: 'plaid_link_start',
+                          userId,
+                          products: managingSpec.category === 'investing' ? ['investments'] : ['auth', 'transactions'],
+                        }),
+                      });
+                      const json = await res.json().catch(() => ({}));
+                      if (json?.mode === 'live_plaid' && json.linkToken) {
+                        setActionResult({ ok: true, summary: `Plaid Link token initialized for ${managingSpec.name}. Complete verification inside /liquid/banking.` });
+                      } else {
+                        setActionResult({
+                          ok: true,
+                          summary: json?.summary || `Add PLAID_CLIENT_ID & PLAID_SECRET to launch live Plaid Link, or click "Instant Sandbox Preview" / open /liquid/banking.`,
+                        });
+                      }
+                    } catch {
+                      setActionResult({
+                        ok: true,
+                        summary: `Plaid Link API is offline in static preview. Use Instant Sandbox Preview now or open /liquid/banking when deployed.`,
+                      });
+                    } finally {
+                      setBusyAction('');
+                    }
+                  }}
+                  className="w-full py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  {busyAction === 'plaid' ? 'Initializing Plaid Link…' : `Launch Plaid Link (${managingSpec.shortName})`}
+                </button>
+              )}
 
               {/* Mode Switch */}
               <div className="grid grid-cols-2 gap-1.5">
@@ -583,14 +665,14 @@ export default function MayaConnectionsPanel({
                 <div className="text-2xl">🔌</div>
                 <div className="text-xs font-bold">No apps connected yet</div>
                 <p className={`text-[11px] ${mutedCls}`}>
-                  Connect brokerages, banks, calendars, and health apps — or activate a 1-click Muse Bundle in Sandbox Preview.
+                  Connect brokerages, banks, calendars, and health apps — or activate a 1-click Flow Bundle in Sandbox Preview.
                 </p>
                 <button
                   type="button"
                   onClick={() => setActiveTab('bundles')}
                   className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 text-[11px] font-bold cursor-pointer"
                 >
-                  Browse Muse Bundles
+                  Browse Flow Bundles
                 </button>
               </div>
             ) : (

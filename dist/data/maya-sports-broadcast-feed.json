@@ -1,0 +1,2454 @@
+{
+  "schemaVersion": 1,
+  "redactionTier": "public_pro",
+  "feedId": "maya-sports-feed-2026-w17-daily_delta_brief-1798730990906",
+  "generatedAtIso": "2026-12-31T15:29:50.906Z",
+  "sourceRunId": "gha-weekly-daily_delta_refresh-1798730990906",
+  "triggerMode": "daily_delta_refresh",
+  "triggerCategory": "DAILY_DELTA_BRIEF",
+  "season": 2026,
+  "week": 17,
+  "displayWeekLabel": "Week 17",
+  "summaryLine": "Week 17 · 12/12 avatars synced · 6 broadcasts ready · 8 live alerts (DAILY_DELTA_BRIEF)",
+  "scheduleMatrix": [
+    {
+      "id": "week_summary_sunday",
+      "triggerMode": "post_game_sunday",
+      "triggerCategory": "WEEK_SUMMARY",
+      "label": "Post-Sunday Recap Show",
+      "cadenceEt": "Mon 6:00 AM ET",
+      "formats": [
+        "PODCAST",
+        "SPORTS_PUBLICATION"
+      ],
+      "description": "Full Thu–Sun slate grading, box-score takeaways & waiver fallout.",
+      "isActiveTrigger": false
+    },
+    {
+      "id": "week_summary_mnf",
+      "triggerMode": "post_game_mnf_final",
+      "triggerCategory": "WEEK_SUMMARY",
+      "label": "MNF Final & Full-Week Magazine",
+      "cadenceEt": "Tue 12:30 AM & 7:00 AM ET",
+      "formats": [
+        "PODCAST",
+        "SPORTS_PUBLICATION"
+      ],
+      "description": "16/16 settled week recap, Vegas benchmarks & longform columnist dispatch.",
+      "isActiveTrigger": false
+    },
+    {
+      "id": "upcoming_week_launch",
+      "triggerMode": "upcoming_week_formulate",
+      "triggerCategory": "UPCOMING_ANALYTICS",
+      "label": "Upcoming Week Debate Desk",
+      "cadenceEt": "Tue 10:00 AM ET",
+      "formats": [
+        "STUDIO_PANEL",
+        "PLAY_BY_PLAY_BOOTH"
+      ],
+      "description": "Opening matchup debate, effective defense ranks & prime-time booth preview.",
+      "isActiveTrigger": false
+    },
+    {
+      "id": "daily_delta_sync",
+      "triggerMode": "daily_delta_refresh",
+      "triggerCategory": "DAILY_DELTA_BRIEF",
+      "label": "Daily Injury & Line Delta Sync",
+      "cadenceEt": "Wed–Mon 10:00 AM & 4:30 PM ET",
+      "formats": [
+        "STUDIO_PANEL",
+        "SIDELINE_COURTSIDE"
+      ],
+      "description": "2x/day practice reports, roster moves, Vegas steam & Sleeper deltas.",
+      "isActiveTrigger": true
+    },
+    {
+      "id": "realtime_pre_kickoff",
+      "triggerMode": "pre_kickoff_refresh",
+      "triggerCategory": "REALTIME_INJURY_WIRE",
+      "label": "Real-Time T-90m / T-30m Wire",
+      "cadenceEt": "Thu / Sat / Sun / Mon Pre-Kickoff",
+      "formats": [
+        "SIDELINE_COURTSIDE",
+        "CLIP_STUDIO_HANDOFF"
+      ],
+      "description": "Official inactives, warmup alerts & 60s SentAIent Maya vertical reels.",
+      "isActiveTrigger": false
+    }
+  ],
+  "breakingInjuryAlerts": [
+    {
+      "alertId": "base-w17-sf-weather",
+      "severity": "HIGH",
+      "category": "WEATHER",
+      "team": "SF",
+      "playerName": "PHI @ SF Weather (Levi’s)",
+      "headline": "PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+      "fantasyImpact": "Trims deep passing & FG accuracy; upgrades SF/PHI rushing volume & Under lean.",
+      "detectedAtIso": "2026-12-31T15:29:50.906Z"
+    },
+    {
+      "alertId": "base-w17-nyj-weather",
+      "severity": "HIGH",
+      "category": "WEATHER",
+      "team": "NYJ",
+      "playerName": "MIN @ NYJ Weather (MetLife)",
+      "headline": "MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+      "fantasyImpact": "Mild-to-moderate drag on deep boundary routes & long FGs at MetLife.",
+      "detectedAtIso": "2026-12-31T15:29:50.906Z"
+    },
+    {
+      "alertId": "base-w17-tb-spine",
+      "severity": "CRITICAL",
+      "category": "INJURY",
+      "team": "TB",
+      "playerName": "Vita Vea / Josiah Trotter / Antoine Winfield Jr.",
+      "headline": "TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23.",
+      "fantasyImpact": "Major lift for Blake Corum (16.2 PPR) and LAR positive script with Tristan Wirfs also on IR.",
+      "detectedAtIso": "2026-12-31T15:29:50.906Z"
+    },
+    {
+      "alertId": "base-w17-bal-secondary",
+      "severity": "CRITICAL",
+      "category": "INJURY",
+      "team": "BAL",
+      "playerName": "Kyle Hamilton / Marlon Humphrey / Chidobe Awuzie",
+      "headline": "BAL secondary ruled OUT for TNF @ CIN — pass defense slides #14 → #28.",
+      "fantasyImpact": "Joe Burrow & Tee Higgins upgraded; CIN offensive pass-funnel stays high.",
+      "detectedAtIso": "2026-12-31T15:29:50.906Z"
+    },
+    {
+      "alertId": "base-w17-cin-perine",
+      "severity": "HIGH",
+      "category": "SNAP_SHARE",
+      "team": "CIN",
+      "playerName": "Chase Brown / Samaje Perine",
+      "headline": "Samaje Perine W16 166 yds / 2 TDs (72% snaps) triggers TNF committee split risk.",
+      "fantasyImpact": "Chase Brown trimmed to 14.0 PPR on short week with CIN RG Dalton Risner OUT.",
+      "detectedAtIso": "2026-12-31T15:29:50.906Z"
+    },
+    {
+      "alertId": "base-w17-kc-worthy",
+      "severity": "HIGH",
+      "category": "INJURY",
+      "team": "KC",
+      "playerName": "Xavier Worthy / Rashee Rice",
+      "headline": "Xavier Worthy DNP Tue & Wed (left shoulder); Rashee Rice FP (knee/hamstring).",
+      "fantasyImpact": "Rice projects 15.4 PPR (17.2 PPR upside if Worthy sits) vs LAC with Henley DNP.",
+      "detectedAtIso": "2026-12-31T15:29:50.906Z"
+    },
+    {
+      "alertId": "base-w17-dal-lamb-te",
+      "severity": "HIGH",
+      "category": "INJURY",
+      "team": "DAL",
+      "playerName": "CeeDee Lamb / Brevyn Spann-Ford",
+      "headline": "CeeDee Lamb DNP Wed (concussion protocol); Ferguson & Schoonmaker both out for season.",
+      "fantasyImpact": "Spann-Ford owns 90% TE snap share (6/93/1 W16) inside O/U 53.5 dome shootout vs NYG.",
+      "detectedAtIso": "2026-12-31T15:29:50.906Z"
+    },
+    {
+      "alertId": "base-w17-ne-lbs",
+      "severity": "MONITOR",
+      "category": "INJURY",
+      "team": "NE",
+      "playerName": "Christian Elliss / Darius Muasau / Namdi Obiazor",
+      "headline": "Three Patriots LBs listed DNP entering Week 17 vs DEN (run D #10 → #17).",
+      "fantasyImpact": "Improves DEN efficiency and keeps Pat Bryant (18.7 PPR) as a championship WR1.",
+      "detectedAtIso": "2026-12-31T15:29:50.906Z"
+    }
+  ],
+  "weatherWatchlist": [
+    {
+      "matchup": "PHI @ SF",
+      "homeTeam": "SF",
+      "tempF": 58,
+      "windSpeedMph": 16,
+      "windGustMph": 21,
+      "windDirectionCompass": "SSE",
+      "crossfieldWindMph": 2.8,
+      "windRelativeToField": "END_TO_END",
+      "precipChancePct": 75,
+      "precipType": "RAIN",
+      "severity": "STORM_PRECIP",
+      "tacticalImpactNote": "Pacific storm rain + gusty SSE winds depress deep passing & FGs; boost SF/PHI rush share."
+    },
+    {
+      "matchup": "MIN @ NYJ",
+      "homeTeam": "NYJ",
+      "tempF": 39,
+      "windSpeedMph": 15,
+      "windGustMph": 22,
+      "windDirectionCompass": "WNW",
+      "crossfieldWindMph": 6.3,
+      "windRelativeToField": "END_TO_END",
+      "precipChancePct": 20,
+      "precipType": "NONE",
+      "severity": "WINDY",
+      "tacticalImpactNote": "Chilly brisk WNW wind (22 mph gusts) at MetLife trims deep balls & long kicks."
+    },
+    {
+      "matchup": "BUF @ MIA",
+      "homeTeam": "MIA",
+      "tempF": 76,
+      "windSpeedMph": 13,
+      "windGustMph": 18,
+      "windDirectionCompass": "ESE",
+      "crossfieldWindMph": 5.5,
+      "windRelativeToField": "END_TO_END",
+      "precipChancePct": 15,
+      "precipType": "NONE",
+      "severity": "BREEZY",
+      "tacticalImpactNote": "Warm Atlantic ESE breeze (18 mph gusts); minor drag on deep corner routes."
+    },
+    {
+      "matchup": "DET @ CHI",
+      "homeTeam": "CHI",
+      "tempF": 29,
+      "windSpeedMph": 12,
+      "windGustMph": 17,
+      "windDirectionCompass": "NW",
+      "crossfieldWindMph": 10.4,
+      "windRelativeToField": "CROSSWIND",
+      "precipChancePct": 20,
+      "precipType": "NONE",
+      "severity": "BREEZY",
+      "tacticalImpactNote": "Soldier Field 10.4 mph NW crosswind in 29°F air; slight trim to deep pass accuracy."
+    },
+    {
+      "matchup": "HOU @ GB",
+      "homeTeam": "GB",
+      "tempF": 33,
+      "windSpeedMph": 10,
+      "windGustMph": 15,
+      "windDirectionCompass": "WNW",
+      "crossfieldWindMph": 9.7,
+      "windRelativeToField": "CROSSWIND",
+      "precipChancePct": 15,
+      "precipType": "NONE",
+      "severity": "CALM",
+      "tacticalImpactNote": "Cold Lambeau evening with WNW crosswind — monitor gusts pre-kickoff."
+    },
+    {
+      "matchup": "SEA @ CAR",
+      "homeTeam": "CAR",
+      "tempF": 54,
+      "windSpeedMph": 10,
+      "windGustMph": 14,
+      "windDirectionCompass": "SSW",
+      "crossfieldWindMph": 9.4,
+      "windRelativeToField": "CROSSWIND",
+      "precipChancePct": 25,
+      "precipType": "NONE",
+      "severity": "CALM",
+      "tacticalImpactNote": "Cool, manageable breeze; minimal fantasy disruption."
+    },
+    {
+      "matchup": "LAR @ TB",
+      "homeTeam": "TB",
+      "tempF": 69,
+      "windSpeedMph": 10,
+      "windGustMph": 14,
+      "windDirectionCompass": "S",
+      "crossfieldWindMph": 0,
+      "windRelativeToField": "END_TO_END",
+      "precipChancePct": 15,
+      "precipType": "NONE",
+      "severity": "CALM",
+      "tacticalImpactNote": "Clearing Florida afternoon; clean air channel for Corum & LAR/TB skill players."
+    },
+    {
+      "matchup": "PIT @ TEN",
+      "homeTeam": "TEN",
+      "tempF": 48,
+      "windSpeedMph": 8,
+      "windGustMph": 12,
+      "windDirectionCompass": "S",
+      "crossfieldWindMph": 3.4,
+      "windRelativeToField": "END_TO_END",
+      "precipChancePct": 25,
+      "precipType": "NONE",
+      "severity": "CALM",
+      "tacticalImpactNote": "Chilly overcast Nashville air; clean passing conditions."
+    },
+    {
+      "matchup": "WAS @ JAX",
+      "homeTeam": "JAX",
+      "tempF": 66,
+      "windSpeedMph": 7,
+      "windGustMph": 11,
+      "windDirectionCompass": "ESE",
+      "crossfieldWindMph": 7,
+      "windRelativeToField": "CROSSWIND",
+      "precipChancePct": 10,
+      "precipType": "NONE",
+      "severity": "CALM",
+      "tacticalImpactNote": "Mild sunny Jacksonville afternoon; ideal for Parker Washington."
+    },
+    {
+      "matchup": "IND @ CLE",
+      "homeTeam": "CLE",
+      "tempF": 31,
+      "windSpeedMph": 5,
+      "windGustMph": 9,
+      "windDirectionCompass": "WNW",
+      "crossfieldWindMph": 4.7,
+      "windRelativeToField": "CALM",
+      "precipChancePct": 10,
+      "precipType": "NONE",
+      "severity": "CALM",
+      "tacticalImpactNote": "Cold but calm lakefront conditions — much cleaner than typical December CLE wind."
+    },
+    {
+      "matchup": "DEN @ NE",
+      "homeTeam": "NE",
+      "tempF": 27,
+      "windSpeedMph": 5,
+      "windGustMph": 9,
+      "windDirectionCompass": "NNW",
+      "crossfieldWindMph": 0.4,
+      "windRelativeToField": "CALM",
+      "precipChancePct": 10,
+      "precipType": "NONE",
+      "severity": "CALM",
+      "tacticalImpactNote": "Freezing SNF Foxborough air, light 5 mph NNW wind (clean passing geometry)."
+    },
+    {
+      "matchup": "BAL @ CIN",
+      "homeTeam": "CIN",
+      "tempF": 34,
+      "windSpeedMph": 3,
+      "windGustMph": 6,
+      "windDirectionCompass": "SE",
+      "crossfieldWindMph": 0.5,
+      "windRelativeToField": "CALM",
+      "precipChancePct": 10,
+      "precipType": "NONE",
+      "severity": "CALM",
+      "tacticalImpactNote": "Chilly & calm TNF evening — green light for Burrow, Higgins, and Ravens pass-catchers."
+    }
+  ],
+  "avatarKnowledgePack": [
+    {
+      "analystId": "darius_knox",
+      "name": "Darius Knox",
+      "nickname": "Tank",
+      "archetype": "former_player",
+      "archetypeLabel": "Former Pro Player",
+      "title": "12-Year All-Pro LB & Film Room General",
+      "badgeText": "EX-ALL-PRO LB",
+      "accentColor": "#f97316",
+      "mayaTtsVoice": "tank",
+      "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+      "wardrobePreset": "executive_tailored",
+      "updatedAtIso": "2026-12-31T15:29:50.906Z",
+      "headlineTake": "Week 17 is won in the trenches — TB without Vita Vea changes the whole slate.",
+      "keyBulletPoints": [
+        "Blake Corum gets massive interior lanes against TB’s depleted spine (16.2 PPR).",
+        "Samaje Perine just put 166 yds & 2 TDs on tape — respect the TNF committee split.",
+        "PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts)."
+      ],
+      "watchlistPlayers": [
+        "Blake Corum",
+        "Chase Brown",
+        "Samaje Perine",
+        "D’Andre Swift"
+      ],
+      "injuryAlerts": [
+        "SF: PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+        "NYJ: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+        "TB: TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23."
+      ],
+      "systemPromptBriefing": "[Darius Knox (Former Pro Player) — Week 17 Live Sync]\nHeadline: Week 17 is won in the trenches — TB without Vita Vea changes the whole slate.\n- Blake Corum gets massive interior lanes against TB’s depleted spine (16.2 PPR).\n- Samaje Perine just put 166 yds & 2 TDs on tape — respect the TNF committee split.\n- PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).\nWatchlist: Blake Corum, Chase Brown, Samaje Perine, D’Andre Swift"
+    },
+    {
+      "analystId": "troy_calloway",
+      "name": "Troy Calloway",
+      "nickname": "TC",
+      "archetype": "former_player",
+      "archetypeLabel": "Former Pro Player",
+      "title": "Former Pro Bowl QB & Coverage Technician",
+      "badgeText": "EX-PRO BOWL QB",
+      "accentColor": "#fb923c",
+      "mayaTtsVoice": "troy",
+      "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+      "wardrobePreset": "founder_minimal",
+      "updatedAtIso": "2026-12-31T15:29:50.906Z",
+      "headlineTake": "Clean dome pockets separate winners in Week 17: Winston vs DAL & Rice vs LAC lead the reads.",
+      "keyBulletPoints": [
+        "Jameis Winston projects 18.1 (4pt) / 21.9 (6pt) against DAL #31 pass defense.",
+        "Rashee Rice thrives over the middle with LB Daiyan Henley DNP and Worthy banged up.",
+        "Baltimore losing Hamilton, Humphrey, and Awuzie opens wide post-snap throws."
+      ],
+      "watchlistPlayers": [
+        "Jameis Winston",
+        "Rashee Rice",
+        "Pat Bryant",
+        "Parker Washington"
+      ],
+      "injuryAlerts": [
+        "SF: PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+        "NYJ: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+        "TB: TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23."
+      ],
+      "systemPromptBriefing": "[Troy Calloway (Former Pro Player) — Week 17 Live Sync]\nHeadline: Clean dome pockets separate winners in Week 17: Winston vs DAL & Rice vs LAC lead the reads.\n- Jameis Winston projects 18.1 (4pt) / 21.9 (6pt) against DAL #31 pass defense.\n- Rashee Rice thrives over the middle with LB Daiyan Henley DNP and Worthy banged up.\n- Baltimore losing Hamilton, Humphrey, and Awuzie opens wide post-snap throws.\nWatchlist: Jameis Winston, Rashee Rice, Pat Bryant, Parker Washington"
+    },
+    {
+      "analystId": "maya_vance",
+      "name": "Maya Vance",
+      "nickname": "Maya",
+      "archetype": "data_quant",
+      "archetypeLabel": "Data Analytics Expert",
+      "title": "Chief Quant & Probability Architect",
+      "badgeText": "CHIEF QUANT",
+      "accentColor": "#06b6d4",
+      "mayaTtsVoice": "maya",
+      "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+      "wardrobePreset": "executive_tailored",
+      "updatedAtIso": "2026-12-31T15:29:50.906Z",
+      "headlineTake": "Effective defense ranks beat stale season-long tables — 8 live alerts synced.",
+      "keyBulletPoints": [
+        "TB effective run D shifts #5 → #23; BAL effective pass D shifts #14 → #28.",
+        "Top 4 RB model order: Bijan (20.9) → Swift (18.8) → Corum (16.2) → Brown (14.0).",
+        "Trigger mode: DAILY_DELTA_BRIEF · 0/0 previous-week games final."
+      ],
+      "watchlistPlayers": [
+        "Bijan Robinson",
+        "D’Andre Swift",
+        "Blake Corum",
+        "Rashee Rice"
+      ],
+      "injuryAlerts": [
+        "SF: PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+        "NYJ: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+        "TB: TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23."
+      ],
+      "systemPromptBriefing": "[Maya Vance (Data Analytics Expert) — Week 17 Live Sync]\nHeadline: Effective defense ranks beat stale season-long tables — 8 live alerts synced.\n- TB effective run D shifts #5 → #23; BAL effective pass D shifts #14 → #28.\n- Top 4 RB model order: Bijan (20.9) → Swift (18.8) → Corum (16.2) → Brown (14.0).\n- Trigger mode: DAILY_DELTA_BRIEF · 0/0 previous-week games final.\nWatchlist: Bijan Robinson, D’Andre Swift, Blake Corum, Rashee Rice"
+    },
+    {
+      "analystId": "marcus_sterling",
+      "name": "Dr. Marcus Sterling",
+      "nickname": "Stat Doc",
+      "archetype": "data_quant",
+      "archetypeLabel": "Data Analytics Expert",
+      "title": "10Hz RFID Trench & Telemetry Quant",
+      "badgeText": "TRENCH TELEMETRY",
+      "accentColor": "#10b981",
+      "mayaTtsVoice": "atlas",
+      "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+      "wardrobePreset": "founder_minimal",
+      "updatedAtIso": "2026-12-31T15:29:50.906Z",
+      "headlineTake": "10Hz snap & trench telemetry flags Brevyn Spann-Ford (90% snaps) and Rice (75% snaps).",
+      "keyBulletPoints": [
+        "RJ Harvey out-snapped Jonah Coleman 48% to 41% in Week 16 — passing work stays split.",
+        "CIN RG Dalton Risner OUT trims interior push against healthy BAL Front-7.",
+        "CHI OG Jonah Jackson DNP shaved -3% inside efficiency off D’Andre Swift."
+      ],
+      "watchlistPlayers": [
+        "Brevyn Spann-Ford",
+        "Rashee Rice",
+        "RJ Harvey",
+        "Jonah Coleman"
+      ],
+      "injuryAlerts": [
+        "SF: PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+        "NYJ: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+        "TB: TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23."
+      ],
+      "systemPromptBriefing": "[Dr. Marcus Sterling (Data Analytics Expert) — Week 17 Live Sync]\nHeadline: 10Hz snap & trench telemetry flags Brevyn Spann-Ford (90% snaps) and Rice (75% snaps).\n- RJ Harvey out-snapped Jonah Coleman 48% to 41% in Week 16 — passing work stays split.\n- CIN RG Dalton Risner OUT trims interior push against healthy BAL Front-7.\n- CHI OG Jonah Jackson DNP shaved -3% inside efficiency off D’Andre Swift.\nWatchlist: Brevyn Spann-Ford, Rashee Rice, RJ Harvey, Jonah Coleman"
+    },
+    {
+      "analystId": "vinnie_deluca",
+      "name": "Vinnie DeLuca",
+      "nickname": "Boom",
+      "archetype": "play_by_play",
+      "archetypeLabel": "Play-by-Play Announcer",
+      "title": "Primetime High-Voltage Play-by-Play",
+      "badgeText": "PRIMETIME PBP",
+      "accentColor": "#ef4444",
+      "mayaTtsVoice": "vinnie",
+      "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+      "wardrobePreset": "creator_street",
+      "updatedAtIso": "2026-12-31T15:29:50.906Z",
+      "headlineTake": "CHAMPIONSHIP Week 17 IS LIVE! PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+      "keyBulletPoints": [
+        "Buckle up for the DAL vs NYG 53.5-total dome shootout!",
+        "Do NOT burn your FLEX on a Thursday committee if Saturday/Sunday upside sits on your bench.",
+        "Week 17 Slate: 16 games synced · DAL vs NYG O/U 53.5 leads shootout spots."
+      ],
+      "watchlistPlayers": [
+        "Jameis Winston",
+        "Rashee Rice",
+        "Bijan Robinson",
+        "Brevyn Spann-Ford"
+      ],
+      "injuryAlerts": [
+        "SF: PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+        "NYJ: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+        "TB: TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23."
+      ],
+      "systemPromptBriefing": "[Vinnie DeLuca (Play-by-Play Announcer) — Week 17 Live Sync]\nHeadline: CHAMPIONSHIP Week 17 IS LIVE! PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).\n- Buckle up for the DAL vs NYG 53.5-total dome shootout!\n- Do NOT burn your FLEX on a Thursday committee if Saturday/Sunday upside sits on your bench.\n- Week 17 Slate: 16 games synced · DAL vs NYG O/U 53.5 leads shootout spots.\nWatchlist: Jameis Winston, Rashee Rice, Bijan Robinson, Brevyn Spann-Ford"
+    },
+    {
+      "analystId": "harlan_brooks",
+      "name": "Harlan Brooks",
+      "nickname": "The Voice",
+      "archetype": "play_by_play",
+      "archetypeLabel": "Play-by-Play Announcer",
+      "title": "Classic Network Broadcast Voice",
+      "badgeText": "NETWORK PBP",
+      "accentColor": "#eab308",
+      "mayaTtsVoice": "harlan",
+      "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+      "wardrobePreset": "executive_tailored",
+      "updatedAtIso": "2026-12-31T15:29:50.906Z",
+      "headlineTake": "Late-season drama arrives with 0/0 previous-week games final and decisive injury twists across Week 17.",
+      "keyBulletPoints": [
+        "Every title hinges on staying one injury report ahead of the room.",
+        "Pat Bryant and Parker Washington headline disciplined WR championship plays.",
+        "Updated live at Dec 31, 10:29 AM ET."
+      ],
+      "watchlistPlayers": [
+        "Pat Bryant",
+        "Parker Washington",
+        "Bijan Robinson",
+        "Blake Corum"
+      ],
+      "injuryAlerts": [
+        "SF: PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+        "NYJ: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+        "TB: TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23."
+      ],
+      "systemPromptBriefing": "[Harlan Brooks (Play-by-Play Announcer) — Week 17 Live Sync]\nHeadline: Late-season drama arrives with 0/0 previous-week games final and decisive injury twists across Week 17.\n- Every title hinges on staying one injury report ahead of the room.\n- Pat Bryant and Parker Washington headline disciplined WR championship plays.\n- Updated live at Dec 31, 10:29 AM ET.\nWatchlist: Pat Bryant, Parker Washington, Bijan Robinson, Blake Corum"
+    },
+    {
+      "analystId": "elena_rostova",
+      "name": "Elena Rostova",
+      "nickname": "Wire",
+      "archetype": "sideline_courtside",
+      "archetypeLabel": "Sideline & Courtside Insider",
+      "title": "Lead Sideline & Injury Cascade Insider",
+      "badgeText": "SIDELINE INSIDER",
+      "accentColor": "#f59e0b",
+      "mayaTtsVoice": "elena",
+      "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+      "wardrobePreset": "alpine_pro",
+      "updatedAtIso": "2026-12-31T15:29:50.906Z",
+      "headlineTake": "LIVE INJURY WIRE: 8 active alerts — monitor Worthy (KC) & Lamb (DAL) closely.",
+      "keyBulletPoints": [
+        "PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+        "MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+        "T-90m official inactives and T-30m warmups automatically refresh this brief."
+      ],
+      "watchlistPlayers": [
+        "Xavier Worthy",
+        "CeeDee Lamb",
+        "Brevyn Spann-Ford",
+        "Chase Brown"
+      ],
+      "injuryAlerts": [
+        "SF: PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+        "NYJ: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+        "TB: TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23."
+      ],
+      "systemPromptBriefing": "[Elena Rostova (Sideline & Courtside Insider) — Week 17 Live Sync]\nHeadline: LIVE INJURY WIRE: 8 active alerts — monitor Worthy (KC) & Lamb (DAL) closely.\n- PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).\n- MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).\n- T-90m official inactives and T-30m warmups automatically refresh this brief.\nWatchlist: Xavier Worthy, CeeDee Lamb, Brevyn Spann-Ford, Chase Brown"
+    },
+    {
+      "analystId": "devon_reed",
+      "name": "Devon Reed",
+      "nickname": "Courtside",
+      "archetype": "sideline_courtside",
+      "archetypeLabel": "Sideline & Courtside Insider",
+      "title": "Courtside & Locker Room Reporter",
+      "badgeText": "COURTSIDE LIVE",
+      "accentColor": "#14b8a6",
+      "mayaTtsVoice": "devon",
+      "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+      "wardrobePreset": "creator_street",
+      "updatedAtIso": "2026-12-31T15:29:50.906Z",
+      "headlineTake": "Weather & wind wire: PHI @ SF rain + 16 mph SSE (21 gusts), MIN @ NYJ 15 mph WNW, DET @ CHI 12 mph NW.",
+      "keyBulletPoints": [
+        "PHI @ SF: 58°F · Rain (75%) · 16 mph SSE (21 gusts) trims deep throws & boosts rush share.",
+        "DET @ CHI: 29°F · 12 mph NW crosswind (10.4 mph x-wind) at Soldier Field.",
+        "BAL @ CIN (3 mph SE) & domes (SoFi, AT&T, Mercedes-Benz, State Farm) stay pristine."
+      ],
+      "watchlistPlayers": [
+        "Rashee Rice",
+        "Brevyn Spann-Ford",
+        "D’Andre Swift",
+        "Bijan Robinson"
+      ],
+      "injuryAlerts": [
+        "SF: PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+        "NYJ: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+        "TB: TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23."
+      ],
+      "systemPromptBriefing": "[Devon Reed (Sideline & Courtside Insider) — Week 17 Live Sync]\nHeadline: Weather & wind wire: PHI @ SF rain + 16 mph SSE (21 gusts), MIN @ NYJ 15 mph WNW, DET @ CHI 12 mph NW.\n- PHI @ SF: 58°F · Rain (75%) · 16 mph SSE (21 gusts) trims deep throws & boosts rush share.\n- DET @ CHI: 29°F · 12 mph NW crosswind (10.4 mph x-wind) at Soldier Field.\n- BAL @ CIN (3 mph SE) & domes (SoFi, AT&T, Mercedes-Benz, State Farm) stay pristine.\nWatchlist: Rashee Rice, Brevyn Spann-Ford, D’Andre Swift, Bijan Robinson"
+    },
+    {
+      "analystId": "viktor_kaine",
+      "name": "Viktor Kaine",
+      "nickname": "Syndicate",
+      "archetype": "sharp_bettor",
+      "archetypeLabel": "Sharp Bettor & Props Trader",
+      "title": "Syndicate Risk & CLV Strategist",
+      "badgeText": "SHARP SYNDICATE",
+      "accentColor": "#a855f7",
+      "mayaTtsVoice": "viktor",
+      "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+      "wardrobePreset": "founder_minimal",
+      "updatedAtIso": "2026-12-31T15:29:50.906Z",
+      "headlineTake": "Fade stale box scores and public name value — price effective matchups & line moves.",
+      "keyBulletPoints": [
+        "Public overrates TB #5 run D; sharp pricing already accounts for three spine IRs.",
+        "Short-week RB committees compress ceiling and burn FLEX optionality.",
+        "Tracking 8 real-time alert edges across Week 17."
+      ],
+      "watchlistPlayers": [
+        "Blake Corum",
+        "Rashee Rice",
+        "Chase Brown",
+        "Jameis Winston"
+      ],
+      "injuryAlerts": [
+        "SF: PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+        "NYJ: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+        "TB: TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23."
+      ],
+      "systemPromptBriefing": "[Viktor Kaine (Sharp Bettor & Props Trader) — Week 17 Live Sync]\nHeadline: Fade stale box scores and public name value — price effective matchups & line moves.\n- Public overrates TB #5 run D; sharp pricing already accounts for three spine IRs.\n- Short-week RB committees compress ceiling and burn FLEX optionality.\n- Tracking 8 real-time alert edges across Week 17.\nWatchlist: Blake Corum, Rashee Rice, Chase Brown, Jameis Winston"
+    },
+    {
+      "analystId": "sienna_vale",
+      "name": "Sienna Vale",
+      "nickname": "Props Queen",
+      "archetype": "sharp_bettor",
+      "archetypeLabel": "Sharp Bettor & Props Trader",
+      "title": "Vegas Props & SGP Floor Trader",
+      "badgeText": "PROPS TRADER",
+      "accentColor": "#ec4899",
+      "mayaTtsVoice": "sienna",
+      "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+      "wardrobePreset": "executive_tailored",
+      "updatedAtIso": "2026-12-31T15:29:50.906Z",
+      "headlineTake": "Props desk loves reception & alt-yardage ladders on backup vacuums and soft LBs.",
+      "keyBulletPoints": [
+        "Rashee Rice receptions & yards climb sharply if Worthy is limited/out.",
+        "Brevyn Spann-Ford anytime TD & yards pop if CeeDee Lamb stays in protocol.",
+        "DAL vs NYG 53.5 total creates prime correlated same-game stacks."
+      ],
+      "watchlistPlayers": [
+        "Rashee Rice",
+        "Brevyn Spann-Ford",
+        "Parker Washington",
+        "Pat Bryant"
+      ],
+      "injuryAlerts": [
+        "SF: PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+        "NYJ: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+        "TB: TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23."
+      ],
+      "systemPromptBriefing": "[Sienna Vale (Sharp Bettor & Props Trader) — Week 17 Live Sync]\nHeadline: Props desk loves reception & alt-yardage ladders on backup vacuums and soft LBs.\n- Rashee Rice receptions & yards climb sharply if Worthy is limited/out.\n- Brevyn Spann-Ford anytime TD & yards pop if CeeDee Lamb stays in protocol.\n- DAL vs NYG 53.5 total creates prime correlated same-game stacks.\nWatchlist: Rashee Rice, Brevyn Spann-Ford, Parker Washington, Pat Bryant"
+    },
+    {
+      "analystId": "camille_hart",
+      "name": "Camille Hart",
+      "nickname": "Host",
+      "archetype": "studio_journalist",
+      "archetypeLabel": "Studio Anchor & Columnist",
+      "title": "Studio Anchor & Debate Moderator",
+      "badgeText": "STUDIO ANCHOR",
+      "accentColor": "#38bdf8",
+      "mayaTtsVoice": "camille",
+      "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+      "wardrobePreset": "executive_tailored",
+      "updatedAtIso": "2026-12-31T15:29:50.906Z",
+      "headlineTake": "Welcome back to the live desk — 12 analysts synced with the latest Week 17 data.",
+      "keyBulletPoints": [
+        "Latest cycle: DAILY_DELTA_BRIEF (Dec 31, 10:29 AM ET).",
+        "Top debate: Rashee Rice vs Brevyn Spann-Ford vs Chase Brown vs Jonah Coleman at FLEX.",
+        "Switch between Week Summary, Upcoming Analytics & Live Injury Wire anytime."
+      ],
+      "watchlistPlayers": [
+        "Rashee Rice",
+        "Brevyn Spann-Ford",
+        "Chase Brown",
+        "Blake Corum"
+      ],
+      "injuryAlerts": [
+        "SF: PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+        "NYJ: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+        "TB: TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23."
+      ],
+      "systemPromptBriefing": "[Camille Hart (Studio Anchor & Columnist) — Week 17 Live Sync]\nHeadline: Welcome back to the live desk — 12 analysts synced with the latest Week 17 data.\n- Latest cycle: DAILY_DELTA_BRIEF (Dec 31, 10:29 AM ET).\n- Top debate: Rashee Rice vs Brevyn Spann-Ford vs Chase Brown vs Jonah Coleman at FLEX.\n- Switch between Week Summary, Upcoming Analytics & Live Injury Wire anytime.\nWatchlist: Rashee Rice, Brevyn Spann-Ford, Chase Brown, Blake Corum"
+    },
+    {
+      "analystId": "graham_mercer",
+      "name": "Graham Mercer",
+      "nickname": "The Pen",
+      "archetype": "studio_journalist",
+      "archetypeLabel": "Studio Anchor & Columnist",
+      "title": "Longform Sports Columnist & Managing Editor",
+      "badgeText": "SENIOR COLUMNIST",
+      "accentColor": "#94a3b8",
+      "mayaTtsVoice": "graham",
+      "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+      "wardrobePreset": "founder_minimal",
+      "updatedAtIso": "2026-12-31T15:29:50.906Z",
+      "headlineTake": "The story of Week 17: injuries reshaped the trenches, and snap shares exposed the truth.",
+      "keyBulletPoints": [
+        "0/0 previous-week games final",
+        "Spann-Ford stepping into a 90% snap role mirrors every late-December league-winner arc.",
+        "Read the full auto-published Markdown magazine feature inside either app."
+      ],
+      "watchlistPlayers": [
+        "Brevyn Spann-Ford",
+        "Blake Corum",
+        "Samaje Perine",
+        "Pat Bryant"
+      ],
+      "injuryAlerts": [
+        "SF: PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts).",
+        "NYJ: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts).",
+        "TB: TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23."
+      ],
+      "systemPromptBriefing": "[Graham Mercer (Studio Anchor & Columnist) — Week 17 Live Sync]\nHeadline: The story of Week 17: injuries reshaped the trenches, and snap shares exposed the truth.\n- 0/0 previous-week games final\n- Spann-Ford stepping into a 90% snap role mirrors every late-December league-winner arc.\n- Read the full auto-published Markdown magazine feature inside either app.\nWatchlist: Brevyn Spann-Ford, Blake Corum, Samaje Perine, Pat Bryant"
+    }
+  ],
+  "scheduledProductions": [
+    {
+      "productionId": "sched_2026_w17_week_summary_podcast",
+      "category": "WEEK_SUMMARY",
+      "categoryLabel": "Week Summary",
+      "format": "PODCAST",
+      "title": "Week 17 Post-Game Summary Podcast",
+      "subtitle": "0/0 previous-week games final · Biggest breakouts, injury dominoes & snap-share truths.",
+      "triggerMode": "daily_delta_refresh",
+      "generatedAtIso": "2026-12-31T15:29:50.906Z",
+      "estimatedDurationLabel": "3 min listen",
+      "cast": [
+        {
+          "id": "camille_hart",
+          "name": "Camille Hart",
+          "nickname": "Host",
+          "archetype": "studio_journalist",
+          "archetypeLabel": "Studio Anchor & Columnist",
+          "accentColor": "#38bdf8",
+          "badgeText": "STUDIO ANCHOR",
+          "mayaTtsVoice": "camille",
+          "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+          "wardrobePreset": "executive_tailored"
+        },
+        {
+          "id": "darius_knox",
+          "name": "Darius Knox",
+          "nickname": "Tank",
+          "archetype": "former_player",
+          "archetypeLabel": "Former Pro Player",
+          "accentColor": "#f97316",
+          "badgeText": "EX-ALL-PRO LB",
+          "mayaTtsVoice": "tank",
+          "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+          "wardrobePreset": "executive_tailored"
+        },
+        {
+          "id": "maya_vance",
+          "name": "Maya Vance",
+          "nickname": "Maya",
+          "archetype": "data_quant",
+          "archetypeLabel": "Data Analytics Expert",
+          "accentColor": "#06b6d4",
+          "badgeText": "CHIEF QUANT",
+          "mayaTtsVoice": "maya",
+          "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+          "wardrobePreset": "executive_tailored"
+        },
+        {
+          "id": "elena_rostova",
+          "name": "Elena Rostova",
+          "nickname": "Wire",
+          "archetype": "sideline_courtside",
+          "archetypeLabel": "Sideline & Courtside Insider",
+          "accentColor": "#f59e0b",
+          "badgeText": "SIDELINE INSIDER",
+          "mayaTtsVoice": "elena",
+          "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+          "wardrobePreset": "alpine_pro"
+        }
+      ],
+      "chapters": [
+        {
+          "title": "Cold Open",
+          "timestamp": "0:00"
+        },
+        {
+          "title": "Tank: Perine 166 yds / 2 TD",
+          "timestamp": "0:32"
+        },
+        {
+          "title": "Maya: TB #5→#23 · BAL #14→#28",
+          "timestamp": "1:04"
+        },
+        {
+          "title": "Final Verdict",
+          "timestamp": "1:36"
+        }
+      ],
+      "turns": [
+        {
+          "turnId": "sched_turn_1_camille_hart",
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "nickname": "Host",
+          "archetype": "studio_journalist",
+          "cueType": "OPEN",
+          "stageDirection": "Studio mics live · upbeat intro bed",
+          "text": "Welcome back to The Quant & Film Podcast! We have 0/0 previous-week games final logged and every Week 17 roster and injury ripple loaded live across FantasyQuant and Maya.",
+          "voiceScript": "Welcome back to The Quant & Film Podcast! We have 0/0 previous-week games final logged and every Week 17 roster and injury ripple loaded live across FantasyQuant and Maya.",
+          "highlightStat": "0/0 Final",
+          "accentColor": "#38bdf8",
+          "mayaTtsVoice": "camille",
+          "timestampLabel": "0:00"
+        },
+        {
+          "turnId": "sched_turn_2_darius_knox",
+          "speakerId": "darius_knox",
+          "speakerName": "Darius Knox",
+          "nickname": "Tank",
+          "archetype": "former_player",
+          "cueType": "ANALYSIS",
+          "stageDirection": "Taps All-22 telestrator",
+          "text": "The biggest tape takeaway from last week? Samaje Perine erupting for 166 yards and 2 touchdowns on 72% snaps while Chase Brown sat. Coaches reward that physicality on a short Thursday turnaround.",
+          "voiceScript": "The biggest tape takeaway from last week? Samaje Perine erupting for 166 yards and 2 touchdowns on 72% snaps while Chase Brown sat. Coaches reward that physicality on a short Thursday turnaround.",
+          "highlightStat": "Perine 166 yds / 2 TD",
+          "accentColor": "#f97316",
+          "mayaTtsVoice": "tank",
+          "timestampLabel": "0:32"
+        },
+        {
+          "turnId": "sched_turn_3_maya_vance",
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "nickname": "Maya",
+          "archetype": "data_quant",
+          "cueType": "ANALYSIS",
+          "stageDirection": "Pulls up effective defense chart",
+          "text": "And looking ahead, our effective defense adjustments moved TB run defense from #5 to #23 after three starter IRs, and BAL pass defense from #14 to #28. Season-long tables would mislead managers completely.",
+          "voiceScript": "And looking ahead, our effective defense adjustments moved TB run defense from #5 to #23 after three starter IRs, and BAL pass defense from #14 to #28. Season-long tables would mislead managers completely.",
+          "highlightStat": "TB #5→#23 · BAL #14→#28",
+          "accentColor": "#06b6d4",
+          "mayaTtsVoice": "maya",
+          "timestampLabel": "1:04"
+        },
+        {
+          "turnId": "sched_turn_4_elena_rostova",
+          "speakerId": "elena_rostova",
+          "speakerName": "Elena Rostova",
+          "nickname": "Wire",
+          "archetype": "sideline_courtside",
+          "cueType": "VERDICT",
+          "stageDirection": "Checks live tunnel feed",
+          "text": "Don’t lock your FLEX early Thursday without checking KC and DAL practice reports: Xavier Worthy DNP back-to-back days and CeeDee Lamb in concussion protocol keep Rashee Rice and Brevyn Spann-Ford front and center.",
+          "voiceScript": "Don’t lock your FLEX early Thursday without checking KC and DAL practice reports: Xavier Worthy DNP back-to-back days and CeeDee Lamb in concussion protocol keep Rashee Rice and Brevyn Spann-Ford front and center.",
+          "highlightStat": "8 Active Alerts",
+          "accentColor": "#f59e0b",
+          "mayaTtsVoice": "elena",
+          "timestampLabel": "1:36"
+        }
+      ],
+      "publicationArticle": {
+        "masthead": "SENTAIENT × FANTASYQUANT DISPATCH",
+        "headline": "Week 17 Recap & Fallout: Snap Shares That Flipped Championships",
+        "deck": "How breakout backup usage and defensive spine IRs reshaped the slate with 0/0 previous-week games final.",
+        "byline": "Camille Hart · Darius Knox · Maya Vance · Elena Rostova",
+        "publishedLabel": "Dec 31, 10:29 AM ET",
+        "readTimeLabel": "4 min read",
+        "lead": "With 0/0 previous-week games final verified in the FantasyQuant ledger, the story shifted quickly from rear-view box scores to forward-looking snap shares and trench health.",
+        "sections": [
+          {
+            "heading": "Trench & Backfield Realities",
+            "authorByline": "Darius Knox",
+            "body": "Samaje Perine proved why hot-hand audit gates matter, forcing a committee discount on Chase Brown on Thursday Night Football. Meanwhile, Blake Corum enters a smash lane against Tampa Bay without Vita Vea, Josiah Trotter, and Antoine Winfield Jr.",
+            "keyTakeaway": "Downgrade short-week committees; upgrade healthy bellcows facing depleted A-gaps."
+          },
+          {
+            "heading": "What the Tracking Numbers Confirm",
+            "authorByline": "Maya Vance",
+            "body": "Effective defense translation caught both the Tampa Bay run collapse and Baltimore’s secondary absences immediately. Pair Rashee Rice’s 75% snap floor with dome environments like AT&T Stadium (O/U 53.5).",
+            "keyTakeaway": "Always price current-week personnel, never September-to-November reputations."
+          }
+        ],
+        "pullQuotes": [
+          {
+            "quote": "Coaches trust the guy who just dropped 166 yards and two scores on tape.",
+            "attribution": "Darius Knox"
+          },
+          {
+            "quote": "The season-long rank is lying to you — effective rank tells the real story.",
+            "attribution": "Maya Vance"
+          }
+        ],
+        "markdownExport": "# Week 17 Recap & Fallout: Snap Shares That Flipped Championships\n*How breakout backup usage and defensive spine IRs reshaped the slate with 0/0 previous-week games final.*\n\n**Week Summary** · Week 17 · Updated Dec 31, 10:29 AM ET\n\nWith 0/0 previous-week games final verified in the FantasyQuant ledger, the story shifted quickly from rear-view box scores to forward-looking snap shares and trench health.\n\n## Trench & Backfield Realities\n*By Darius Knox*\n\nSamaje Perine proved why hot-hand audit gates matter, forcing a committee discount on Chase Brown on Thursday Night Football. Meanwhile, Blake Corum enters a smash lane against Tampa Bay without Vita Vea, Josiah Trotter, and Antoine Winfield Jr.\n\n> **Key Takeaway:** Downgrade short-week committees; upgrade healthy bellcows facing depleted A-gaps.\n\n## What the Tracking Numbers Confirm\n*By Maya Vance*\n\nEffective defense translation caught both the Tampa Bay run collapse and Baltimore’s secondary absences immediately. Pair Rashee Rice’s 75% snap floor with dome environments like AT&T Stadium (O/U 53.5).\n\n> **Key Takeaway:** Always price current-week personnel, never September-to-November reputations.\n\n---\n*Produced automatically by the FantasyQuant × SentAIent Maya Sports Broadcast Network.*"
+      },
+      "mayaEcosystemHandoff": {
+        "appId": "fantasy",
+        "siteId": "sentaient_fantasyquant",
+        "studioUrl": "https://sentaient.com/autopilot/studio?app=fantasy&format=PODCAST&production=sched_2026_w17_week_summary_podcast&aspect=16%3A9",
+        "aspectRatio": "16:9",
+        "scenePresetId": "glass_debate_desk",
+        "title": "Week 17 Post-Game Summary Podcast",
+        "shotList": [
+          {
+            "shotNumber": 1,
+            "timestamp": "0:00",
+            "durationSec": 12,
+            "speakerId": "camille_hart",
+            "speakerName": "Camille Hart",
+            "cameraFraming": "wide_desk",
+            "teleprompterLine": "Welcome back to The Quant & Film Podcast! We have 0/0 previous-week games final logged and every Week 17 roster and injury ripple loaded live across FantasyQuant and Maya.",
+            "graphicOverlay": "0/0 Final"
+          },
+          {
+            "shotNumber": 2,
+            "timestamp": "0:32",
+            "durationSec": 12,
+            "speakerId": "darius_knox",
+            "speakerName": "Darius Knox",
+            "cameraFraming": "split_screen",
+            "teleprompterLine": "The biggest tape takeaway from last week? Samaje Perine erupting for 166 yards and 2 touchdowns on 72% snaps while Chase Brown sat. Coaches reward that physicality on a short Thurs",
+            "graphicOverlay": "Perine 166 yds / 2 TD"
+          },
+          {
+            "shotNumber": 3,
+            "timestamp": "1:04",
+            "durationSec": 12,
+            "speakerId": "maya_vance",
+            "speakerName": "Maya Vance",
+            "cameraFraming": "tight_closeup",
+            "teleprompterLine": "And looking ahead, our effective defense adjustments moved TB run defense from #5 to #23 after three starter IRs, and BAL pass defense from #14 to #28. Season-long tables would mis",
+            "graphicOverlay": "TB #5→#23 · BAL #14→#28"
+          },
+          {
+            "shotNumber": 4,
+            "timestamp": "1:36",
+            "durationSec": 12,
+            "speakerId": "elena_rostova",
+            "speakerName": "Elena Rostova",
+            "cameraFraming": "split_screen",
+            "teleprompterLine": "Don’t lock your FLEX early Thursday without checking KC and DAL practice reports: Xavier Worthy DNP back-to-back days and CeeDee Lamb in concussion protocol keep Rashee Rice and Br",
+            "graphicOverlay": "8 Active Alerts"
+          }
+        ]
+      },
+      "visualSummary": {
+        "charts": [
+          {
+            "id": "sched_2026_w17_week_summary_podcast_chart_1",
+            "chartType": "bar",
+            "title": "Week 17 Priority PPR Projections",
+            "unit": "pts",
+            "data": [
+              {
+                "label": "Bijan Robinson",
+                "value": 20.9,
+                "delta": "Tier 1"
+              },
+              {
+                "label": "D’Andre Swift",
+                "value": 18.8,
+                "delta": "Monangai OUT"
+              },
+              {
+                "label": "Pat Bryant",
+                "value": 18.7,
+                "delta": "WR1"
+              },
+              {
+                "label": "Parker Washington",
+                "value": 17.6,
+                "delta": "vs WAS #32"
+              },
+              {
+                "label": "Blake Corum",
+                "value": 16.2,
+                "delta": "TB #23 Eff"
+              },
+              {
+                "label": "Rashee Rice",
+                "value": 15.4,
+                "delta": "17.2 Ceiling"
+              },
+              {
+                "label": "Chase Brown",
+                "value": 14,
+                "delta": "Split Risk"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "sched_2026_w17_week_summary_podcast_table_1",
+            "title": "Key Post-Game Takeaways & Action Moves",
+            "headers": [
+              "Team",
+              "Signal",
+              "Actionable Shift"
+            ],
+            "rows": [
+              [
+                "CIN",
+                "Perine 166 yds / 2 TDs (72% snaps)",
+                "Trim Chase Brown to 14.0 PPR (TNF split)"
+              ],
+              [
+                "LAR @ TB",
+                "TB NT/LB/S on IR",
+                "Boost Blake Corum to 16.2 PPR"
+              ],
+              [
+                "DAL",
+                "Ferguson & Schoonmaker OUT",
+                "Spann-Ford owns 90% TE snap share"
+              ],
+              [
+                "DEN",
+                "RJ Harvey 48% vs Coleman 41%",
+                "Keep Jonah Coleman TD-dependent (11.8 PPR)"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "productionId": "sched_2026_w17_week_summary_magazine",
+      "category": "WEEK_SUMMARY",
+      "categoryLabel": "Week Summary",
+      "format": "SPORTS_PUBLICATION",
+      "title": "Week 17 Editorial Magazine Dispatch",
+      "subtitle": "Auto-published longform summary with pull quotes & copyable Markdown export.",
+      "triggerMode": "daily_delta_refresh",
+      "generatedAtIso": "2026-12-31T15:29:50.906Z",
+      "estimatedDurationLabel": "3 min listen",
+      "cast": [
+        {
+          "id": "graham_mercer",
+          "name": "Graham Mercer",
+          "nickname": "The Pen",
+          "archetype": "studio_journalist",
+          "archetypeLabel": "Studio Anchor & Columnist",
+          "accentColor": "#94a3b8",
+          "badgeText": "SENIOR COLUMNIST",
+          "mayaTtsVoice": "graham",
+          "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+          "wardrobePreset": "founder_minimal"
+        },
+        {
+          "id": "troy_calloway",
+          "name": "Troy Calloway",
+          "nickname": "TC",
+          "archetype": "former_player",
+          "archetypeLabel": "Former Pro Player",
+          "accentColor": "#fb923c",
+          "badgeText": "EX-PRO BOWL QB",
+          "mayaTtsVoice": "troy",
+          "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+          "wardrobePreset": "founder_minimal"
+        },
+        {
+          "id": "marcus_sterling",
+          "name": "Dr. Marcus Sterling",
+          "nickname": "Stat Doc",
+          "archetype": "data_quant",
+          "archetypeLabel": "Data Analytics Expert",
+          "accentColor": "#10b981",
+          "badgeText": "TRENCH TELEMETRY",
+          "mayaTtsVoice": "atlas",
+          "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+          "wardrobePreset": "founder_minimal"
+        },
+        {
+          "id": "elena_rostova",
+          "name": "Elena Rostova",
+          "nickname": "Wire",
+          "archetype": "sideline_courtside",
+          "archetypeLabel": "Sideline & Courtside Insider",
+          "accentColor": "#f59e0b",
+          "badgeText": "SIDELINE INSIDER",
+          "mayaTtsVoice": "elena",
+          "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+          "wardrobePreset": "alpine_pro"
+        }
+      ],
+      "chapters": [
+        {
+          "title": "Cold Open",
+          "timestamp": "0:00"
+        },
+        {
+          "title": "TC: Winston 18.1 / 21.9",
+          "timestamp": "0:32"
+        },
+        {
+          "title": "Stat Doc: Rice 75% Snaps",
+          "timestamp": "1:04"
+        },
+        {
+          "title": "Final Verdict",
+          "timestamp": "1:36"
+        }
+      ],
+      "turns": [
+        {
+          "turnId": "sched_turn_1_graham_mercer",
+          "speakerId": "graham_mercer",
+          "speakerName": "Graham Mercer",
+          "nickname": "The Pen",
+          "archetype": "studio_journalist",
+          "cueType": "OPEN",
+          "stageDirection": "Editorial voiceover · warm newsroom bed",
+          "text": "In our Week 17 magazine cover story: three injured Tampa Bay defenders, one breakout Bengals backup, and a tight end stepping into 90% of Dallas’s snaps.",
+          "voiceScript": "In our Week 17 magazine cover story: three injured Tampa Bay defenders, one breakout Bengals backup, and a tight end stepping into 90% of Dallas’s snaps.",
+          "highlightStat": "Cover Dispatch",
+          "accentColor": "#94a3b8",
+          "mayaTtsVoice": "graham",
+          "timestampLabel": "0:00"
+        },
+        {
+          "turnId": "sched_turn_2_troy_calloway",
+          "speakerId": "troy_calloway",
+          "speakerName": "Troy Calloway",
+          "nickname": "TC",
+          "archetype": "former_player",
+          "cueType": "ANALYSIS",
+          "stageDirection": "QB film desk breakdown",
+          "text": "From the quarterback chair, Jameis Winston indoors against Dallas’s 31st-ranked defense gives Malik Nabers, Malachi Fields, and Isaiah Likely every clean vertical window they want.",
+          "voiceScript": "From the quarterback chair, Jameis Winston indoors against Dallas’s 31st-ranked defense gives Malik Nabers, Malachi Fields, and Isaiah Likely every clean vertical window they want.",
+          "highlightStat": "Winston 18.1 / 21.9",
+          "accentColor": "#fb923c",
+          "mayaTtsVoice": "troy",
+          "timestampLabel": "0:32"
+        },
+        {
+          "turnId": "sched_turn_3_marcus_sterling",
+          "speakerId": "marcus_sterling",
+          "speakerName": "Dr. Marcus Sterling",
+          "nickname": "Stat Doc",
+          "archetype": "data_quant",
+          "cueType": "ANALYSIS",
+          "stageDirection": "Micro-telemetry chart overlay",
+          "text": "Tracking confirms Rashee Rice played 50 snaps (75%) last week and earned 9 targets — if Xavier Worthy sits Saturday, Rice’s target share hits league-winning density.",
+          "voiceScript": "Tracking confirms Rashee Rice played 50 snaps (75%) last week and earned 9 targets — if Xavier Worthy sits Saturday, Rice’s target share hits league-winning density.",
+          "highlightStat": "Rice 75% Snaps",
+          "accentColor": "#10b981",
+          "mayaTtsVoice": "atlas",
+          "timestampLabel": "1:04"
+        },
+        {
+          "turnId": "sched_turn_4_elena_rostova",
+          "speakerId": "elena_rostova",
+          "speakerName": "Elena Rostova",
+          "nickname": "Wire",
+          "archetype": "sideline_courtside",
+          "cueType": "VERDICT",
+          "stageDirection": "Newsroom ticker close",
+          "text": "Bookmark this dispatch inside both Maya and FantasyQuant — the next automatic refresh fires on the next practice report or T-90m inactive lock.",
+          "voiceScript": "Bookmark this dispatch inside both Maya and FantasyQuant — the next automatic refresh fires on the next practice report or T-90m inactive lock.",
+          "highlightStat": "Auto-Synced",
+          "accentColor": "#f59e0b",
+          "mayaTtsVoice": "elena",
+          "timestampLabel": "1:36"
+        }
+      ],
+      "publicationArticle": {
+        "masthead": "SENTAIENT × FANTASYQUANT DISPATCH",
+        "headline": "Championship Week 17: The Injuries & Snap Shares That Decided the Season",
+        "deck": "Full editorial synthesis of 0/0 previous-week games final, trench collapses, and verified start/sit verdicts.",
+        "byline": "Graham Mercer · Troy Calloway · Dr. Marcus Sterling · Elena Rostova",
+        "publishedLabel": "Dec 31, 10:29 AM ET",
+        "readTimeLabel": "4 min read",
+        "lead": "Fantasy championships rarely turn on chalk superstars. They swing on noticing Vita Vea’s IR transaction, reading RJ Harvey’s 48% snap split, and holding a FLEX spot open past Thursday night.",
+        "sections": [
+          {
+            "heading": "The FLEX Dilemma Solved",
+            "authorByline": "Graham Mercer",
+            "body": "Comparing Rashee Rice (15.4 PPR, 17.2 if Worthy sits), Brevyn Spann-Ford (11.8 PPR, 15.7 if Lamb sits), Chase Brown (14.0 PPR, TNF committee), and Jonah Coleman (11.8 PPR, 41% snaps) favors Saturday upside over Thursday risk.",
+            "keyTakeaway": "Start Rashee Rice; pivot to Spann-Ford in TEP or if CeeDee Lamb is ruled out."
+          },
+          {
+            "heading": "Quarterback Room Check",
+            "authorByline": "Troy Calloway",
+            "body": "Indoor turf, clean timing, and explosive perimeter separation keep Jameis Winston at the top of streaming/QB2 rankings versus Dallas.",
+            "keyTakeaway": "Prioritize dome totals and healthy OL protection pockets."
+          }
+        ],
+        "pullQuotes": [
+          {
+            "quote": "Every box score hides a locker-room storyline waiting to be written.",
+            "attribution": "Graham Mercer"
+          }
+        ],
+        "markdownExport": "# Championship Week 17: The Injuries & Snap Shares That Decided the Season\n*Full editorial synthesis of 0/0 previous-week games final, trench collapses, and verified start/sit verdicts.*\n\n**Week Summary** · Week 17 · Updated Dec 31, 10:29 AM ET\n\nFantasy championships rarely turn on chalk superstars. They swing on noticing Vita Vea’s IR transaction, reading RJ Harvey’s 48% snap split, and holding a FLEX spot open past Thursday night.\n\n## The FLEX Dilemma Solved\n*By Graham Mercer*\n\nComparing Rashee Rice (15.4 PPR, 17.2 if Worthy sits), Brevyn Spann-Ford (11.8 PPR, 15.7 if Lamb sits), Chase Brown (14.0 PPR, TNF committee), and Jonah Coleman (11.8 PPR, 41% snaps) favors Saturday upside over Thursday risk.\n\n> **Key Takeaway:** Start Rashee Rice; pivot to Spann-Ford in TEP or if CeeDee Lamb is ruled out.\n\n## Quarterback Room Check\n*By Troy Calloway*\n\nIndoor turf, clean timing, and explosive perimeter separation keep Jameis Winston at the top of streaming/QB2 rankings versus Dallas.\n\n> **Key Takeaway:** Prioritize dome totals and healthy OL protection pockets.\n\n---\n*Produced automatically by the FantasyQuant × SentAIent Maya Sports Broadcast Network.*"
+      },
+      "mayaEcosystemHandoff": {
+        "appId": "fantasy",
+        "siteId": "sentaient_fantasyquant",
+        "studioUrl": "https://sentaient.com/autopilot/studio?app=fantasy&format=SPORTS_PUBLICATION&production=sched_2026_w17_week_summary_magazine&aspect=16%3A9",
+        "aspectRatio": "16:9",
+        "scenePresetId": "glass_debate_desk",
+        "title": "Week 17 Editorial Magazine Dispatch",
+        "shotList": [
+          {
+            "shotNumber": 1,
+            "timestamp": "0:00",
+            "durationSec": 12,
+            "speakerId": "graham_mercer",
+            "speakerName": "Graham Mercer",
+            "cameraFraming": "wide_desk",
+            "teleprompterLine": "In our Week 17 magazine cover story: three injured Tampa Bay defenders, one breakout Bengals backup, and a tight end stepping into 90% of Dallas’s snaps.",
+            "graphicOverlay": "Cover Dispatch"
+          },
+          {
+            "shotNumber": 2,
+            "timestamp": "0:32",
+            "durationSec": 12,
+            "speakerId": "troy_calloway",
+            "speakerName": "Troy Calloway",
+            "cameraFraming": "split_screen",
+            "teleprompterLine": "From the quarterback chair, Jameis Winston indoors against Dallas’s 31st-ranked defense gives Malik Nabers, Malachi Fields, and Isaiah Likely every clean vertical window they want.",
+            "graphicOverlay": "Winston 18.1 / 21.9"
+          },
+          {
+            "shotNumber": 3,
+            "timestamp": "1:04",
+            "durationSec": 12,
+            "speakerId": "marcus_sterling",
+            "speakerName": "Dr. Marcus Sterling",
+            "cameraFraming": "tight_closeup",
+            "teleprompterLine": "Tracking confirms Rashee Rice played 50 snaps (75%) last week and earned 9 targets — if Xavier Worthy sits Saturday, Rice’s target share hits league-winning density.",
+            "graphicOverlay": "Rice 75% Snaps"
+          },
+          {
+            "shotNumber": 4,
+            "timestamp": "1:36",
+            "durationSec": 12,
+            "speakerId": "elena_rostova",
+            "speakerName": "Elena Rostova",
+            "cameraFraming": "split_screen",
+            "teleprompterLine": "Bookmark this dispatch inside both Maya and FantasyQuant — the next automatic refresh fires on the next practice report or T-90m inactive lock.",
+            "graphicOverlay": "Auto-Synced"
+          }
+        ]
+      },
+      "visualSummary": {
+        "charts": [
+          {
+            "id": "sched_2026_w17_week_summary_magazine_chart_1",
+            "chartType": "bar",
+            "title": "FLEX Decision Comparison (PPR)",
+            "unit": "pts",
+            "data": [
+              {
+                "label": "Rashee Rice (KC)",
+                "value": 15.4,
+                "delta": "START #1"
+              },
+              {
+                "label": "Chase Brown (CIN)",
+                "value": 14,
+                "delta": "TNF Risk"
+              },
+              {
+                "label": "Brevyn Spann-Ford (DAL)",
+                "value": 11.8,
+                "delta": "15.7 if Lamb OUT"
+              },
+              {
+                "label": "Jonah Coleman (DEN)",
+                "value": 11.8,
+                "delta": "41% Snaps"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "sched_2026_w17_week_summary_magazine_table_1",
+            "title": "FLEX 7-Box Audit Matrix",
+            "headers": [
+              "Player",
+              "Kickoff",
+              "PPR",
+              "Key Signal"
+            ],
+            "rows": [
+              [
+                "Rashee Rice",
+                "Sat @ LAC",
+                "15.4 (17.2↑)",
+                "Worthy DNP Tue/Wed; 75% snaps"
+              ],
+              [
+                "Brevyn Spann-Ford",
+                "Sun vs NYG",
+                "11.8 (15.7↑)",
+                "90% TE snaps; O/U 53.5 dome"
+              ],
+              [
+                "Chase Brown",
+                "Thu vs BAL",
+                "14.0",
+                "Perine 166-yd W16; Risner OUT"
+              ],
+              [
+                "Jonah Coleman",
+                "Sun @ NE",
+                "11.8",
+                "Harvey out-snapped 48% to 41%"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "productionId": "sched_2026_w17_upcoming_studio_panel",
+      "category": "UPCOMING_ANALYTICS",
+      "categoryLabel": "Upcoming Game Analytics",
+      "format": "STUDIO_PANEL",
+      "title": "Week 17 Upcoming Analytics Debate Desk",
+      "subtitle": "4-seat clash: Former All-Pro vs Chief Quant vs Sharp Syndicate vs Anchor.",
+      "triggerMode": "daily_delta_refresh",
+      "generatedAtIso": "2026-12-31T15:29:50.906Z",
+      "estimatedDurationLabel": "3 min listen",
+      "cast": [
+        {
+          "id": "camille_hart",
+          "name": "Camille Hart",
+          "nickname": "Host",
+          "archetype": "studio_journalist",
+          "archetypeLabel": "Studio Anchor & Columnist",
+          "accentColor": "#38bdf8",
+          "badgeText": "STUDIO ANCHOR",
+          "mayaTtsVoice": "camille",
+          "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+          "wardrobePreset": "executive_tailored"
+        },
+        {
+          "id": "darius_knox",
+          "name": "Darius Knox",
+          "nickname": "Tank",
+          "archetype": "former_player",
+          "archetypeLabel": "Former Pro Player",
+          "accentColor": "#f97316",
+          "badgeText": "EX-ALL-PRO LB",
+          "mayaTtsVoice": "tank",
+          "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+          "wardrobePreset": "executive_tailored"
+        },
+        {
+          "id": "maya_vance",
+          "name": "Maya Vance",
+          "nickname": "Maya",
+          "archetype": "data_quant",
+          "archetypeLabel": "Data Analytics Expert",
+          "accentColor": "#06b6d4",
+          "badgeText": "CHIEF QUANT",
+          "mayaTtsVoice": "maya",
+          "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+          "wardrobePreset": "executive_tailored"
+        },
+        {
+          "id": "viktor_kaine",
+          "name": "Viktor Kaine",
+          "nickname": "Syndicate",
+          "archetype": "sharp_bettor",
+          "archetypeLabel": "Sharp Bettor & Props Trader",
+          "accentColor": "#a855f7",
+          "badgeText": "SHARP SYNDICATE",
+          "mayaTtsVoice": "viktor",
+          "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+          "wardrobePreset": "founder_minimal"
+        }
+      ],
+      "chapters": [
+        {
+          "title": "Cold Open",
+          "timestamp": "0:00"
+        },
+        {
+          "title": "Tank: Corum > Brown",
+          "timestamp": "0:32"
+        },
+        {
+          "title": "Maya: 16.2 vs 14.0 PPR",
+          "timestamp": "1:04"
+        },
+        {
+          "title": "Final Verdict",
+          "timestamp": "1:36"
+        }
+      ],
+      "turns": [
+        {
+          "turnId": "sched_turn_1_camille_hart",
+          "speakerId": "camille_hart",
+          "speakerName": "Camille Hart",
+          "nickname": "Host",
+          "archetype": "studio_journalist",
+          "cueType": "OPEN",
+          "stageDirection": "LED wall sweeps to Week 17 slate",
+          "text": "Thirty seconds on the clock! Week 17 Slate: 16 games synced · DAL vs NYG O/U 53.5 leads shootout spots. Tank, Maya, Viktor — give us your sharpest upcoming-game conviction.",
+          "voiceScript": "Thirty seconds on the clock! Week 17 Slate: 16 games synced · DAL vs NYG O/U 53.5 leads shootout spots. Tank, Maya, Viktor — give us your sharpest upcoming-game conviction.",
+          "highlightStat": "16 Games Live",
+          "accentColor": "#38bdf8",
+          "mayaTtsVoice": "camille",
+          "timestampLabel": "0:00"
+        },
+        {
+          "turnId": "sched_turn_2_darius_knox",
+          "speakerId": "darius_knox",
+          "speakerName": "Darius Knox",
+          "nickname": "Tank",
+          "archetype": "former_player",
+          "cueType": "COUNTERPOINT",
+          "stageDirection": "Leans forward at glass desk",
+          "text": "Blake Corum over Chase Brown is common sense! Tampa Bay is missing its entire defensive spine while Baltimore still has Roquan Smith and Nnamdi Madubuike waiting in the B-gap.",
+          "voiceScript": "Blake Corum over Chase Brown is common sense! Tampa Bay is missing its entire defensive spine while Baltimore still has Roquan Smith and Nnamdi Madubuike waiting in the B-gap.",
+          "highlightStat": "Corum > Brown",
+          "accentColor": "#f97316",
+          "mayaTtsVoice": "tank",
+          "timestampLabel": "0:32"
+        },
+        {
+          "turnId": "sched_turn_3_maya_vance",
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "nickname": "Maya",
+          "archetype": "data_quant",
+          "cueType": "ANALYSIS",
+          "stageDirection": "Swipes distribution model onto glass",
+          "text": "Numbers back you up, Tank: Corum projects 16.2 PPR vs Brown at 14.0. At QB, Jameis Winston leads our streaming pack at 18.1 standard 4pt and 21.9 6pt against DAL.",
+          "voiceScript": "Numbers back you up, Tank: Corum projects 16.2 PPR vs Brown at 14.0. At QB, Jameis Winston leads our streaming pack at 18.1 standard 4pt and 21.9 6pt against DAL.",
+          "highlightStat": "16.2 vs 14.0 PPR",
+          "accentColor": "#06b6d4",
+          "mayaTtsVoice": "maya",
+          "timestampLabel": "1:04"
+        },
+        {
+          "turnId": "sched_turn_4_viktor_kaine",
+          "speakerId": "viktor_kaine",
+          "speakerName": "Viktor Kaine",
+          "nickname": "Syndicate",
+          "archetype": "sharp_bettor",
+          "cueType": "VERDICT",
+          "stageDirection": "Smirks coolly over risk sheet",
+          "text": "The market is slow to price injury cascades on Wednesday. Grab Rashee Rice before Worthy’s official tag hits and avoid burning FLEX flexibility on Thursday night committees.",
+          "voiceScript": "The market is slow to price injury cascades on Wednesday. Grab Rashee Rice before Worthy’s official tag hits and avoid burning FLEX flexibility on Thursday night committees.",
+          "highlightStat": "+EV Discipline",
+          "accentColor": "#a855f7",
+          "mayaTtsVoice": "viktor",
+          "timestampLabel": "1:36"
+        }
+      ],
+      "publicationArticle": {
+        "masthead": "SENTAIENT × FANTASYQUANT DISPATCH",
+        "headline": "Week 17 Debate Desk: Where Tape, Quant Models & Sharps Agree",
+        "deck": "Three high-conviction upcoming matchup edges across RB, WR, QB, and FLEX.",
+        "byline": "Camille Hart · Darius Knox · Maya Vance · Viktor Kaine",
+        "publishedLabel": "Dec 31, 10:29 AM ET",
+        "readTimeLabel": "4 min read",
+        "lead": "When a former All-Pro linebacker, a stochastic modeler, and a syndicate trader all flag the same slate misalignment, pay attention.",
+        "sections": [
+          {
+            "heading": "Consensus Locks",
+            "authorByline": "Camille Hart",
+            "body": "Bijan Robinson (20.9), D’Andre Swift (18.8), and Blake Corum (16.2) anchor the RB board. Pat Bryant (18.7) and Parker Washington (17.6) lead the WR rankings.",
+            "keyTakeaway": "Fade stale defensive reputations and lean into healthy volume."
+          }
+        ],
+        "pullQuotes": [
+          {
+            "quote": "The public buys jersey names; the sharpest edges live in effective depth charts.",
+            "attribution": "Viktor Kaine"
+          }
+        ],
+        "markdownExport": "# Week 17 Debate Desk: Where Tape, Quant Models & Sharps Agree\n*Three high-conviction upcoming matchup edges across RB, WR, QB, and FLEX.*\n\n**Upcoming Game Analytics** · Week 17 · Updated Dec 31, 10:29 AM ET\n\nWhen a former All-Pro linebacker, a stochastic modeler, and a syndicate trader all flag the same slate misalignment, pay attention.\n\n## Consensus Locks\n*By Camille Hart*\n\nBijan Robinson (20.9), D’Andre Swift (18.8), and Blake Corum (16.2) anchor the RB board. Pat Bryant (18.7) and Parker Washington (17.6) lead the WR rankings.\n\n> **Key Takeaway:** Fade stale defensive reputations and lean into healthy volume.\n\n---\n*Produced automatically by the FantasyQuant × SentAIent Maya Sports Broadcast Network.*"
+      },
+      "mayaEcosystemHandoff": {
+        "appId": "fantasy",
+        "siteId": "sentaient_fantasyquant",
+        "studioUrl": "https://sentaient.com/autopilot/studio?app=fantasy&format=STUDIO_PANEL&production=sched_2026_w17_upcoming_studio_panel&aspect=16%3A9",
+        "aspectRatio": "16:9",
+        "scenePresetId": "glass_debate_desk",
+        "title": "Week 17 Upcoming Analytics Debate Desk",
+        "shotList": [
+          {
+            "shotNumber": 1,
+            "timestamp": "0:00",
+            "durationSec": 12,
+            "speakerId": "camille_hart",
+            "speakerName": "Camille Hart",
+            "cameraFraming": "wide_desk",
+            "teleprompterLine": "Thirty seconds on the clock! Week 17 Slate: 16 games synced · DAL vs NYG O/U 53.5 leads shootout spots. Tank, Maya, Viktor — give us your sharpest upcoming-game conviction.",
+            "graphicOverlay": "16 Games Live"
+          },
+          {
+            "shotNumber": 2,
+            "timestamp": "0:32",
+            "durationSec": 12,
+            "speakerId": "darius_knox",
+            "speakerName": "Darius Knox",
+            "cameraFraming": "split_screen",
+            "teleprompterLine": "Blake Corum over Chase Brown is common sense! Tampa Bay is missing its entire defensive spine while Baltimore still has Roquan Smith and Nnamdi Madubuike waiting in the B-gap.",
+            "graphicOverlay": "Corum > Brown"
+          },
+          {
+            "shotNumber": 3,
+            "timestamp": "1:04",
+            "durationSec": 12,
+            "speakerId": "maya_vance",
+            "speakerName": "Maya Vance",
+            "cameraFraming": "tight_closeup",
+            "teleprompterLine": "Numbers back you up, Tank: Corum projects 16.2 PPR vs Brown at 14.0. At QB, Jameis Winston leads our streaming pack at 18.1 standard 4pt and 21.9 6pt against DAL.",
+            "graphicOverlay": "16.2 vs 14.0 PPR"
+          },
+          {
+            "shotNumber": 4,
+            "timestamp": "1:36",
+            "durationSec": 12,
+            "speakerId": "viktor_kaine",
+            "speakerName": "Viktor Kaine",
+            "cameraFraming": "split_screen",
+            "teleprompterLine": "The market is slow to price injury cascades on Wednesday. Grab Rashee Rice before Worthy’s official tag hits and avoid burning FLEX flexibility on Thursday night committees.",
+            "graphicOverlay": "+EV Discipline"
+          }
+        ]
+      },
+      "visualSummary": {
+        "charts": [
+          {
+            "id": "sched_2026_w17_upcoming_studio_panel_chart_1",
+            "chartType": "bar",
+            "title": "Top Verified RB Matchup Board (PPR)",
+            "unit": "pts",
+            "data": [
+              {
+                "label": "Bijan Robinson",
+                "value": 20.9,
+                "delta": "vs NO #31"
+              },
+              {
+                "label": "D’Andre Swift",
+                "value": 18.8,
+                "delta": "Monangai OUT"
+              },
+              {
+                "label": "Blake Corum",
+                "value": 16.2,
+                "delta": "TB #23 Eff"
+              },
+              {
+                "label": "Chase Brown",
+                "value": 14,
+                "delta": "Committee"
+              },
+              {
+                "label": "Emmett Johnson",
+                "value": 13,
+                "delta": "vs LAC #32"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "sched_2026_w17_upcoming_studio_panel_table_1",
+            "title": "Upcoming Slate Headline Environments",
+            "headers": [
+              "Matchup",
+              "Vegas Anchor",
+              "Key Injury Edge"
+            ],
+            "rows": [
+              [
+                "NYG @ DAL",
+                "DAL -3.5 · O/U 53.5 (Dome)",
+                "Lamb Q; Spann-Ford 90% snaps"
+              ],
+              [
+                "KC @ LAC",
+                "KC -7.5 · O/U 43.5 (Dome)",
+                "Worthy DNP; Henley DNP"
+              ],
+              [
+                "LAR @ TB",
+                "Indoor/Positive Script",
+                "TB Vea/Trotter/Winfield IR"
+              ],
+              [
+                "BAL @ CIN",
+                "TNF Primetime",
+                "BAL 3x DB OUT; Risner OUT"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "productionId": "sched_2026_w17_upcoming_booth",
+      "category": "UPCOMING_ANALYTICS",
+      "categoryLabel": "Upcoming Game Analytics",
+      "format": "PLAY_BY_PLAY_BOOTH",
+      "title": "Week 17 Primetime Booth Preview",
+      "subtitle": "High-energy play-by-play booth with ex-QB color & live telemetry overlays.",
+      "triggerMode": "daily_delta_refresh",
+      "generatedAtIso": "2026-12-31T15:29:50.906Z",
+      "estimatedDurationLabel": "3 min listen",
+      "cast": [
+        {
+          "id": "vinnie_deluca",
+          "name": "Vinnie DeLuca",
+          "nickname": "Boom",
+          "archetype": "play_by_play",
+          "archetypeLabel": "Play-by-Play Announcer",
+          "accentColor": "#ef4444",
+          "badgeText": "PRIMETIME PBP",
+          "mayaTtsVoice": "vinnie",
+          "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+          "wardrobePreset": "creator_street"
+        },
+        {
+          "id": "troy_calloway",
+          "name": "Troy Calloway",
+          "nickname": "TC",
+          "archetype": "former_player",
+          "archetypeLabel": "Former Pro Player",
+          "accentColor": "#fb923c",
+          "badgeText": "EX-PRO BOWL QB",
+          "mayaTtsVoice": "troy",
+          "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+          "wardrobePreset": "founder_minimal"
+        },
+        {
+          "id": "marcus_sterling",
+          "name": "Dr. Marcus Sterling",
+          "nickname": "Stat Doc",
+          "archetype": "data_quant",
+          "archetypeLabel": "Data Analytics Expert",
+          "accentColor": "#10b981",
+          "badgeText": "TRENCH TELEMETRY",
+          "mayaTtsVoice": "atlas",
+          "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+          "wardrobePreset": "founder_minimal"
+        },
+        {
+          "id": "elena_rostova",
+          "name": "Elena Rostova",
+          "nickname": "Wire",
+          "archetype": "sideline_courtside",
+          "archetypeLabel": "Sideline & Courtside Insider",
+          "accentColor": "#f59e0b",
+          "badgeText": "SIDELINE INSIDER",
+          "mayaTtsVoice": "elena",
+          "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+          "wardrobePreset": "alpine_pro"
+        }
+      ],
+      "chapters": [
+        {
+          "title": "Cold Open",
+          "timestamp": "0:00"
+        },
+        {
+          "title": "TC: Pass Funnel",
+          "timestamp": "0:32"
+        },
+        {
+          "title": "Stat Doc: Bryant 18.7 PPR",
+          "timestamp": "1:04"
+        },
+        {
+          "title": "Final Verdict",
+          "timestamp": "1:36"
+        }
+      ],
+      "turns": [
+        {
+          "turnId": "sched_turn_1_vinnie_deluca",
+          "speakerId": "vinnie_deluca",
+          "speakerName": "Vinnie DeLuca",
+          "nickname": "Boom",
+          "archetype": "play_by_play",
+          "cueType": "OPEN",
+          "stageDirection": "Crowd swell fades under booth mic",
+          "text": "BUCKLE UP! It’s Week 17 championship football — starting tonight under the primetime lights with Baltimore and Cincinnati!",
+          "voiceScript": "BUCKLE UP! It’s Week 17 championship football — starting tonight under the primetime lights with Baltimore and Cincinnati!",
+          "highlightStat": "TNF Kickoff",
+          "accentColor": "#ef4444",
+          "mayaTtsVoice": "vinnie",
+          "timestampLabel": "0:00"
+        },
+        {
+          "turnId": "sched_turn_2_troy_calloway",
+          "speakerId": "troy_calloway",
+          "speakerName": "Troy Calloway",
+          "nickname": "TC",
+          "archetype": "former_player",
+          "cueType": "PLAY_CALL",
+          "stageDirection": "Draws route concept on screen",
+          "text": "Watch Joe Burrow exploit single-high coverage with Kyle Hamilton and Marlon Humphrey sidelined. Underneath checkdowns open immediately whenever Roquan Smith drops deep.",
+          "voiceScript": "Watch Joe Burrow exploit single-high coverage with Kyle Hamilton and Marlon Humphrey sidelined. Underneath checkdowns open immediately whenever Roquan Smith drops deep.",
+          "highlightStat": "Pass Funnel",
+          "accentColor": "#fb923c",
+          "mayaTtsVoice": "troy",
+          "timestampLabel": "0:32"
+        },
+        {
+          "turnId": "sched_turn_3_marcus_sterling",
+          "speakerId": "marcus_sterling",
+          "speakerName": "Dr. Marcus Sterling",
+          "nickname": "Stat Doc",
+          "archetype": "data_quant",
+          "cueType": "ANALYSIS",
+          "stageDirection": "Stats lower-third slides in",
+          "text": "Watch the trenches on Sunday too: Denver’s Pat Bryant draws a Patriots defense missing three linebackers at practice, keeping Bryant locked at 18.7 PPR.",
+          "voiceScript": "Watch the trenches on Sunday too: Denver’s Pat Bryant draws a Patriots defense missing three linebackers at practice, keeping Bryant locked at 18.7 PPR.",
+          "highlightStat": "Bryant 18.7 PPR",
+          "accentColor": "#10b981",
+          "mayaTtsVoice": "atlas",
+          "timestampLabel": "1:04"
+        },
+        {
+          "turnId": "sched_turn_4_elena_rostova",
+          "speakerId": "elena_rostova",
+          "speakerName": "Elena Rostova",
+          "nickname": "Wire",
+          "archetype": "sideline_courtside",
+          "cueType": "SIDELINE_TOSS",
+          "stageDirection": "Live IFB tunnel audio",
+          "text": "We’re monitoring every late scratch right here — as soon as the T-90m inactives publish, our booth updates automatically in both apps.",
+          "voiceScript": "We’re monitoring every late scratch right here — as soon as the T-90m inactives publish, our booth updates automatically in both apps.",
+          "highlightStat": "T-90m Armed",
+          "accentColor": "#f59e0b",
+          "mayaTtsVoice": "elena",
+          "timestampLabel": "1:36"
+        }
+      ],
+      "publicationArticle": {
+        "masthead": "SENTAIENT × FANTASYQUANT DISPATCH",
+        "headline": "Inside the Booth: How Week 17’s Marquee Matchups Will Play Out",
+        "deck": "Play-by-play game scripts paired with coverage disguises and trench metrics.",
+        "byline": "Vinnie DeLuca · Troy Calloway · Dr. Marcus Sterling · Elena Rostova",
+        "publishedLabel": "Dec 31, 10:29 AM ET",
+        "readTimeLabel": "4 min read",
+        "lead": "From Thursday night’s depleted Baltimore secondary to Saturday’s SoFi AFC West clash, tempo and injuries will decide every fourth quarter.",
+        "sections": [
+          {
+            "heading": "AFC North Primetime Script",
+            "authorByline": "Troy Calloway",
+            "body": "With Baltimore’s secondary missing three key starters while the Front-7 stays intact, expect Cincinnati to attack through the air rather than grind into Madubuike and Roquan Smith.",
+            "keyTakeaway": "Pass volume surges; rushing lane efficiency compresses."
+          }
+        ],
+        "pullQuotes": [
+          {
+            "quote": "OH MY GOODNESS, HE JUST FLIPPED THE SLATE ON ITS HEAD!",
+            "attribution": "Vinnie DeLuca"
+          }
+        ],
+        "markdownExport": "# Inside the Booth: How Week 17’s Marquee Matchups Will Play Out\n*Play-by-play game scripts paired with coverage disguises and trench metrics.*\n\n**Upcoming Game Analytics** · Week 17 · Updated Dec 31, 10:29 AM ET\n\nFrom Thursday night’s depleted Baltimore secondary to Saturday’s SoFi AFC West clash, tempo and injuries will decide every fourth quarter.\n\n## AFC North Primetime Script\n*By Troy Calloway*\n\nWith Baltimore’s secondary missing three key starters while the Front-7 stays intact, expect Cincinnati to attack through the air rather than grind into Madubuike and Roquan Smith.\n\n> **Key Takeaway:** Pass volume surges; rushing lane efficiency compresses.\n\n---\n*Produced automatically by the FantasyQuant × SentAIent Maya Sports Broadcast Network.*"
+      },
+      "mayaEcosystemHandoff": {
+        "appId": "fantasy",
+        "siteId": "sentaient_fantasyquant",
+        "studioUrl": "https://sentaient.com/autopilot/studio?app=fantasy&format=PLAY_BY_PLAY_BOOTH&production=sched_2026_w17_upcoming_booth&aspect=16%3A9",
+        "aspectRatio": "16:9",
+        "scenePresetId": "primetime_booth",
+        "title": "Week 17 Primetime Booth Preview",
+        "shotList": [
+          {
+            "shotNumber": 1,
+            "timestamp": "0:00",
+            "durationSec": 12,
+            "speakerId": "vinnie_deluca",
+            "speakerName": "Vinnie DeLuca",
+            "cameraFraming": "wide_desk",
+            "teleprompterLine": "BUCKLE UP! It’s Week 17 championship football — starting tonight under the primetime lights with Baltimore and Cincinnati!",
+            "graphicOverlay": "TNF Kickoff"
+          },
+          {
+            "shotNumber": 2,
+            "timestamp": "0:32",
+            "durationSec": 12,
+            "speakerId": "troy_calloway",
+            "speakerName": "Troy Calloway",
+            "cameraFraming": "split_screen",
+            "teleprompterLine": "Watch Joe Burrow exploit single-high coverage with Kyle Hamilton and Marlon Humphrey sidelined. Underneath checkdowns open immediately whenever Roquan Smith drops deep.",
+            "graphicOverlay": "Pass Funnel"
+          },
+          {
+            "shotNumber": 3,
+            "timestamp": "1:04",
+            "durationSec": 12,
+            "speakerId": "marcus_sterling",
+            "speakerName": "Dr. Marcus Sterling",
+            "cameraFraming": "tight_closeup",
+            "teleprompterLine": "Watch the trenches on Sunday too: Denver’s Pat Bryant draws a Patriots defense missing three linebackers at practice, keeping Bryant locked at 18.7 PPR.",
+            "graphicOverlay": "Bryant 18.7 PPR"
+          },
+          {
+            "shotNumber": 4,
+            "timestamp": "1:36",
+            "durationSec": 12,
+            "speakerId": "elena_rostova",
+            "speakerName": "Elena Rostova",
+            "cameraFraming": "split_screen",
+            "teleprompterLine": "We’re monitoring every late scratch right here — as soon as the T-90m inactives publish, our booth updates automatically in both apps.",
+            "graphicOverlay": "T-90m Armed"
+          }
+        ]
+      },
+      "visualSummary": {
+        "charts": [
+          {
+            "id": "sched_2026_w17_upcoming_booth_chart_1",
+            "chartType": "bar",
+            "title": "Headline WR Targets & PPR Upside",
+            "unit": "pts",
+            "data": [
+              {
+                "label": "Pat Bryant",
+                "value": 18.7,
+                "delta": "vs NE"
+              },
+              {
+                "label": "Parker Washington",
+                "value": 17.6,
+                "delta": "vs WAS"
+              },
+              {
+                "label": "Rashee Rice",
+                "value": 15.4,
+                "delta": "vs LAC"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "sched_2026_w17_upcoming_booth_table_1",
+            "title": "Booth Coverage Watchlist",
+            "headers": [
+              "Game",
+              "Key Storyline",
+              "Top Fantasy Beneficiary"
+            ],
+            "rows": [
+              [
+                "BAL @ CIN",
+                "BAL 3 DBs OUT",
+                "Burrow / Higgins / Roquan (IDP)"
+              ],
+              [
+                "KC @ LAC",
+                "Worthy shoulder DNP",
+                "Rashee Rice"
+              ],
+              [
+                "NYG @ DAL",
+                "53.5 dome total",
+                "Winston / Nabers / Spann-Ford"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "productionId": "sched_2026_w17_injury_wire_sideline",
+      "category": "REALTIME_INJURY_WIRE",
+      "categoryLabel": "Real-Time Injury Wire",
+      "format": "SIDELINE_COURTSIDE",
+      "title": "LIVE Injury & Lineup Wire (Week 17)",
+      "subtitle": "8 active injury, roster, line-move & snap-share alerts refreshed on ingest.",
+      "triggerMode": "daily_delta_refresh",
+      "generatedAtIso": "2026-12-31T15:29:50.906Z",
+      "estimatedDurationLabel": "3 min listen",
+      "cast": [
+        {
+          "id": "elena_rostova",
+          "name": "Elena Rostova",
+          "nickname": "Wire",
+          "archetype": "sideline_courtside",
+          "archetypeLabel": "Sideline & Courtside Insider",
+          "accentColor": "#f59e0b",
+          "badgeText": "SIDELINE INSIDER",
+          "mayaTtsVoice": "elena",
+          "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+          "wardrobePreset": "alpine_pro"
+        },
+        {
+          "id": "devon_reed",
+          "name": "Devon Reed",
+          "nickname": "Courtside",
+          "archetype": "sideline_courtside",
+          "archetypeLabel": "Sideline & Courtside Insider",
+          "accentColor": "#14b8a6",
+          "badgeText": "COURTSIDE LIVE",
+          "mayaTtsVoice": "devon",
+          "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+          "wardrobePreset": "creator_street"
+        },
+        {
+          "id": "sienna_vale",
+          "name": "Sienna Vale",
+          "nickname": "Props Queen",
+          "archetype": "sharp_bettor",
+          "archetypeLabel": "Sharp Bettor & Props Trader",
+          "accentColor": "#ec4899",
+          "badgeText": "PROPS TRADER",
+          "mayaTtsVoice": "sienna",
+          "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+          "wardrobePreset": "executive_tailored"
+        },
+        {
+          "id": "darius_knox",
+          "name": "Darius Knox",
+          "nickname": "Tank",
+          "archetype": "former_player",
+          "archetypeLabel": "Former Pro Player",
+          "accentColor": "#f97316",
+          "badgeText": "EX-ALL-PRO LB",
+          "mayaTtsVoice": "tank",
+          "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+          "wardrobePreset": "executive_tailored"
+        }
+      ],
+      "chapters": [
+        {
+          "title": "Cold Open",
+          "timestamp": "0:00"
+        },
+        {
+          "title": "Courtside: NYJ",
+          "timestamp": "0:32"
+        },
+        {
+          "title": "Props Queen: Props Edge",
+          "timestamp": "1:04"
+        },
+        {
+          "title": "Final Verdict",
+          "timestamp": "1:36"
+        }
+      ],
+      "turns": [
+        {
+          "turnId": "sched_turn_1_elena_rostova",
+          "speakerId": "elena_rostova",
+          "speakerName": "Elena Rostova",
+          "nickname": "Wire",
+          "archetype": "sideline_courtside",
+          "cueType": "SIDELINE_TOSS",
+          "stageDirection": "Live tunnel camera framing",
+          "text": "Breaking from the Week 17 sideline wire — PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts). Fantasy impact: Trims deep passing & FG accuracy; upgrades SF/PHI rushing volume & Under lean.",
+          "voiceScript": "Breaking from the Week 17 sideline wire — PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts). Fantasy impact: Trims deep passing & FG accuracy; upgrades SF/PHI rushing volume & Under lean.",
+          "highlightStat": "HIGH",
+          "accentColor": "#f59e0b",
+          "mayaTtsVoice": "elena",
+          "timestampLabel": "0:00"
+        },
+        {
+          "turnId": "sched_turn_2_devon_reed",
+          "speakerId": "devon_reed",
+          "speakerName": "Devon Reed",
+          "nickname": "Courtside",
+          "archetype": "sideline_courtside",
+          "cueType": "ANALYSIS",
+          "stageDirection": "Field-level wind & turf report",
+          "text": "Also tracking alert #2: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts). Both SoFi (KC-LAC) and AT&T (NYG-DAL) play indoors, keeping weather variance at zero for your weekend pivots.",
+          "voiceScript": "Also tracking alert #2: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts). Both SoFi (KC-LAC) and AT&T (NYG-DAL) play indoors, keeping weather variance at zero for your weekend pivots.",
+          "highlightStat": "NYJ",
+          "accentColor": "#14b8a6",
+          "mayaTtsVoice": "devon",
+          "timestampLabel": "0:32"
+        },
+        {
+          "turnId": "sched_turn_3_sienna_vale",
+          "speakerId": "sienna_vale",
+          "speakerName": "Sienna Vale",
+          "nickname": "Props Queen",
+          "archetype": "sharp_bettor",
+          "cueType": "COUNTERPOINT",
+          "stageDirection": "Props floor alert flashing",
+          "text": "Watch how quickly reception props adjust on Rashee Rice and Brevyn Spann-Ford once final Friday practice tags drop. Early movement always signals active confidence.",
+          "voiceScript": "Watch how quickly reception props adjust on Rashee Rice and Brevyn Spann-Ford once final Friday practice tags drop. Early movement always signals active confidence.",
+          "highlightStat": "Props Edge",
+          "accentColor": "#ec4899",
+          "mayaTtsVoice": "sienna",
+          "timestampLabel": "1:04"
+        },
+        {
+          "turnId": "sched_turn_4_darius_knox",
+          "speakerId": "darius_knox",
+          "speakerName": "Darius Knox",
+          "nickname": "Tank",
+          "archetype": "former_player",
+          "cueType": "VERDICT",
+          "stageDirection": "Clipboard check",
+          "text": "Protect your FLEX slot — never burn it on Thursday unless you have zero better Saturday or Sunday options.",
+          "voiceScript": "Protect your FLEX slot — never burn it on Thursday unless you have zero better Saturday or Sunday options.",
+          "highlightStat": "Hold FLEX",
+          "accentColor": "#f97316",
+          "mayaTtsVoice": "tank",
+          "timestampLabel": "1:36"
+        }
+      ],
+      "publicationArticle": {
+        "masthead": "SENTAIENT × FANTASYQUANT DISPATCH",
+        "headline": "Week 17 Real-Time Injury Wire: 8 Alerts Impacting Lineups",
+        "deck": "Auto-refreshed every daily delta ingest and T-90m / T-30m pre-kickoff window.",
+        "byline": "Elena Rostova · Devon Reed · Sienna Vale · Darius Knox",
+        "publishedLabel": "Dec 31, 10:29 AM ET",
+        "readTimeLabel": "4 min read",
+        "lead": "Every practice downgrade, IR move, and sudden line swing feeds directly into this live wire inside both FantasyQuant and SentAIent Maya.",
+        "sections": [
+          {
+            "heading": "[HIGH] SF — PHI @ SF Weather (Levi’s)",
+            "authorByline": "Elena Rostova",
+            "body": "PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts). Trims deep passing & FG accuracy; upgrades SF/PHI rushing volume & Under lean.",
+            "keyTakeaway": "Monitor SF official inactive report prior to kickoff."
+          },
+          {
+            "heading": "[HIGH] NYJ — MIN @ NYJ Weather (MetLife)",
+            "authorByline": "Elena Rostova",
+            "body": "MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts). Mild-to-moderate drag on deep boundary routes & long FGs at MetLife.",
+            "keyTakeaway": "Monitor NYJ official inactive report prior to kickoff."
+          },
+          {
+            "heading": "[CRITICAL] TB — Vita Vea / Josiah Trotter / Antoine Winfield Jr.",
+            "authorByline": "Elena Rostova",
+            "body": "TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23. Major lift for Blake Corum (16.2 PPR) and LAR positive script with Tristan Wirfs also on IR.",
+            "keyTakeaway": "Monitor TB official inactive report prior to kickoff."
+          },
+          {
+            "heading": "[CRITICAL] BAL — Kyle Hamilton / Marlon Humphrey / Chidobe Awuzie",
+            "authorByline": "Elena Rostova",
+            "body": "BAL secondary ruled OUT for TNF @ CIN — pass defense slides #14 → #28. Joe Burrow & Tee Higgins upgraded; CIN offensive pass-funnel stays high.",
+            "keyTakeaway": "Monitor BAL official inactive report prior to kickoff."
+          }
+        ],
+        "pullQuotes": [
+          {
+            "quote": "Keep one eye on Friday’s final tag before you lock a single slot.",
+            "attribution": "Elena Rostova"
+          }
+        ],
+        "markdownExport": "# Week 17 Real-Time Injury Wire: 8 Alerts Impacting Lineups\n*Auto-refreshed every daily delta ingest and T-90m / T-30m pre-kickoff window.*\n\n**Real-Time Injury Wire** · Week 17 · Updated Dec 31, 10:29 AM ET\n\nEvery practice downgrade, IR move, and sudden line swing feeds directly into this live wire inside both FantasyQuant and SentAIent Maya.\n\n## [HIGH] SF — PHI @ SF Weather (Levi’s)\n*By Elena Rostova*\n\nPHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts). Trims deep passing & FG accuracy; upgrades SF/PHI rushing volume & Under lean.\n\n> **Key Takeaway:** Monitor SF official inactive report prior to kickoff.\n\n## [HIGH] NYJ — MIN @ NYJ Weather (MetLife)\n*By Elena Rostova*\n\nMIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts). Mild-to-moderate drag on deep boundary routes & long FGs at MetLife.\n\n> **Key Takeaway:** Monitor NYJ official inactive report prior to kickoff.\n\n## [CRITICAL] TB — Vita Vea / Josiah Trotter / Antoine Winfield Jr.\n*By Elena Rostova*\n\nTB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23. Major lift for Blake Corum (16.2 PPR) and LAR positive script with Tristan Wirfs also on IR.\n\n> **Key Takeaway:** Monitor TB official inactive report prior to kickoff.\n\n## [CRITICAL] BAL — Kyle Hamilton / Marlon Humphrey / Chidobe Awuzie\n*By Elena Rostova*\n\nBAL secondary ruled OUT for TNF @ CIN — pass defense slides #14 → #28. Joe Burrow & Tee Higgins upgraded; CIN offensive pass-funnel stays high.\n\n> **Key Takeaway:** Monitor BAL official inactive report prior to kickoff.\n\n---\n*Produced automatically by the FantasyQuant × SentAIent Maya Sports Broadcast Network.*"
+      },
+      "mayaEcosystemHandoff": {
+        "appId": "fantasy",
+        "siteId": "sentaient_fantasyquant",
+        "studioUrl": "https://sentaient.com/autopilot/studio?app=fantasy&format=SIDELINE_COURTSIDE&production=sched_2026_w17_injury_wire_sideline&aspect=9%3A16",
+        "aspectRatio": "9:16",
+        "scenePresetId": "sideline_tunnel_live",
+        "title": "LIVE Injury & Lineup Wire (Week 17)",
+        "shotList": [
+          {
+            "shotNumber": 1,
+            "timestamp": "0:00",
+            "durationSec": 12,
+            "speakerId": "elena_rostova",
+            "speakerName": "Elena Rostova",
+            "cameraFraming": "wide_desk",
+            "teleprompterLine": "Breaking from the Week 17 sideline wire — PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts). Fantasy impact: Trims deep passing & FG accuracy; upgrades SF/PHI ",
+            "graphicOverlay": "HIGH"
+          },
+          {
+            "shotNumber": 2,
+            "timestamp": "0:32",
+            "durationSec": 12,
+            "speakerId": "devon_reed",
+            "speakerName": "Devon Reed",
+            "cameraFraming": "sideline_handheld",
+            "teleprompterLine": "Also tracking alert #2: MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts). Both SoFi (KC-LAC) and AT&T (NYG-DAL) play indoors, keeping weather variance at zero for your we",
+            "graphicOverlay": "NYJ"
+          },
+          {
+            "shotNumber": 3,
+            "timestamp": "1:04",
+            "durationSec": 12,
+            "speakerId": "sienna_vale",
+            "speakerName": "Sienna Vale",
+            "cameraFraming": "sideline_handheld",
+            "teleprompterLine": "Watch how quickly reception props adjust on Rashee Rice and Brevyn Spann-Ford once final Friday practice tags drop. Early movement always signals active confidence.",
+            "graphicOverlay": "Props Edge"
+          },
+          {
+            "shotNumber": 4,
+            "timestamp": "1:36",
+            "durationSec": 12,
+            "speakerId": "darius_knox",
+            "speakerName": "Darius Knox",
+            "cameraFraming": "sideline_handheld",
+            "teleprompterLine": "Protect your FLEX slot — never burn it on Thursday unless you have zero better Saturday or Sunday options.",
+            "graphicOverlay": "Hold FLEX"
+          }
+        ]
+      },
+      "visualSummary": {
+        "charts": [
+          {
+            "id": "sched_2026_w17_injury_wire_sideline_chart_1",
+            "chartType": "bar",
+            "title": "Active Alerts by Severity",
+            "unit": "pts",
+            "data": [
+              {
+                "label": "CRITICAL",
+                "value": 2,
+                "delta": "Act Now"
+              },
+              {
+                "label": "HIGH",
+                "value": 5,
+                "delta": "Pivot Watch"
+              },
+              {
+                "label": "MONITOR",
+                "value": 1,
+                "delta": "Track T-90m"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "sched_2026_w17_injury_wire_sideline_table_1",
+            "title": "Live Breaking Alert Ledger",
+            "headers": [
+              "Severity",
+              "Team",
+              "Headline"
+            ],
+            "rows": [
+              [
+                "HIGH",
+                "SF",
+                "PHI @ SF Storm Alert: 58°F, Rain (75%), 16 mph SSE wind (21 mph gusts)."
+              ],
+              [
+                "HIGH",
+                "NYJ",
+                "MIN @ NYJ Wind Alert: 39°F, 15 mph WNW wind (22 mph gusts)."
+              ],
+              [
+                "CRITICAL",
+                "TB",
+                "TB defensive spine hit by 3 starter IRs (Vea NT, Trotter LB, Winfield S) — run D #5 → #23."
+              ],
+              [
+                "CRITICAL",
+                "BAL",
+                "BAL secondary ruled OUT for TNF @ CIN — pass defense slides #14 → #28."
+              ],
+              [
+                "HIGH",
+                "CIN",
+                "Samaje Perine W16 166 yds / 2 TDs (72% snaps) triggers TNF committee split risk."
+              ],
+              [
+                "HIGH",
+                "KC",
+                "Xavier Worthy DNP Tue & Wed (left shoulder); Rashee Rice FP (knee/hamstring)."
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "productionId": "sched_2026_w17_clip_studio_reel",
+      "category": "REALTIME_INJURY_WIRE",
+      "categoryLabel": "Real-Time Injury Wire",
+      "format": "CLIP_STUDIO_HANDOFF",
+      "title": "60s Championship Wire Reel (Week 17)",
+      "subtitle": "Timecoded 9:16 video script ready to render in SentAIent Maya Clip Studio.",
+      "triggerMode": "daily_delta_refresh",
+      "generatedAtIso": "2026-12-31T15:29:50.906Z",
+      "estimatedDurationLabel": "60s vertical cut",
+      "cast": [
+        {
+          "id": "vinnie_deluca",
+          "name": "Vinnie DeLuca",
+          "nickname": "Boom",
+          "archetype": "play_by_play",
+          "archetypeLabel": "Play-by-Play Announcer",
+          "accentColor": "#ef4444",
+          "badgeText": "PRIMETIME PBP",
+          "mayaTtsVoice": "vinnie",
+          "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+          "wardrobePreset": "creator_street"
+        },
+        {
+          "id": "maya_vance",
+          "name": "Maya Vance",
+          "nickname": "Maya",
+          "archetype": "data_quant",
+          "archetypeLabel": "Data Analytics Expert",
+          "accentColor": "#06b6d4",
+          "badgeText": "CHIEF QUANT",
+          "mayaTtsVoice": "maya",
+          "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+          "wardrobePreset": "executive_tailored"
+        },
+        {
+          "id": "sienna_vale",
+          "name": "Sienna Vale",
+          "nickname": "Props Queen",
+          "archetype": "sharp_bettor",
+          "archetypeLabel": "Sharp Bettor & Props Trader",
+          "accentColor": "#ec4899",
+          "badgeText": "PROPS TRADER",
+          "mayaTtsVoice": "sienna",
+          "sentaientAvatarPreset": "/avatars/vrm1-sample.vrm",
+          "wardrobePreset": "executive_tailored"
+        },
+        {
+          "id": "devon_reed",
+          "name": "Devon Reed",
+          "nickname": "Courtside",
+          "archetype": "sideline_courtside",
+          "archetypeLabel": "Sideline & Courtside Insider",
+          "accentColor": "#14b8a6",
+          "badgeText": "COURTSIDE LIVE",
+          "mayaTtsVoice": "devon",
+          "sentaientAvatarPreset": "/avatars/enterprise/business-male-04.glb",
+          "wardrobePreset": "creator_street"
+        }
+      ],
+      "chapters": [
+        {
+          "title": "Cold Open",
+          "timestamp": "0:00"
+        },
+        {
+          "title": "Maya: CORUM 16.2",
+          "timestamp": "0:32"
+        },
+        {
+          "title": "Props Queen: RICE 17.2↑",
+          "timestamp": "1:04"
+        },
+        {
+          "title": "Final Verdict",
+          "timestamp": "1:36"
+        }
+      ],
+      "turns": [
+        {
+          "turnId": "sched_turn_1_vinnie_deluca",
+          "speakerId": "vinnie_deluca",
+          "speakerName": "Vinnie DeLuca",
+          "nickname": "Boom",
+          "archetype": "play_by_play",
+          "cueType": "OPEN",
+          "stageDirection": "0–15s hook · punch-in zoom",
+          "text": "STOP setting your Week 17 FLEX before you hear these 3 injury bombshells!",
+          "voiceScript": "STOP setting your Week 17 FLEX before you hear these 3 injury bombshells!",
+          "highlightStat": "HOOK · 0:00",
+          "accentColor": "#ef4444",
+          "mayaTtsVoice": "vinnie",
+          "timestampLabel": "0:00"
+        },
+        {
+          "turnId": "sched_turn_2_maya_vance",
+          "speakerId": "maya_vance",
+          "speakerName": "Maya Vance",
+          "nickname": "Maya",
+          "archetype": "data_quant",
+          "cueType": "ANALYSIS",
+          "stageDirection": "15–30s overlay · stat card pop",
+          "text": "Number 1: TB lost Vea, Trotter, and Winfield to IR — Blake Corum shoots up to 16.2 PPR!",
+          "voiceScript": "Number 1: TB lost Vea, Trotter, and Winfield to IR — Blake Corum shoots up to 16.2 PPR!",
+          "highlightStat": "CORUM 16.2",
+          "accentColor": "#06b6d4",
+          "mayaTtsVoice": "maya",
+          "timestampLabel": "0:32"
+        },
+        {
+          "turnId": "sched_turn_3_sienna_vale",
+          "speakerId": "sienna_vale",
+          "speakerName": "Sienna Vale",
+          "nickname": "Props Queen",
+          "archetype": "sharp_bettor",
+          "cueType": "ANALYSIS",
+          "stageDirection": "30–45s split screen · prop ticker",
+          "text": "Number 2: Worthy DNP back-to-back days puts Rashee Rice in line for 17.2 PPR ceiling Saturday!",
+          "voiceScript": "Number 2: Worthy DNP back-to-back days puts Rashee Rice in line for 17.2 PPR ceiling Saturday!",
+          "highlightStat": "RICE 17.2↑",
+          "accentColor": "#ec4899",
+          "mayaTtsVoice": "sienna",
+          "timestampLabel": "1:04"
+        },
+        {
+          "turnId": "sched_turn_4_devon_reed",
+          "speakerId": "devon_reed",
+          "speakerName": "Devon Reed",
+          "nickname": "Courtside",
+          "archetype": "sideline_courtside",
+          "cueType": "VERDICT",
+          "stageDirection": "45–60s CTA card",
+          "text": "Number 3: CeeDee Lamb in protocol opens a 90% snap ceiling for Brevyn Spann-Ford inside a 53.5 total. Open Maya or FantasyQuant for live T-30m updates!",
+          "voiceScript": "Number 3: CeeDee Lamb in protocol opens a 90% snap ceiling for Brevyn Spann-Ford inside a 53.5 total. Open Maya or FantasyQuant for live T-30m updates!",
+          "highlightStat": "CTA · 0:45",
+          "accentColor": "#14b8a6",
+          "mayaTtsVoice": "devon",
+          "timestampLabel": "1:36"
+        }
+      ],
+      "publicationArticle": {
+        "masthead": "SENTAIENT × FANTASYQUANT DISPATCH",
+        "headline": "60s Social Reel Script: 3 Week 17 Lineup Bombshells",
+        "deck": "Auto-synced shot list and teleprompter cues for SentAIent Maya Clip Studio.",
+        "byline": "Vinnie DeLuca · Maya Vance · Sienna Vale · Devon Reed",
+        "publishedLabel": "Dec 31, 10:29 AM ET",
+        "readTimeLabel": "4 min read",
+        "lead": "Ready-to-publish vertical short summarizing the highest-leverage breaking news on the slate.",
+        "sections": [
+          {
+            "heading": "Render Notes",
+            "authorByline": "SentAIent Maya Director",
+            "body": "Use 9:16 framing, rapid cut pacing every 12–15 seconds, and overlaid FantasyQuant PPR badge graphics.",
+            "keyTakeaway": "Launch straight into Maya Clip Studio from either app."
+          }
+        ],
+        "pullQuotes": [
+          {
+            "quote": "Backup breakouts create the softest edges on the board.",
+            "attribution": "Sienna Vale"
+          }
+        ],
+        "markdownExport": "# 60s Social Reel Script: 3 Week 17 Lineup Bombshells\n*Auto-synced shot list and teleprompter cues for SentAIent Maya Clip Studio.*\n\n**Real-Time Injury Wire** · Week 17 · Updated Dec 31, 10:29 AM ET\n\nReady-to-publish vertical short summarizing the highest-leverage breaking news on the slate.\n\n## Render Notes\n*By SentAIent Maya Director*\n\nUse 9:16 framing, rapid cut pacing every 12–15 seconds, and overlaid FantasyQuant PPR badge graphics.\n\n> **Key Takeaway:** Launch straight into Maya Clip Studio from either app.\n\n---\n*Produced automatically by the FantasyQuant × SentAIent Maya Sports Broadcast Network.*"
+      },
+      "mayaEcosystemHandoff": {
+        "appId": "fantasy",
+        "siteId": "sentaient_fantasyquant",
+        "studioUrl": "https://sentaient.com/autopilot/studio?app=fantasy&format=CLIP_STUDIO_HANDOFF&production=sched_2026_w17_clip_studio_reel&aspect=9%3A16",
+        "aspectRatio": "9:16",
+        "scenePresetId": "glass_debate_desk",
+        "title": "60s Championship Wire Reel (Week 17)",
+        "shotList": [
+          {
+            "shotNumber": 1,
+            "timestamp": "0:00",
+            "durationSec": 12,
+            "speakerId": "vinnie_deluca",
+            "speakerName": "Vinnie DeLuca",
+            "cameraFraming": "wide_desk",
+            "teleprompterLine": "STOP setting your Week 17 FLEX before you hear these 3 injury bombshells!",
+            "graphicOverlay": "HOOK · 0:00"
+          },
+          {
+            "shotNumber": 2,
+            "timestamp": "0:32",
+            "durationSec": 12,
+            "speakerId": "maya_vance",
+            "speakerName": "Maya Vance",
+            "cameraFraming": "split_screen",
+            "teleprompterLine": "Number 1: TB lost Vea, Trotter, and Winfield to IR — Blake Corum shoots up to 16.2 PPR!",
+            "graphicOverlay": "CORUM 16.2"
+          },
+          {
+            "shotNumber": 3,
+            "timestamp": "1:04",
+            "durationSec": 12,
+            "speakerId": "sienna_vale",
+            "speakerName": "Sienna Vale",
+            "cameraFraming": "tight_closeup",
+            "teleprompterLine": "Number 2: Worthy DNP back-to-back days puts Rashee Rice in line for 17.2 PPR ceiling Saturday!",
+            "graphicOverlay": "RICE 17.2↑"
+          },
+          {
+            "shotNumber": 4,
+            "timestamp": "1:36",
+            "durationSec": 12,
+            "speakerId": "devon_reed",
+            "speakerName": "Devon Reed",
+            "cameraFraming": "split_screen",
+            "teleprompterLine": "Number 3: CeeDee Lamb in protocol opens a 90% snap ceiling for Brevyn Spann-Ford inside a 53.5 total. Open Maya or FantasyQuant for live T-30m updates!",
+            "graphicOverlay": "CTA · 0:45"
+          }
+        ]
+      },
+      "visualSummary": {
+        "charts": [
+          {
+            "id": "sched_2026_w17_clip_studio_reel_chart_1",
+            "chartType": "bar",
+            "title": "Reel Highlight Upside (PPR)",
+            "unit": "pts",
+            "data": [
+              {
+                "label": "Rashee Rice (↑)",
+                "value": 17.2,
+                "delta": "If Worthy OUT"
+              },
+              {
+                "label": "Blake Corum",
+                "value": 16.2,
+                "delta": "TB Spine IR"
+              },
+              {
+                "label": "Spann-Ford (↑)",
+                "value": 15.7,
+                "delta": "If Lamb OUT"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "sched_2026_w17_clip_studio_reel_table_1",
+            "title": "Shot-by-Shot Cue Sheet",
+            "headers": [
+              "Shot",
+              "Time",
+              "Speaker",
+              "Overlay"
+            ],
+            "rows": [
+              [
+                "1",
+                "0:00",
+                "Vinnie DeLuca",
+                "HOOK · 3 Bombshells"
+              ],
+              [
+                "2",
+                "0:15",
+                "Maya Vance",
+                "Corum 16.2 PPR"
+              ],
+              [
+                "3",
+                "0:30",
+                "Sienna Vale",
+                "Rice 17.2↑ PPR"
+              ],
+              [
+                "4",
+                "0:45",
+                "Devon Reed",
+                "Spann-Ford 90% Snaps"
+              ]
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

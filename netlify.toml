@@ -338,6 +338,36 @@
   force = true
 
 [[redirects]]
+  from = "/api/maya-habits-cron"
+  to = "/.netlify/functions/maya-habits-cron"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/maya-oauth"
+  to = "/.netlify/functions/maya-oauth"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/maya-inbound"
+  to = "/.netlify/functions/maya-inbound"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/maya-worlds"
+  to = "/.netlify/functions/maya-worlds"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/maya-worlds-architect"
+  to = "/.netlify/functions/maya-worlds-architect"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/social-publish"
   to = "/.netlify/functions/social-publish"
   status = 200
@@ -470,7 +500,7 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
   external_node_modules = ["livekit-server-sdk", "crawlee"]
-  included_files = ["matrix/server/stripe-catalog.json"]
+  included_files = ["matrix/server/stripe-catalog.json", "fantasy-quant/data/maya-sports-broadcast-feed.json"]
 
 [functions."alert-monitor-scheduled"]
   schedule = "*/5 * * * *"
@@ -481,6 +511,12 @@
 
 [functions."autopilot-scheduler-cron"]
   schedule = "*/30 * * * *"
+
+[functions."fantasy-quant-weekly-cron"]
+  schedule = "*/30 * * * *"
+
+[functions."maya-habits-cron"]
+  schedule = "*/15 * * * *"
 
 [[edge_functions]]
   path = "/embed/*"

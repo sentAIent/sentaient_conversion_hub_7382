@@ -252,7 +252,7 @@ export default function MayaHabitsModal({
                 <h2 className="text-sm font-bold flex items-center gap-2">
                   <span>Maya Habits</span>
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-400/35">
-                    Muse Scheduler
+                    Flow Scheduler
                   </span>
                 </h2>
                 <p className="text-[11px] text-slate-400 truncate">
@@ -300,7 +300,7 @@ export default function MayaHabitsModal({
             {[
               { id: "list", label: `My Habits (${habits.length})` },
               { id: "create", label: editingHabitId ? "Edit Habit" : "+ Create" },
-              { id: "templates", label: "Muse Templates (16)" },
+              { id: "templates", label: "Flow Templates (16)" },
               { id: "log", label: `Activity Log (${runHistory.length})` },
             ].map((t) => (
               <button
@@ -340,11 +340,11 @@ export default function MayaHabitsModal({
                   <div className="text-3xl">✨</div>
                   <div className="text-sm font-bold">No scheduled habits yet</div>
                   <p className="text-xs text-slate-400 max-w-md mx-auto">
-                    Add a Muse template or describe any hourly, daily, weekly, monthly, or annual routine in plain English.
+                    Add a Flow template or describe any hourly, daily, weekly, monthly, or annual routine in plain English.
                   </p>
                   <div className="flex justify-center gap-2 pt-1">
                     <button type="button" onClick={() => setActiveTab("templates")} className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-500 text-white text-xs font-bold cursor-pointer">
-                      Browse Muse Templates
+                      Browse Flow Templates
                     </button>
                     <button type="button" onClick={() => setActiveTab("create")} className="px-4 py-2 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold cursor-pointer">
                       + Create Custom

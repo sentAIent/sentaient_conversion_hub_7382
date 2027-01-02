@@ -272,7 +272,7 @@ export default function MayaHabitsPanel({
               <div className="text-xs font-bold leading-tight truncate flex items-center gap-1.5">
                 <span>Maya Habits</span>
                 <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-400/30">
-                  Muse
+                  Flow
                 </span>
               </div>
               <p className={`text-[10px] truncate ${mutedCls}`}>
@@ -353,7 +353,7 @@ export default function MayaHabitsPanel({
           {[
             { id: 'list', label: `My Habits (${habits.length})` },
             { id: 'create', label: editingHabitId ? 'Edit Habit' : '+ Create' },
-            { id: 'templates', label: 'Muse Templates' },
+            { id: 'templates', label: 'Flow Templates' },
             { id: 'log', label: `Log (${runHistory.length})` },
           ].map((tab) => (
             <button
@@ -394,7 +394,7 @@ export default function MayaHabitsPanel({
             {habits.length === 0 ? (
               <div className={`rounded-2xl border p-4 text-center space-y-2.5 ${cardCls}`}>
                 <div className="text-2xl">✨</div>
-                <div className="text-xs font-bold">Turn Maya into a proactive Muse</div>
+                <div className="text-xs font-bold">Turn Maya into a proactive Flow partner</div>
                 <p className={`text-[11px] leading-relaxed ${mutedCls}`}>
                   Schedule hourly focus resets, weekday executive pulses, daily Autopilot scripts, monthly closes, or annual vision check-ins.
                 </p>
@@ -550,7 +550,7 @@ export default function MayaHabitsPanel({
 
         {activeTab === 'create' && (
           <form onSubmit={handleSaveDraft} className="space-y-3">
-            {/* Natural Language Muse Input */}
+            {/* Natural Language Flow Input */}
             <div className="rounded-xl border border-violet-400/35 bg-violet-500/10 p-2.5 space-y-1.5">
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-violet-200">
                 <Wand2 className="w-3.5 h-3.5" />

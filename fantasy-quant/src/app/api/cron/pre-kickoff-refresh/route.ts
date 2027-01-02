@@ -14,6 +14,8 @@ import {
   runWeeklyAutopilotCycle,
 } from '@/lib/quant/quantLedgerStore';
 import { resolveCurrentNflWeek } from '@/lib/quant/autonomousWeeklyEngine';
+import { getFootballAnalyticsPayload } from '@/lib/quant/footballAnalyticsEngine';
+import { refreshScheduledMayaBroadcastFeed } from '@/lib/maya/scheduledBroadcastFeedStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -178,6 +180,28 @@ export async function GET(request: Request) {
     console.warn('Pre-kickoff refresh Supabase persistence skipped:', err);
   }
 
+  let broadcastFeedSummary = null;
+  try {
+    const liveInjuries = verificationReport.games.flatMap((g) =>
+      g.injuryReports.slice(0, 2).map((inj) => ({
+        team: inj.team,
+        playerName: inj.playerName,
+        status: inj.status,
+        note: `${inj.injury} · ${inj.practiceLog}${inj.reserveReplacement ? ` (Next: ${inj.reserveReplacement})` : ''}`,
+      }))
+    );
+    const refreshedFeed = await refreshScheduledMayaBroadcastFeed({
+      triggerMode: 'pre_kickoff_refresh',
+      store,
+      analytics: getFootballAnalyticsPayload(),
+      liveInjuries,
+      persistToSupabase: true,
+    });
+    broadcastFeedSummary = refreshedFeed.summary;
+  } catch (err) {
+    console.warn('Pre-kickoff Maya broadcast refresh skipped:', err);
+  }
+
   return NextResponse.json({
     ok: true,
     status: 'refreshed',
@@ -195,6 +219,7 @@ export async function GET(request: Request) {
     persistedBets,
     persistedFantasy,
     persistedVerifications,
+    broadcastFeedSummary,
     timestamp: logEntry.executedAtIso,
   });
 }

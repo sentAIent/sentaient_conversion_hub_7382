@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ELEVATE — Extreme Freeride × Mountain Anarchy</title>
+  <meta name="theme-color" content="#071529" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Elevate 3D Alpine Viewport"></canvas>
+
+  <!-- Subtle cinematic letterbox bars during big air / stomp / WASTED -->
+  <div id="letterbox-top" class="letterbox"></div>
+  <div id="letterbox-bottom" class="letterbox"></div>
+
+  <!-- Vignette flash for impacts, stomps, and damage -->
+  <div id="screen-flash"></div>
+
+  <!-- Top Broadcast Bar -->
+  <header id="top-bar">
+    <div id="brand-chip">
+      <span class="brand-dot"></span>
+      <span class="brand-name">ELEVATE</span>
+      <span class="brand-sub" id="zone-label">CHUGACH MASSIF · ALASKA</span>
+    </div>
+
+    <div id="top-controls">
+      <button id="btn-zone" class="pill-btn" title="Switch Mountain Zone [Z]">🏔️ <span id="zone-btn-label">CHUGACH [Z]</span></button>
+      <button id="btn-event" class="pill-btn" title="Cycle Extreme Events [N]">🏁 <span id="event-btn-label">EVENT [N]</span></button>
+      <button id="btn-sky" class="pill-btn" title="Cycle Cinema Lighting [L]">🎬 <span id="sky-label">GOLDEN [L]</span></button>
+      <button id="btn-equip" class="pill-btn" title="Switch Equipment: Snowboard / Snowbike [V]">🏂 <span id="equip-label">BOARD [V]</span></button>
+      <button id="btn-lift" class="pill-btn" title="Board / Switch Ski Lift, Gondola, Tram, T-Bar [H]">🚡 <span id="lift-btn-label">LIFT [H]</span></button>
+      <button id="btn-replay" class="pill-btn" title="Instant 360° Replay [P]">🎞️ REPLAY</button>
+      <button id="btn-photo" class="pill-btn" title="Extreme Photo Mode [O]">📷 PHOTO</button>
+      <button id="btn-shop" class="pill-btn" title="Drip & Quiver Shop [K]">🛍️ SHOP</button>
+      <button id="btn-ranks" class="pill-btn" title="Leaderboards & Ghost [Y]">🏆 RANKS</button>
+      <button id="btn-unstrap" class="pill-btn pill-anarchy" title="Unstrap & Fight [F]">🥊 <span id="unstrap-label">UNSTRAP [F]</span></button>
+      <button id="btn-cam" class="pill-btn pill-icon" title="Switch Camera [C]">🎥</button>
+      <button id="btn-music" class="pill-btn pill-icon" title="Toggle Soundtrack [U]">🎵</button>
+      <button id="btn-reset" class="pill-btn pill-icon" title="Heli-Drop to Summit [R]">🚁</button>
+    </div>
+  </header>
+
+  <!-- Extreme Timed Event HUD Pill -->
+  <div id="event-hud" class="hidden">
+    <span id="event-mode-lbl">EXTREME RUN</span>
+    <span class="ev-sep">·</span>
+    <span id="event-timer">01:15</span>
+    <span class="ev-sep">·</span>
+    <span id="event-progress">GATES 0/6</span>
+    <span class="ev-sep">·</span>
+    <span id="event-score">0 PTS</span>
+  </div>
+
+  <!-- Dynamic Avalanche Escape Warning HUD -->
+  <div id="avalanche-hud" class="hidden">
+    <span>🏔️ AVALANCHE ESCAPE</span>
+    <span class="ev-sep">·</span>
+    <span id="av-margin">WALL 70m BEHIND</span>
+    <span class="ev-sep">·</span>
+    <span id="av-buried">BURIED 0</span>
+  </div>
+
+  <!-- 5★ Ski Patrol Chief Boss Health Bar -->
+  <div id="boss-bar" class="hidden">
+    <div class="boss-head"><span>🚨 SKI PATROL CHIEF</span><span id="boss-hp-text">420 / 420</span></div>
+    <div class="boss-track"><div id="boss-fill"></div></div>
+  </div>
+
+  <!-- Top-Right GTA Wanted Stars & Anarchy Heat -->
+  <aside id="wanted-panel" class="hidden">
+    <div id="stars-row" aria-label="Wanted Level">
+      <span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span>
+    </div>
+    <div id="heat-tier">CHILL APRÈS</div>
+    <div id="wanted-stats">
+      <span id="anarchy-score-val">0</span> <span class="muted">ANARCHY</span>
+      <span id="ko-streak-badge" class="hidden">KO ×0</span>
+    </div>
+  </aside>
+
+  <!-- Center Trick / Stomp / Combat Callout -->
+  <div id="center-callout" class="hidden">
+    <div id="callout-kicker"></div>
+    <div id="callout-title"></div>
+    <div id="callout-sub"></div>
+  </div>
+
+  <!-- Ollie Charge Arc -->
+  <div id="pop-meter-wrap" class="hidden">
+    <div id="pop-meter-fill"></div>
+    <span>POP</span>
+  </div>
+
+  <!-- Left Brawl Feed (shown during Mountain Anarchy) -->
+  <div id="brawl-feed"></div>
+
+  <!-- Bottom-Left Minimal Shred Telemetry -->
+  <section id="shred-hud">
+    <div class="stat-block">
+      <span class="stat-num" id="hud-speed">0</span>
+      <span class="stat-unit">KM/H</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-block">
+      <span class="stat-num" id="hud-score">0</span>
+      <span class="stat-unit">SCORE</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-block">
+      <span class="stat-num" id="hud-mult">x1.0</span>
+      <span class="stat-unit">FLOW</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-block">
+      <span class="stat-num" id="hud-ko">0</span>
+      <span class="stat-unit">KO</span>
+    </div>
+  </section>
+
+  <!-- Bottom-Right Compact Keybind Legend / Quality Badge -->
+  <aside id="controls-chip">
+    <div id="controls-ride">
+      <span><kbd>WASD</kbd> Carve</span>
+      <span><kbd>SPACE</kbd> Pop</span>
+      <span><kbd>SHIFT</kbd> Grab/Butter</span>
+      <span><kbd>G</kbd> Stance</span>
+      <span><kbd>Z</kbd> Zone</span>
+      <span><kbd>H</kbd> Lift</span>
+      <span><kbd>E</kbd> Board/Hijack</span>
+      <span><kbd>N</kbd> Event</span>
+      <span><kbd>P</kbd> Replay</span>
+      <span><kbd>O</kbd> Photo</span>
+      <span><kbd>K</kbd> Shop</span>
+      <span><kbd>Y</kbd> Ranks</span>
+      <span><kbd>U</kbd> Music</span>
+      <span><kbd>F</kbd> Unstrap</span>
+    </div>
+    <div id="controls-fight" class="hidden">
+      <span><kbd>WASD</kbd> Move</span>
+      <span><kbd>LMB</kbd> Combo</span>
+      <span><kbd>SHIFT+W</kbd> Spear/Dropkick</span>
+      <span><kbd>T</kbd> Throw Prop</span>
+      <span><kbd>SPACE</kbd> Dodge</span>
+      <span><kbd>X</kbd> Grab/Throw</span>
+      <span><kbd>Q</kbd> Counter</span>
+      <span><kbd>B</kbd> Finisher</span>
+      <span><kbd>F</kbd> Strap In</span>
+    </div>
+    <div id="perf-badge">FPS -- · <span id="quality-tier">HIGH</span></div>
+  </aside>
+
+  <!-- GTA Mountain Anarchy Bottom-Center Combat Bar -->
+  <section id="anarchy-hud" class="hidden">
+    <div class="meter-row">
+      <div class="meter-box">
+        <div class="meter-head"><span>HP</span><span id="hp-text">100</span></div>
+        <div class="meter-track"><div id="hp-fill" class="meter-fill hp-fill"></div></div>
+      </div>
+      <div class="meter-box">
+        <div class="meter-head"><span>STAM</span><span id="stam-text">100</span></div>
+        <div class="meter-track"><div id="stam-fill" class="meter-fill stam-fill"></div></div>
+      </div>
+      <div class="meter-box">
+        <div class="meter-head"><span>RAGE</span><span id="rage-text">0</span></div>
+        <div class="meter-track"><div id="rage-fill" class="meter-fill rage-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="weapon-row">
+      <button class="weapon-btn active" data-weapon="FISTS">🥊 FISTS <kbd>1</kbd></button>
+      <button class="weapon-btn" data-weapon="SNOWBOARD">🏂 BOARD <kbd>2</kbd></button>
+      <button class="weapon-btn" data-weapon="SKI_POLE">⛷️ POLE <kbd>3</kbd></button>
+    </div>
+
+    <div class="action-row">
+      <button id="btn-punch" class="combat-btn btn-punch">PUNCH</button>
+      <button id="btn-smash" class="combat-btn btn-smash">SMASH</button>
+      <button id="btn-grapple" class="combat-btn btn-grapple">GRAB [X]</button>
+      <button id="btn-dodge" class="combat-btn btn-dodge">DODGE</button>
+      <button id="btn-block" class="combat-btn btn-block">COUNTER [Q]</button>
+      <button id="btn-finisher" class="combat-btn btn-finisher">⚡ FINISHER [B]</button>
+    </div>
+  </section>
+
+  <!-- Instant Extreme 360° Slow-Mo Replay Bar -->
+  <div id="replay-bar" class="hidden">
+    <button id="replay-play" class="replay-btn">⏸</button>
+    <div class="replay-speeds">
+      <button class="replay-spd" data-spd="0.25">0.25×</button>
+      <button class="replay-spd active" data-spd="0.5">0.5×</button>
+      <button class="replay-spd" data-spd="1">1×</button>
+    </div>
+    <input id="replay-scrubber" type="range" min="0" max="100" value="100" aria-label="Replay Scrubber" />
+    <span class="replay-hint">Drag 360°</span>
+    <button id="replay-exit" class="replay-btn replay-exit-btn">EXIT [P]</button>
+  </div>
+
+  <!-- Drip & Quiver Shop Modal -->
+  <div id="shop-modal" class="hidden" role="dialog" aria-label="Drip and Quiver Shop">
+    <div class="shop-backdrop" id="shop-backdrop"></div>
+    <div class="shop-card">
+      <div class="shop-header">
+        <div>
+          <div class="shop-kicker">ELEVATE PRO STORE</div>
+          <h2 class="shop-title">DRIP &amp; QUIVER SHOP</h2>
+        </div>
+        <div class="shop-right">
+          <div class="shop-bank-chip"><span class="shop-bank-lbl">PTS</span> <strong id="shop-bank">1,000</strong></div>
+          <button id="shop-close" class="pill-btn">✕ CLOSE [K]</button>
+        </div>
+      </div>
+      <div class="shop-tabs">
+        <button class="shop-tab active" data-shop-tab="kits">KITS</button>
+        <button class="shop-tab" data-shop-tab="goggles">GOGGLES</button>
+        <button class="shop-tab" data-shop-tab="decks">DECKS</button>
+        <button class="shop-tab" data-shop-tab="bikes">SNOWBIKE</button>
+      </div>
+      <div id="shop-grid" class="shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- Interactive Alpine Lift HUD (shown while riding Chairlift, Gondola, Tram, or T-Bar) -->
+  <div id="lift-hud" class="hidden">
+    <div class="lift-info">
+      <div id="lift-name">QUAD CHAIRLIFT</div>
+      <div id="lift-stats">12m HIGH · 15% TO SUMMIT</div>
+    </div>
+    <button id="btn-lift-jump" class="replay-btn lift-jump-btn">🏂 JUMP OUT [SPACE]</button>
+    <button id="btn-lift-next" class="replay-btn">🔄 SWITCH LIFT [H]</button>
+    <span class="lift-hint">⚡ [W] 2× SPEED</span>
+  </div>
+
+  <!-- Extreme Photo Mode Bar -->
+  <div id="photo-bar" class="hidden">
+    <label class="photo-ctrl">FOV <input id="photo-fov" type="range" min="30" max="85" value="60" /></label>
+    <label class="photo-ctrl">SUN <input id="photo-sun" type="range" min="-180" max="180" value="-132" /></label>
+    <button id="photo-hud-toggle" class="replay-btn">HIDE HUD</button>
+    <button id="photo-snap" class="replay-btn photo-snap-btn">📸 SNAP PNG</button>
+    <button id="photo-exit" class="replay-btn replay-exit-btn">EXIT [O]</button>
+  </div>
+
+  <!-- Leaderboards & Ghost Racing Modal -->
+  <div id="ranks-modal" class="hidden" role="dialog" aria-label="Leaderboards and Ghost Racing">
+    <div class="shop-backdrop" id="ranks-backdrop"></div>
+    <div class="shop-card">
+      <div class="shop-header">
+        <div>
+          <div class="shop-kicker">EXTREME PRO SERIES</div>
+          <h2 class="shop-title">LEADERBOARDS &amp; GHOST</h2>
+        </div>
+        <div class="shop-right">
+          <button id="btn-ghost-toggle" class="pill-btn">👻 GHOST: ON</button>
+          <button id="ranks-close" class="pill-btn">✕ CLOSE [Y]</button>
+        </div>
+      </div>
+      <div class="ranks-zone-lbl" id="ranks-zone-lbl">CHUGACH SPINES · ALASKA</div>
+      <div class="shop-tabs ranks-tabs">
+        <button class="shop-tab rank-tab active" data-rank-tab="shred">TOP SHRED</button>
+        <button class="shop-tab rank-tab" data-rank-tab="anarchy">ANARCHY KO</button>
+        <button class="shop-tab rank-tab" data-rank-tab="trick">BIGGEST TRICK</button>
+      </div>
+      <div id="ranks-list" class="ranks-list"></div>
+      <div class="ranks-share-bar">
+        <span id="ranks-sync-badge" class="ranks-sync-badge">LOCAL + CHALLENGE SHARE</span>
+        <div class="ranks-share-btns">
+          <button id="btn-copy-code" class="pill-btn">📋 COPY CODE</button>
+          <button id="btn-import-code" class="pill-btn">📥 IMPORT CODE</button>
+        </div>
+      </div>
+      <div id="ranks-share-msg" class="ranks-share-msg"></div>
+    </div>
+  </div>
+
+  <!-- Vehicle Hijack Prompt -->
+  <div id="hijack-prompt" class="hidden">Press <kbd>E</kbd> to hijack Patrol Vehicle</div>
+
+  <!-- WASTED Overlay -->
+  <div id="wasted-overlay" class="hidden">
+    <div class="wasted-title">WASTED</div>
+    <div class="wasted-sub" id="wasted-timer">ALPINE MEDEVAC IN 2.5s</div>
+  </div>
+
+  <!-- Mobile Touch Controls (auto-shown on coarse pointer / narrow screens) -->
+  <div id="touch-controls">
+    <div id="touch-stick">
+      <div id="touch-knob"></div>
+    </div>
+    <div id="touch-actions">
+      <button class="touch-btn" id="tb-pop">POP</button>
+      <button class="touch-btn" id="tb-grab">GRAB</button>
+      <button class="touch-btn touch-punch" id="tb-fight">FIGHT</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

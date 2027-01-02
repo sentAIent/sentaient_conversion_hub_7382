@@ -163,9 +163,109 @@ function pickTopWinner(rows) {
 }
 
 /**
+ * Computes full-funnel attribution across comment replies, DMs, Maya DM replies,
+ * founder escalations, and Stripe checkout events.
+ */
+export function computeFunnelAttribution({ commentEvents = [], conversions = [] } = {}) {
+  const safeEvents = Array.isArray(commentEvents) ? commentEvents : [];
+  const safeConversions = Array.isArray(conversions) ? conversions : [];
+
+  const makeBucket = () => ({
+    commentsReplied: 0,
+    dmsSent: 0,
+    dmRepliesHandled: 0,
+    dmEscalations: 0,
+    linkedinReplies: 0,
+    pricingInquiries: 0,
+    checkouts: 0,
+    revenueCents: 0,
+  });
+
+  const totals = makeBucket();
+  const byBrand = {};
+  const ensureBrand = (brandId) => {
+    const k = String(brandId || 'sentaient').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'sentaient';
+    if (!byBrand[k]) byBrand[k] = makeBucket();
+    return byBrand[k];
+  };
+
+  for (const ev of safeEvents) {
+    if (!ev || ev.dryRun) continue;
+    const b = ensureBrand(ev.brandId);
+    const stage = String(ev.stage || '').toLowerCase();
+    const plat = String(ev.platform || '').toLowerCase();
+    const intent = String(ev.intent || '').toLowerCase();
+
+    if (stage === 'dm_reply' || plat === 'instagram_dm') {
+      if (ev.replySent) {
+        totals.dmRepliesHandled += 1;
+        b.dmRepliesHandled += 1;
+      }
+      if (ev.escalated) {
+        totals.dmEscalations += 1;
+        b.dmEscalations += 1;
+      }
+    } else {
+      if (ev.replySent) {
+        totals.commentsReplied += 1;
+        b.commentsReplied += 1;
+        if (plat === 'linkedin') {
+          totals.linkedinReplies += 1;
+          b.linkedinReplies += 1;
+        }
+      }
+      if (ev.dmSent) {
+        totals.dmsSent += 1;
+        b.dmsSent += 1;
+      }
+    }
+
+    if (intent === 'pricing_question' || intent === 'pricing_purchase') {
+      totals.pricingInquiries += 1;
+      b.pricingInquiries += 1;
+    }
+  }
+
+  for (const c of safeConversions) {
+    if (!c) continue;
+    const b = ensureBrand(c.brandId || c.utm_campaign || 'sentaient');
+    const rev = Number(c.revenueCents ?? c.amount_total ?? 0);
+    const safeRev = Number.isFinite(rev) && rev > 0 ? rev : 0;
+    totals.checkouts += 1;
+    totals.revenueCents += safeRev;
+    b.checkouts += 1;
+    b.revenueCents += safeRev;
+  }
+
+  const pct = (num, den) => (den > 0 ? Math.round((num / den) * 10000) / 100 : 0);
+  const attachRates = (bucket) => ({
+    ...bucket,
+    commentToDmRate: pct(bucket.dmsSent, bucket.commentsReplied),
+    dmToReplyRate: pct(bucket.dmRepliesHandled, bucket.dmsSent),
+    dmToSaleRate: pct(bucket.checkouts, bucket.dmsSent + bucket.dmRepliesHandled),
+    overallConversionRate: pct(bucket.checkouts, bucket.commentsReplied + bucket.dmRepliesHandled),
+  });
+
+  const finalizedBrands = {};
+  for (const [k, v] of Object.entries(byBrand)) {
+    finalizedBrands[k] = attachRates(v);
+  }
+
+  const topConvertingBrands = Object.entries(finalizedBrands)
+    .map(([brandId, stats]) => ({ brandId, ...stats }))
+    .sort((a, b) => b.revenueCents - a.revenueCents || b.checkouts - a.checkouts || b.dmsSent - a.dmsSent);
+
+  return {
+    ...attachRates(totals),
+    byBrand: finalizedBrands,
+    topConvertingBrands,
+  };
+}
+
+/**
  * Computes comprehensive element-level and counterfactual analytics across all published posts.
  */
-export function computeDeepContentAnalytics({ publishedEntries = [], conversions = [] } = {}) {
+export function computeDeepContentAnalytics({ publishedEntries = [], conversions = [], commentEvents = [] } = {}) {
   const live = (publishedEntries || []).filter(
     (e) => !e.dryRun && (e.status === 'published' || e.status === 'partial')
   );
@@ -447,10 +547,13 @@ export function computeDeepContentAnalytics({ publishedEntries = [], conversions
 
   decisionAudits.sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
 
+  const funnelAttribution = computeFunnelAttribution({ commentEvents, conversions });
+
   return {
     generatedAt: new Date().toISOString(),
     totalPostsAnalyzed: live.length,
     overallAvgViews,
+    funnelAttribution,
     titleAnalysis: {
       wordCountBuckets: finalizedTitleWords,
       charLengthBuckets: finalizedTitleChars,

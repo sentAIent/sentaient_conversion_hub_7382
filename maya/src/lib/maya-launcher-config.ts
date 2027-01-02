@@ -67,6 +67,25 @@ export const LAUNCHER_POSITIONS: LauncherPositionMeta[] = [
 
 const POSITION_MAP = new Map<string, LauncherPositionMeta>(LAUNCHER_POSITIONS.map((p) => [p.id, p]));
 
+export const LEGACY_LAUNCHER_SUBTITLE_RE =
+  /^(?:(?:sentAIent\s*)?[•·|\-–—]?\s*(?:4D(?:\s*[•·|\-–—]?\s*(?:AI|Voice|Chat))*|AI(?:\s*[•·|\-–—]?\s*(?:4D|Voice|Chat))+)|(?:4D|AI)\s*[•·|\-–—]?\s*Voice)$/i;
+
+export function formatBrandAvatarsSubtitle(brandName: unknown, fallback = 'sentAIent Avatars'): string {
+  let clean = sanitizeText(brandName, 40, '');
+  clean = clean
+    .replace(/^(?:maya\s*[•·-]\s*|ask\s+)/i, '')
+    .trim();
+  if (
+    !clean ||
+    /^(?:ai concierge|maya|my website|sentaient ecosystem hub|website)$/i.test(clean)
+  ) {
+    return fallback;
+  }
+  clean = clean.replace(/\s+avatars$/i, '').trim();
+  if (!clean) return fallback;
+  return `${clean} Avatars`.slice(0, 48);
+}
+
 export const DEFAULT_LAUNCHER_CONFIG: MayaLauncherConfig = {
   position: 'bottom-right',
   offsetX: 20,
@@ -85,27 +104,27 @@ export const DEFAULT_LAUNCHER_CONFIG: MayaLauncherConfig = {
   hideOnRoutes: [],
   anchorSelector: '',
   label: 'Ask Maya',
-  subtitle: 'sentAIent AI • Voice',
+  subtitle: 'sentAIent Avatars',
   showSubtitle: true,
   persistUserState: true,
 };
 
 export const SENTAIENT_APP_LAUNCHER_DEFAULTS: Record<string, MayaLauncherConfig> = {
-  sentaient: { ...DEFAULT_LAUNCHER_CONFIG },
-  sphinx: { ...DEFAULT_LAUNCHER_CONFIG, offsetY: 62 },
-  contango: { ...DEFAULT_LAUNCHER_CONFIG },
-  liquid: { ...DEFAULT_LAUNCHER_CONFIG },
-  legal: { ...DEFAULT_LAUNCHER_CONFIG },
-  autopilot: { ...DEFAULT_LAUNCHER_CONFIG },
-  pyramid: { ...DEFAULT_LAUNCHER_CONFIG },
-  matrix: { ...DEFAULT_LAUNCHER_CONFIG },
-  lightspeed: { ...DEFAULT_LAUNCHER_CONFIG },
-  fantasy: { ...DEFAULT_LAUNCHER_CONFIG, mobileOffsetY: 68 },
-  mindwave: { ...DEFAULT_LAUNCHER_CONFIG },
-  elevate: { ...DEFAULT_LAUNCHER_CONFIG },
-  icebreaker: { ...DEFAULT_LAUNCHER_CONFIG },
-  interstellar: { ...DEFAULT_LAUNCHER_CONFIG, defaultState: 'minimized' },
-  maya: { ...DEFAULT_LAUNCHER_CONFIG },
+  sentaient: { ...DEFAULT_LAUNCHER_CONFIG, subtitle: 'sentAIent Avatars' },
+  sphinx: { ...DEFAULT_LAUNCHER_CONFIG, offsetY: 62, subtitle: 'Sphinx Avatars' },
+  contango: { ...DEFAULT_LAUNCHER_CONFIG, subtitle: 'Contango Avatars' },
+  liquid: { ...DEFAULT_LAUNCHER_CONFIG, subtitle: 'Liquid Avatars' },
+  legal: { ...DEFAULT_LAUNCHER_CONFIG, subtitle: 'Legal Eagle Avatars' },
+  autopilot: { ...DEFAULT_LAUNCHER_CONFIG, subtitle: 'Autopilot Avatars' },
+  pyramid: { ...DEFAULT_LAUNCHER_CONFIG, subtitle: 'Pyramid Avatars' },
+  matrix: { ...DEFAULT_LAUNCHER_CONFIG, subtitle: 'Matrix Avatars' },
+  lightspeed: { ...DEFAULT_LAUNCHER_CONFIG, subtitle: 'LightSpeed Avatars' },
+  fantasy: { ...DEFAULT_LAUNCHER_CONFIG, mobileOffsetY: 68, subtitle: 'FantasyQuant Avatars' },
+  mindwave: { ...DEFAULT_LAUNCHER_CONFIG, subtitle: 'MindWave Avatars' },
+  elevate: { ...DEFAULT_LAUNCHER_CONFIG, subtitle: 'Elevate Avatars' },
+  icebreaker: { ...DEFAULT_LAUNCHER_CONFIG, subtitle: 'Icebreaker Avatars' },
+  interstellar: { ...DEFAULT_LAUNCHER_CONFIG, defaultState: 'minimized', subtitle: 'Interstellar Avatars' },
+  maya: { ...DEFAULT_LAUNCHER_CONFIG, subtitle: 'sentAIent Avatars' },
 };
 
 function sanitizeText(val: unknown, maxLen: number, fallback: string): string {
@@ -240,12 +259,13 @@ export function normalizeLauncherConfig(
         : sanitizeAnchorSelector(base.anchorSelector),
     label: sanitizeText(src.label !== undefined ? src.label : base.label, 40, DEFAULT_LAUNCHER_CONFIG.label),
     subtitle: (() => {
+      const fallbackSub = base.subtitle || DEFAULT_LAUNCHER_CONFIG.subtitle;
       const s = sanitizeText(
-        src.subtitle !== undefined ? src.subtitle : base.subtitle,
+        src.subtitle !== undefined ? src.subtitle : fallbackSub,
         48,
-        DEFAULT_LAUNCHER_CONFIG.subtitle
+        fallbackSub
       );
-      return /^sentAIent 4D\s*[•·]\s*Voice$/i.test(s) ? 'sentAIent AI • Voice' : s;
+      return LEGACY_LAUNCHER_SUBTITLE_RE.test(s) ? fallbackSub : s;
     })(),
     showSubtitle: typeof src.showSubtitle === 'boolean' ? src.showSubtitle : Boolean(base.showSubtitle),
     persistUserState:
@@ -416,7 +436,26 @@ export function loadAppLauncherOverrides(): Record<string, MayaLauncherConfig> {
     const raw = window.localStorage.getItem(MAYA_APP_LAUNCHER_OVERRIDES_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    if (!parsed || typeof parsed !== 'object') return {};
+    let mutated = false;
+    const cleaned: Record<string, MayaLauncherConfig> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v && typeof v === 'object') {
+        const sub = typeof (v as Partial<MayaLauncherConfig>).subtitle === 'string'
+          ? String((v as Partial<MayaLauncherConfig>).subtitle).trim()
+          : '';
+        if (sub && LEGACY_LAUNCHER_SUBTITLE_RE.test(sub)) {
+          cleaned[k] = { ...(v as MayaLauncherConfig), subtitle: getAppLauncherDefaults(k).subtitle };
+          mutated = true;
+        } else {
+          cleaned[k] = v as MayaLauncherConfig;
+        }
+      }
+    }
+    if (mutated) {
+      window.localStorage.setItem(MAYA_APP_LAUNCHER_OVERRIDES_KEY, JSON.stringify(cleaned));
+    }
+    return cleaned;
   } catch {
     return {};
   }

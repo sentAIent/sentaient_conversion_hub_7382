@@ -141,6 +141,7 @@ export function MountainOpsDrawer({
     { id: 'calving', cat: 'BACKCOUNTRY', label: 'SÉRAC CALVE', icon: '🧊', desc: 'Trigger glacial wall ice collapse', action: () => onTriggerAction('calving') },
 
     // COMPETITIONS & FREERIDE
+    { id: 'anarchy', cat: 'COMPETITION', label: 'MOUNTAIN ANARCHY', icon: '🥊', hotkey: 'F', desc: 'GTA unstrap & free-for-all brawl', action: () => onTriggerAction('anarchyToggle') },
     { id: 'fwt', cat: 'COMPETITION', label: 'FREERIDE WORLD TOUR', icon: '🏆', active: showFWT, desc: 'Bec des Rosses cliff score run', action: onToggleFWT },
     { id: 'xgames', cat: 'COMPETITION', label: 'X GAMES SUPERPIPE', icon: '🏟️', active: showXGames, desc: '22-foot pipe under halogen lights', action: onToggleXGames },
     { id: 'slalom', cat: 'COMPETITION', label: 'BANKED SLALOM', icon: '🏁', active: showBankedSlalom, desc: 'Legendary Mt. Baker gully race', action: onToggleSlalom },

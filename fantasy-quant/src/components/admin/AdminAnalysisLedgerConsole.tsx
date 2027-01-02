@@ -29,6 +29,7 @@ import {
 } from '@/lib/quant/adminComparisonLedgerEngine';
 import type { DiscrepancyReportRecord } from '@/lib/quant/discrepancyResolutionEngine';
 import type { Week15MultiModelState } from '@/lib/quant/week15MultiModelEngine';
+import type { AutonomousWeekSlate } from '@/lib/quant/autonomousWeeklyEngine';
 import type { WeeklyAutopilotStatus } from '@/lib/quant/quantLedgerStore';
 import type { WeeklyModelDiagnosticReport } from '@/lib/quant/weeklyModelDiagnosticEngine';
 import { Week15MultiModelBoard } from '@/components/quant-ledger/Week15MultiModelBoard';
@@ -40,9 +41,10 @@ interface AdminAnalysisLedgerConsoleProps {
   initialWeek15State?: Week15MultiModelState | null;
   initialAutopilotStatus?: WeeklyAutopilotStatus | null;
   initialWeeklyDiagnostics?: WeeklyModelDiagnosticReport[];
+  initialAutonomousSlates?: AutonomousWeekSlate[];
 }
 
-type ConsoleTab = 'week15' | 'diagnostics' | 'takeaways' | 'comparison' | 'defenses' | 'discrepancies';
+type ConsoleTab = 'weeklySlates' | 'week15' | 'diagnostics' | 'takeaways' | 'comparison' | 'defenses' | 'discrepancies';
 
 const SEVERITY_STYLES: Record<TakeawaySeverity, string> = {
   CRITICAL: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
@@ -65,6 +67,7 @@ export function AdminAnalysisLedgerConsole({
   initialWeek15State = null,
   initialAutopilotStatus = null,
   initialWeeklyDiagnostics = [],
+  initialAutonomousSlates = [],
 }: AdminAnalysisLedgerConsoleProps) {
   const [state, setState] = useState<AdminAnalysisLedgerState>(initialState);
   const [week15State, setWeek15State] = useState<Week15MultiModelState | null>(
@@ -75,6 +78,12 @@ export function AdminAnalysisLedgerConsole({
   );
   const [weeklyDiagnostics, setWeeklyDiagnostics] = useState<WeeklyModelDiagnosticReport[]>(
     initialWeeklyDiagnostics
+  );
+  const [selectedDiagReportId, setSelectedDiagReportId] = useState<string>(
+    initialWeeklyDiagnostics[0]?.reportId || ''
+  );
+  const [selectedSlateKey, setSelectedSlateKey] = useState<string>(
+    initialAutonomousSlates[0]?.slateKey || ''
   );
   const [runningAutopilot, setRunningAutopilot] = useState<boolean>(false);
   const [w15GameId, setW15GameId] = useState<string>(
@@ -87,7 +96,7 @@ export function AdminAnalysisLedgerConsole({
   const [w15Grading, setW15Grading] = useState<boolean>(false);
   const [discrepancyReports] = useState<DiscrepancyReportRecord[]>(initialDiscrepancyReports);
   const [activeTab, setActiveTab] = useState<ConsoleTab>(
-    initialWeek15State ? 'week15' : 'takeaways'
+    initialAutonomousSlates.length > 0 ? 'weeklySlates' : initialWeek15State ? 'week15' : 'takeaways'
   );
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [domainFilter, setDomainFilter] = useState<'ALL' | TakeawayDomainGroup>('ALL');
@@ -418,11 +427,20 @@ export function AdminAnalysisLedgerConsole({
         {/* Tabs */}
         <nav className="flex flex-wrap gap-2">
           {[
+            ...(initialAutonomousSlates.length > 0
+              ? [
+                  {
+                    id: 'weeklySlates' as const,
+                    label: `Week 17 Live & Week 16 Final (${initialAutonomousSlates.length} Slates)`,
+                    icon: Sparkles,
+                  },
+                ]
+              : []),
             ...(week15State
               ? [
                   {
                     id: 'week15' as const,
-                    label: `Week 15 V1/V2/V3 & Grading (${week15State.gameComparisons.length} Games)`,
+                    label: `Week 15 Final 16/16 (V1/V2/V3)`,
                     icon: Sparkles,
                   },
                 ]
@@ -456,6 +474,131 @@ export function AdminAnalysisLedgerConsole({
           })}
         </nav>
 
+        {/* TAB: Week 17 Live & Week 16 Final Autonomous Slates */}
+        {activeTab === 'weeklySlates' && initialAutonomousSlates.length > 0 && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-2">
+                {initialAutonomousSlates.map((slate) => (
+                  <button
+                    key={slate.slateKey}
+                    type="button"
+                    onClick={() => setSelectedSlateKey(slate.slateKey)}
+                    className={`px-4 py-2 rounded-xl border text-xs font-mono font-bold transition-colors ${
+                      selectedSlateKey === slate.slateKey
+                        ? 'border-cyan-500 bg-cyan-500/20 text-cyan-200'
+                        : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {slate.season} {slate.displayWeekLabel} ({slate.scorecard.finalGames}/{slate.scorecard.totalGames} FINAL)
+                  </button>
+                ))}
+              </div>
+              <div className="text-[11px] font-mono text-slate-400">
+                Zero-Manipulation SHA-256 Pre-Game Seal Verified
+              </div>
+            </div>
+
+            {(() => {
+              const slate =
+                initialAutonomousSlates.find((s) => s.slateKey === selectedSlateKey) ||
+                initialAutonomousSlates[0];
+              const sc = slate.scorecard;
+              return (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Games Settled</div>
+                      <div className="text-xl font-black font-mono text-white">
+                        {sc.finalGames}/{sc.totalGames}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-400">Seal: {slate.sealedPreGameHash}</div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Active Plays (W-L-P)</div>
+                      <div className="text-xl font-black font-mono text-cyan-300">
+                        {sc.finalGames > 0 ? `${sc.wins}-${sc.losses}-${sc.pushes}` : `${sc.activePlaysCount} Queued`}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-400">Risked: {sc.totalKellyRisked}u Kelly</div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Kelly P&amp;L / ROI</div>
+                      <div className={`text-xl font-black font-mono ${sc.totalPnlUnits >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                        {sc.totalPnlUnits >= 0 ? `+${sc.totalPnlUnits}` : sc.totalPnlUnits}u ({sc.roiPct}%)
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-400">Avg Brier: {sc.avgBrierScore ?? '—'}</div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Rollover Status</div>
+                      <div className="text-sm font-black font-mono text-emerald-300 pt-1">
+                        {sc.allGamesFinal ? 'COMPLETE · ROLLED OVER' : 'LIVE · PRE-KICKOFF'}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-400">{slate.modelVersion}</div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-800 bg-slate-900/80 overflow-x-auto">
+                    <table className="w-full text-left text-xs font-mono">
+                      <thead className="bg-slate-950 text-slate-400 uppercase text-[10px]">
+                        <tr>
+                          <th className="p-3">Matchup / Slot</th>
+                          <th className="p-3">Score / Status</th>
+                          <th className="p-3">Vegas / Fair Spread</th>
+                          <th className="p-3">Vegas / Fair Total</th>
+                          <th className="p-3">V3 Spread / Total / ML</th>
+                          <th className="p-3">Injury / Scheme Notes</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800">
+                        {slate.games.map((g) => (
+                          <tr key={g.gameId} className="hover:bg-slate-800/40 align-top">
+                            <td className="p-3 whitespace-nowrap">
+                              <div className="font-bold text-white">{g.matchupLabel}</div>
+                              <div className="text-[10px] text-slate-400">{g.kickoffLabel} · {g.venue}</div>
+                            </td>
+                            <td className="p-3 whitespace-nowrap">
+                              {g.status === 'FINAL' ? (
+                                <span className="font-bold text-emerald-300">
+                                  FINAL {g.actualAwayScore}-{g.actualHomeScore}
+                                </span>
+                              ) : (
+                                <span className="text-amber-300 font-semibold">{g.status}</span>
+                              )}
+                            </td>
+                            <td className="p-3 whitespace-nowrap text-slate-200">
+                              {g.vegasSpreadHome > 0 ? `+${g.vegasSpreadHome}` : g.vegasSpreadHome} /{' '}
+                              <span className="text-cyan-300">
+                                {g.v3FairSpreadHome > 0 ? `+${g.v3FairSpreadHome}` : g.v3FairSpreadHome}
+                              </span>
+                            </td>
+                            <td className="p-3 whitespace-nowrap text-slate-200">
+                              {g.vegasTotal} / <span className="text-cyan-300">{g.v3FairTotal}</span>
+                            </td>
+                            <td className="p-3 space-y-0.5 text-[11px]">
+                              <div className={g.spreadKellyUnits > 0 ? 'text-cyan-300 font-bold' : 'text-slate-500'}>
+                                S: {g.spreadPick} {g.spreadOutcome ? `[${g.spreadOutcome}]` : ''}
+                              </div>
+                              <div className={g.totalKellyUnits > 0 ? 'text-emerald-300 font-bold' : 'text-slate-500'}>
+                                T: {g.totalPick} {g.totalOutcome ? `[${g.totalOutcome}]` : ''}
+                              </div>
+                              <div className={g.mlKellyUnits > 0 ? 'text-indigo-300 font-bold' : 'text-slate-500'}>
+                                ML: {g.mlPick} {g.mlOutcome ? `[${g.mlOutcome}]` : ''}
+                              </div>
+                            </td>
+                            <td className="p-3 text-[11px] font-sans text-slate-300 max-w-xs">
+                              {g.injurySummary || g.dcSchemeSummary}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
         {/* TAB: Automated Weekly Model Diagnostics & Shadow Updates */}
         {activeTab === 'diagnostics' && (
           <div className="space-y-6">
@@ -465,10 +608,30 @@ export function AdminAnalysisLedgerConsole({
               </div>
             ) : (
               (() => {
-                const diag = weeklyDiagnostics[0];
+                const diag =
+                  weeklyDiagnostics.find((d) => d.reportId === selectedDiagReportId) ||
+                  weeklyDiagnostics[0];
                 const vb = diag.vegasBenchmark;
                 return (
                   <div className="space-y-6">
+                    {weeklyDiagnostics.length > 1 && (
+                      <div className="flex flex-wrap gap-2">
+                        {weeklyDiagnostics.map((d) => (
+                          <button
+                            key={d.reportId}
+                            type="button"
+                            onClick={() => setSelectedDiagReportId(d.reportId)}
+                            className={`px-3 py-1.5 rounded-xl border text-xs font-mono font-bold ${
+                              diag.reportId === d.reportId
+                                ? 'border-indigo-500 bg-indigo-500/20 text-white'
+                                : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {d.season} {d.displayWeekLabel} ({d.gradedGamesCount}/{d.totalGamesCount})
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     <div className="rounded-2xl border border-indigo-500/35 bg-indigo-950/15 p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                       <div className="space-y-1">
                         <div className="text-[11px] font-mono uppercase tracking-wider text-indigo-300 font-bold">

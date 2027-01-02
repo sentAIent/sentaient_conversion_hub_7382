@@ -2,9 +2,17 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { Canvas } from '@react-three/fiber';
+import * as THREE from 'three';
 import { Physics } from '@react-three/rapier';
 import { KeyboardControls } from '@react-three/drei';
 import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
+import { getCinemaPreset, getNextCinemaMode } from './services/alpineVisuals';
+import {
+  getAnarchyRuntime,
+  setAnarchyRuntime,
+  toggleUnstrapMode,
+  cycleWeaponMode,
+} from './services/anarchyCombatEngine';
 
 // Suppress known upstream Three.js deprecation warnings caused by newer Three.js versions and older R3F
 const originalWarn = console.warn;
@@ -148,6 +156,7 @@ import { CineChaseDrone, CineDroneHUD } from './components/CineChaseDrone';
 import { AIConsentModal } from './components/AIConsentModal';
 import { OnMountainCompanionView } from './components/companion/OnMountainCompanionView';
 import { MountainOpsDrawer } from './components/MountainOpsDrawer';
+import { MountainAnarchyHUD } from './components/MountainAnarchyHUD';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -163,7 +172,7 @@ export default function App() {
   const [appMode, setAppMode] = useState('GAMEPLAY'); // 'GAMEPLAY' (3D Freeride) or 'ON_MOUNTAIN' (Slopes + Shredder Companion)
   const [zoneId, setZoneId] = useState('alaska');
   const [escortMode, setEscortMode] = useState('OFF'); // 'OFF', 'HELICOPTER', 'DRONE'
-  const [skyMode, setSkyMode] = useState('DAY'); // 'DAY', 'ALPENGLOW', 'NIGHT'
+  const [skyMode, setSkyMode] = useState('RED_BULL_CINEMA'); // 'RED_BULL_CINEMA', 'BLUEBIRD_4K', 'ALPENGLOW', 'STORM_NOIR', 'NIGHT'
   const [avalancheActive, setAvalancheActive] = useState(false);
   const [showZonePicker, setShowZonePicker] = useState(false);
   const [zoneFilterType, setZoneFilterType] = useState('ALL'); // 'ALL', 'RESORT', 'BACKCOUNTRY'
@@ -254,6 +263,16 @@ export default function App() {
     switch (actionId) {
       case 'pilotHeli':
         if (window.takeOverHelicopterAnytime) window.takeOverHelicopterAnytime();
+        break;
+      case 'anarchyToggle':
+        {
+          const cur = getAnarchyRuntime();
+          const p = window.playerWorldPos || { x: 0, y: 0, z: 900, rotationY: Math.PI };
+          const next = toggleUnstrapMode(cur, p, p.rotationY ?? Math.PI);
+          setAnarchyRuntime(next, true);
+          if (next.isUnstrapped) soundEngine.playPop?.();
+          else soundEngine.playCarabinerSnap?.();
+        }
         break;
       case 'heliLZ':
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h' }));
@@ -357,7 +376,25 @@ export default function App() {
           return next;
         });
       } else if (e.key === 'l' || e.key === 'L') {
-        setSkyMode(prev => prev === 'DAY' ? 'ALPENGLOW' : (prev === 'ALPENGLOW' ? 'NIGHT' : 'DAY'));
+        setSkyMode(prev => getNextCinemaMode(prev));
+      } else if (e.key === 'f' || e.key === 'F') {
+        if (typeof window !== 'undefined' && !window.playerRidingSnowmobile && !window.playerRidingSnowcat && !window.playerPilotingHeli && !window.playerRidingGondola) {
+          const cur = getAnarchyRuntime();
+          const p = window.playerWorldPos || { x: 0, y: 0, z: 900, rotationY: Math.PI };
+          const next = toggleUnstrapMode(cur, p, p.rotationY ?? Math.PI);
+          setAnarchyRuntime(next);
+          if (next.isUnstrapped) {
+            soundEngine.playPop?.();
+          } else {
+            soundEngine.playCarabinerSnap?.();
+          }
+        }
+      } else if (e.key === '1' || e.key === '2' || e.key === '3') {
+        const cur = getAnarchyRuntime();
+        if (cur && cur.isUnstrapped) {
+          const map = { '1': 'FISTS', '2': 'SNOWBOARD', '3': 'SKI_POLE' };
+          setAnarchyRuntime(cycleWeaponMode(cur, map[e.key]));
+        }
       } else if (e.key === 'v' || e.key === 'V') {
         setAvalancheActive(prev => {
           const next = !prev;
@@ -425,8 +462,10 @@ export default function App() {
   };
 
   const toggleSky = () => {
-    setSkyMode(prev => prev === 'DAY' ? 'ALPENGLOW' : (prev === 'ALPENGLOW' ? 'NIGHT' : 'DAY'));
+    setSkyMode(prev => getNextCinemaMode(prev));
   };
+
+  const cinemaPreset = getCinemaPreset(skyMode);
 
   const toggleAvalanche = () => {
     setAvalancheActive(prev => {
@@ -563,6 +602,8 @@ export default function App() {
           { name: "grab", keys: ["Shift", "j", "J"] },
           { name: "melee", keys: ["m", "M"] },
           { name: "throwProjectile", keys: ["t", "T"] },
+          { name: "unstrap", keys: ["f", "F"] },
+          { name: "dodge", keys: ["q", "Q"] },
           { name: "mount", keys: ["e", "E"] },
           { name: "blackMarket", keys: ["u", "U"] },
           { name: "nitro", keys: ["n", "N"] },
@@ -579,7 +620,17 @@ export default function App() {
           { name: "binaural", keys: ["k", "K"] },
         ]}
       >
-        <Canvas shadows camera={{ position: [0, 5, 10], fov: 60 }}>
+        <Canvas
+          shadows="percentage"
+          dpr={[1, 2]}
+          gl={{
+            antialias: true,
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: cinemaPreset.exposure,
+            powerPreference: 'high-performance',
+          }}
+          camera={{ position: [0, 5, 10], fov: 60, near: 0.2, far: 20000 }}
+        >
           {/* Replay 360 Drone, Action Fisheye & Cinematic Camera Override */}
           <ReplayCameraDirector isReplaying={isReplayActive} />
 
@@ -607,7 +658,7 @@ export default function App() {
 
             <Physics gravity={[0, -20, 0]}>
               {/* Dynamic Alpine Terrain */}
-              <Terrain />
+              <Terrain zoneId={zoneId} skyMode={skyMode} />
               
               {/* Regional Cultural Landmarks & Forests (Alaska, Baker, Vail, Zermatt, Japan, Nepal, etc.) */}
               <AlpineZoneProps zoneId={zoneId} />
@@ -953,15 +1004,26 @@ export default function App() {
             </Physics>
           </Suspense>
           
-          <EffectComposer>
-            <Bloom intensity={skyMode === 'NIGHT' ? 0.8 : 0.4} luminanceThreshold={0.9} />
-            <Vignette eskil={false} offset={0.1} darkness={1.1} />
+          <EffectComposer multisampling={4}>
+            <Bloom
+              mipmapBlur
+              intensity={cinemaPreset.bloomIntensity}
+              luminanceThreshold={cinemaPreset.bloomThreshold}
+            />
+            <Vignette
+              eskil={false}
+              offset={0.28}
+              darkness={cinemaPreset.vignetteDarkness}
+            />
           </EffectComposer>
         </Canvas>
       </KeyboardControls>
 
       {/* Dynamic Screen-Space Goggle Moisture & Frost Vignette */}
       <GoggleLensHUD zoneId={zoneId} />
+
+      {/* GTA-Style Unstrap & Mountain Anarchy Free-For-All HUD + Quick Cinema Preset Switcher */}
+      <MountainAnarchyHUD skyMode={skyMode} onCycleSky={toggleSky} />
 
       {/* Replay Theater Scrubber & Photo Studio HUD */}
       <ReplayStudioHUD 

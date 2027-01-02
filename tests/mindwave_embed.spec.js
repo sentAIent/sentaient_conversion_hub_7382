@@ -416,6 +416,12 @@ test('Embed widget, page, drop-in script, route, and Netlify CORS configs satisf
   assert.match(scriptSrc, /sentaient-mindwave-launcher-expand-btn/);
   assert.match(scriptSrc, /sentaient-mindwave-launcher-circle/);
   assert.match(scriptSrc, /sentaient_mindwave_launcher_collapsed_v1/);
+
+  // Launcher subtitle copy contract
+  assert.match(widgetSrc, /Energy • Frequency • Vibration/);
+  assert.doesNotMatch(widgetSrc, /Binaural • Soundscapes/);
+  assert.match(scriptSrc, /Energy \\u2022 Frequency \\u2022 Vibration/);
+  assert.doesNotMatch(scriptSrc, /Binaural \\u2022 Soundscapes/);
 });
 
 test('createMindWaveAnalyticsTracker tracks lifecycle, listen duration, debounce, beacon, gtag, and localStorage', () => {

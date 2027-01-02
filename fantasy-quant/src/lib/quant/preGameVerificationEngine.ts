@@ -229,8 +229,52 @@ export const VERIFIED_ROSTER_GUARD_REGISTRY: Record<string, SleeperRosterRecord>
   "de'von achane": { team: 'MIA', rosterStatus: 'IR', injuryStatus: 'IR' },
   'lamar jackson': { team: 'BAL', rosterStatus: 'IR', injuryStatus: 'IR' },
   'david montgomery': { team: 'HOU', rosterStatus: 'IR', injuryStatus: 'IR' },
-  'brian robinson jr.': { team: 'ATL', rosterStatus: 'IR', injuryStatus: 'IR' },
+  'brian robinson jr.': { team: 'ATL', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  // Verified 2026 offseason / deadline player-team assignments (prevents stale cross-team duplicates)
+  'kenneth walker iii': { team: 'KC', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'isiah pacheco': { team: 'DET', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'jakobi meyers': { team: 'JAX', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'jonah coleman': { team: 'DEN', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'pat bryant': { team: 'DEN', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'romeo doubs': { team: 'NE', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'michael pittman jr.': { team: 'PIT', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  "wan'dale robinson": { team: 'TEN', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'darnell mooney': { team: 'NYG', rosterStatus: 'ACTIVE', injuryStatus: 'QUESTIONABLE' },
+  'isaiah likely': { team: 'NYG', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'malachi fields': { team: 'NYG', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'tyler allgeier': { team: 'ARI', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'josh downs': { team: 'KC', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'trey hendrickson': { team: 'BAL', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'myles garrett': { team: 'LAR', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'david njoku': { team: 'LAC', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'mike evans': { team: 'SF', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'jahan dotson': { team: 'ATL', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
+  'khalil herbert': { team: 'ATL', rosterStatus: 'ACTIVE', injuryStatus: 'ACTIVE' },
 };
+
+/**
+ * Extended Week 17 (Dec 30, 2026) truth registry including late-season IR/OUT QB & WR designations.
+ * Kept separate from VERIFIED_ROSTER_GUARD_REGISTRY so historical Week 14 replays stay uncorrupted.
+ */
+export const CURRENT_WEEK_ROSTER_TRUTH_OVERRIDES: Record<string, SleeperRosterRecord> = {
+  ...VERIFIED_ROSTER_GUARD_REGISTRY,
+  'j.j. mccarthy': { team: 'NYG', rosterStatus: 'IR', injuryStatus: 'IR' },
+  'joe milton iii': { team: 'PHI', rosterStatus: 'IR', injuryStatus: 'IR' },
+  'malik willis': { team: 'MIA', rosterStatus: 'IR', injuryStatus: 'IR' },
+  'jayden reed': { team: 'GB', rosterStatus: 'IR', injuryStatus: 'IR' },
+  'alec pierce': { team: 'IND', rosterStatus: 'IR', injuryStatus: 'IR' },
+  'jake ferguson': { team: 'DAL', rosterStatus: 'IR', injuryStatus: 'IR' },
+  'vita vea': { team: 'TB', rosterStatus: 'IR', injuryStatus: 'IR' },
+  'tristan wirfs': { team: 'TB', rosterStatus: 'IR', injuryStatus: 'IR' },
+  'antoine winfield jr.': { team: 'TB', rosterStatus: 'IR', injuryStatus: 'IR' },
+};
+
+export const ALL_NFL_TEAMS: readonly string[] = [
+  'ARI', 'ATL', 'BAL', 'BUF', 'CAR', 'CHI', 'CIN', 'CLE',
+  'DAL', 'DEN', 'DET', 'GB', 'HOU', 'IND', 'JAX', 'KC',
+  'LAC', 'LAR', 'LV', 'MIA', 'MIN', 'NE', 'NO', 'NYG',
+  'NYJ', 'PHI', 'PIT', 'SEA', 'SF', 'TB', 'TEN', 'WAS',
+];
 
 export function extractPrimaryPlayerNames(slotValue: string): string[] {
   const cleaned = slotValue.replace(/\([^)]*\)/g, '').trim();
@@ -249,38 +293,210 @@ export function extractPrimaryPlayerNames(slotValue: string): string[] {
 export const WEEK14_TEAM_LINEUPS: Record<string, TeamLineupSummary> = {
   MIN: { team: 'MIN', qb1: 'Kirk Cousins', qbBackup: 'Carson Wentz (Emergency 3rd)', rb1: 'Aaron Jones', rbBackup: 'Jordan Mason', wr1: 'Justin Jefferson', wr2: 'Jordan Addison', te1: 'T.J. Hockenson', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Walter Rouse', olKeyAbsenceNote: '5-man interior healthy; Darrisaw reserve covered', defStartersHealthy: 9, defHealthPct: 79, defKeyAbsenceNote: 'OLB Andrew Van Ginkel (OUT) + CB Isaiah Rodgers (OUT); LB Blake Cashman (Q)' },
   NE: { team: 'NE', qb1: 'Tommy DeVito (for OUT Drake Maye)', qbBackup: 'Behren Morton', rb1: 'Rhamondre Stevenson', rbBackup: 'Corey Kiner', wr1: 'DeMario Douglas', wr2: 'Romeo Doubs', te1: 'Hunter Henry', olStartersHealthy: 5, olHealthPct: 91, olSwingReserve: 'Vederian Lowe', olKeyAbsenceNote: 'Drake Maye OUT (fibula); A.J. Brown IR (hamstring); Kyle Williams healthy scratch', defStartersHealthy: 10, defHealthPct: 90, defKeyAbsenceNote: 'Defensive core clean; Channing Canada & Eric Gregory TNF inactive' },
-  ATL: { team: 'ATL', qb1: 'Andy Dalton (for OUT Michael Penix Jr.)', qbBackup: 'Easton Stick', rb1: 'Bijan Robinson', rbBackup: 'Tyler Allgeier', wr1: 'Drake London', wr2: 'Darnell Mooney', te1: 'Kyle Pitts', olStartersHealthy: 5, olHealthPct: 89, olSwingReserve: 'Storm Norton', olKeyAbsenceNote: 'Jake Matthews + Chris Lindstrom clean', defStartersHealthy: 10, defHealthPct: 86, defKeyAbsenceNote: 'A.J. Terrell + Jessie Bates III clean' },
+  ATL: { team: 'ATL', qb1: 'Andy Dalton (for OUT Michael Penix Jr.)', qbBackup: 'Easton Stick', rb1: 'Bijan Robinson', rbBackup: 'Brian Robinson Jr. / Khalil Herbert', wr1: 'Drake London', wr2: 'Jahan Dotson', te1: 'Kyle Pitts', olStartersHealthy: 5, olHealthPct: 89, olSwingReserve: 'Storm Norton', olKeyAbsenceNote: 'Jake Matthews + Chris Lindstrom clean; Brian Robinson Jr. active off earlier IR', defStartersHealthy: 10, defHealthPct: 86, defKeyAbsenceNote: 'A.J. Terrell + Jessie Bates III clean' },
   CLE: { team: 'CLE', qb1: 'Shedeur Sanders (for IR Deshaun Watson)', qbBackup: 'Dillon Gabriel', rb1: 'Dylan Sampson / Jerome Ford (for OUT Quinshon Judkins)', rbBackup: 'Jerome Ford', wr1: 'Jerry Jeudy', wr2: 'Denzel Boston', te1: 'Harold Fannin Jr.', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Geron Christian', olKeyAbsenceNote: 'Deshaun Watson (IR); RB1 Quinshon Judkins OUT (concussion)', defStartersHealthy: 10, defHealthPct: 86, defKeyAbsenceNote: 'DC Mike Rutenberg (#9 EPA); LB Carson Schwesinger (IR); Denzel Ward active' },
   CHI: { team: 'CHI', qb1: 'Caleb Williams', qbBackup: 'Tyson Bagent', rb1: "D'Andre Swift", rbBackup: 'Kyle Monangai', wr1: 'DJ Moore', wr2: 'Rome Odunze', te1: 'Cole Kmet', olStartersHealthy: 5, olHealthPct: 93, olSwingReserve: 'Kiran Amegadjie', olKeyAbsenceNote: 'TE Colston Loveland (OUT Knee); Cole Kmet sole TE1', defStartersHealthy: 9, defHealthPct: 84, defKeyAbsenceNote: 'CB Kyler Gordon trending in; CB Josh Blackwell DNP' },
   MIA: { team: 'MIA', qb1: 'Tua Tagovailoa (Malik Willis LP)', qbBackup: 'Malik Willis', rb1: 'Jaylen Wright (for IR Achane / OUT Gordon II)', rbBackup: 'Kaytron Allen', wr1: 'Malik Washington', wr2: 'Chris Bell', te1: 'Jonnu Smith', olStartersHealthy: 4, olHealthPct: 78, olSwingReserve: 'Larry Borom', olKeyAbsenceNote: "RB De'Von Achane (IR ACL); RB Ollie Gordon II (OUT); OT Austin Jackson (OUT)", defStartersHealthy: 8, defHealthPct: 78, defKeyAbsenceNote: 'CB Julius Brents, S Zayne Anderson & LB Trey Moore LP' },
-  DEN: { team: 'DEN', qb1: 'Bo Nix', qbBackup: 'Jarrett Stidham', rb1: 'RJ Harvey', rbBackup: 'Jaleel McLaughlin', wr1: 'Courtland Sutton', wr2: 'Jaylen Waddle', te1: 'Evan Engram', olStartersHealthy: 5, olHealthPct: 95, olSwingReserve: 'Matt Peart', olKeyAbsenceNote: 'Cleanest December OL report in AFC', defStartersHealthy: 10, defHealthPct: 92, defKeyAbsenceNote: 'Pat Surtain II + Zach Allen clean' },
+  DEN: { team: 'DEN', qb1: 'Bo Nix', qbBackup: 'Jarrett Stidham', rb1: 'Jonah Coleman', rbBackup: 'RJ Harvey', wr1: 'Pat Bryant', wr2: 'Courtland Sutton', te1: 'Evan Engram', olStartersHealthy: 5, olHealthPct: 95, olSwingReserve: 'Matt Peart', olKeyAbsenceNote: 'Cleanest December OL report in AFC', defStartersHealthy: 10, defHealthPct: 92, defKeyAbsenceNote: 'Pat Surtain II + Zach Allen clean' },
   NYJ: { team: 'NYJ', qb1: 'Geno Smith', qbBackup: 'Tyrod Taylor', rb1: 'Breece Hall', rbBackup: 'Braelon Allen', wr1: 'Garrett Wilson', wr2: 'Omar Cooper Jr.', te1: 'Mason Taylor', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Max Mitchell', olKeyAbsenceNote: 'WR Omar Cooper Jr. FP (ankle)', defStartersHealthy: 10, defHealthPct: 88, defKeyAbsenceNote: 'DE David Bailey fully cleared off injury report' },
   HOU: { team: 'HOU', qb1: 'C.J. Stroud', qbBackup: 'Davis Mills', rb1: 'Woody Marks', rbBackup: 'Emari Demercado / Jawhar Jordan', wr1: 'Nico Collins', wr2: 'Christian Kirk', te1: 'Dalton Schultz', olStartersHealthy: 3, olHealthPct: 72, olSwingReserve: 'Blake Fisher', olKeyAbsenceNote: 'RB David Montgomery (IR foot); OT Aireontae Ersery (OUT groin); OT Trent Brown (DNP); WR Tank Dell (DNP)', defStartersHealthy: 10, defHealthPct: 87, defKeyAbsenceNote: 'DE Danielle Hunter (hamstring DNP, expected to play) & Will Anderson Jr.' },
   WAS: { team: 'WAS', qb1: 'Jayden Daniels (LP - expected)', qbBackup: 'Marcus Mariota', rb1: 'Jacory Croskey-Merritt', rbBackup: 'Austin Ekeler', wr1: 'Stefon Diggs', wr2: 'Noah Brown', te1: 'Zach Ertz', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Trent Scott', olKeyAbsenceNote: 'WR Terry McLaurin OUT; G Sam Cosmi (knee LP); QB Jayden Daniels clean MRI', defStartersHealthy: 9, defHealthPct: 84, defKeyAbsenceNote: 'Bobby Wagner & Frankie Luvu active' },
-  IND: { team: 'IND', qb1: 'Anthony Richardson', qbBackup: 'Daniel Jones', rb1: 'Jonathan Taylor', rbBackup: 'DJ Giddens', wr1: 'Michael Pittman Jr.', wr2: 'Josh Downs', te1: 'Tyler Warren', olStartersHealthy: 5, olHealthPct: 90, olSwingReserve: 'Matt Goncalves', olKeyAbsenceNote: 'TE Will Mallory DNP; RB Seth McGowan LP', defStartersHealthy: 9, defHealthPct: 84, defKeyAbsenceNote: 'DE Arden Key (ankle DNP); DE Micheal Clemons FP' },
+  IND: { team: 'IND', qb1: 'Anthony Richardson', qbBackup: 'Daniel Jones', rb1: 'Jonathan Taylor', rbBackup: 'DJ Giddens', wr1: 'Anthony Gould / Ashton Dulin', wr2: 'Laquon Treadwell / Deion Burks', te1: 'Tyler Warren', olStartersHealthy: 5, olHealthPct: 90, olSwingReserve: 'Matt Goncalves', olKeyAbsenceNote: 'Alec Pierce (IR heel/leg); Josh Downs traded to KC; TE Will Mallory DNP; RB Seth McGowan LP', defStartersHealthy: 9, defHealthPct: 84, defKeyAbsenceNote: 'DE Arden Key (ankle DNP); DE Micheal Clemons FP' },
   PHI: { team: 'PHI', qb1: 'Joe Milton III (for IR Jalen Hurts)', qbBackup: 'Tanner McKee', rb1: 'Saquon Barkley', rbBackup: 'Will Shipley', wr1: 'DeVonta Smith (Q glute/elbow - expected)', wr2: 'Makai Lemon', te1: 'Grant Calcaterra (for Q Goedert)', olStartersHealthy: 5, olHealthPct: 94, olSwingReserve: 'Fred Johnson', olKeyAbsenceNote: 'QB Jalen Hurts IR (blood clots); TE Dallas Goedert DNP (shoulder); 5-man OL 100%', defStartersHealthy: 7, defHealthPct: 71, defKeyAbsenceNote: 'CBs Riq Woolen, Kelee Ringo & Jonathan Jones DNP; Quinyon Mitchell LP; LB Trotter Jr. Q' },
-  KC: { team: 'KC', qb1: 'Patrick Mahomes', qbBackup: 'Gardner Minshew', rb1: 'Isiah Pacheco', rbBackup: 'Kareem Hunt', wr1: 'Rashee Rice', wr2: 'Xavier Worthy', te1: 'Travis Kelce', olStartersHealthy: 5, olHealthPct: 93, olSwingReserve: 'Wanya Morris', olKeyAbsenceNote: 'Minimal early-week maintenance flags', defStartersHealthy: 10, defHealthPct: 90, defKeyAbsenceNote: 'Chris Jones & Trent McDuffie active' },
-  CIN: { team: 'CIN', qb1: 'Joe Burrow', qbBackup: 'Jake Browning', rb1: 'Chase Brown', rbBackup: 'Samaje Perine', wr1: "Ja'Marr Chase", wr2: 'Tee Higgins (Q - trending in)', te1: 'Mike Gesicki', olStartersHealthy: 4, olHealthPct: 83, olSwingReserve: 'Cody Ford', olKeyAbsenceNote: 'WR Tee Higgins hamstring monitored positively', defStartersHealthy: 9, defHealthPct: 81, defKeyAbsenceNote: 'Trey Hendrickson facing KC attack' },
+  KC: { team: 'KC', qb1: 'Patrick Mahomes', qbBackup: 'Gardner Minshew', rb1: 'Kenneth Walker III', rbBackup: 'Emmett Johnson', wr1: 'Rashee Rice', wr2: 'Xavier Worthy', te1: 'Travis Kelce', olStartersHealthy: 5, olHealthPct: 93, olSwingReserve: 'Wanya Morris', olKeyAbsenceNote: 'Minimal early-week maintenance flags', defStartersHealthy: 10, defHealthPct: 90, defKeyAbsenceNote: 'Chris Jones & Trent McDuffie active' },
+  CIN: { team: 'CIN', qb1: 'Joe Burrow', qbBackup: 'Jake Browning', rb1: 'Chase Brown', rbBackup: 'Samaje Perine', wr1: "Ja'Marr Chase", wr2: 'Tee Higgins (Q - trending in)', te1: 'Mike Gesicki', olStartersHealthy: 4, olHealthPct: 83, olSwingReserve: 'Cody Ford', olKeyAbsenceNote: 'WR Tee Higgins hamstring monitored positively', defStartersHealthy: 9, defHealthPct: 81, defKeyAbsenceNote: 'CIN pass rush monitoring KC play-action (Trey Hendrickson signed with BAL in 2026)' },
   NO: { team: 'NO', qb1: 'Spencer Rattler (Shough DNP)', qbBackup: 'Jake Haener', rb1: 'Alvin Kamara', rbBackup: 'Kendre Miller', wr1: 'Chris Olave', wr2: 'Rashid Shaheed', te1: 'Juwan Johnson', olStartersHealthy: 4, olHealthPct: 80, olSwingReserve: 'Landon Young', olKeyAbsenceNote: 'QB Tyler Shough (DNP right shoulder); RB CJ Donaldson & WR Barion Brown DNP', defStartersHealthy: 9, defHealthPct: 82, defKeyAbsenceNote: 'Demario Davis & Chase Young active' },
   CAR: { team: 'CAR', qb1: 'Bryce Young', qbBackup: 'Jack Plummer', rb1: 'Chuba Hubbard', rbBackup: 'Rico Dowdle', wr1: 'Tetairoa McMillan', wr2: 'Xavier Legette', te1: 'Ja’Tavion Sanders', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Yosh Nijman', olKeyAbsenceNote: 'TE Darren Waller DNP (knee); OT Ikem Ekwonu & G Robert Hunt LP (knee)', defStartersHealthy: 9, defHealthPct: 83, defKeyAbsenceNote: 'Jaycee Horn shadowing Chris Olave' },
   TB: { team: 'TB', qb1: 'Baker Mayfield', qbBackup: 'Jalon Daniels', rb1: 'Bucky Irving', rbBackup: 'Sean Tucker', wr1: 'Chris Godwin Jr.', wr2: 'Emeka Egbuka', te1: 'Cade Otton', olStartersHealthy: 5, olHealthPct: 91, olSwingReserve: 'Justin Skule', olKeyAbsenceNote: 'Tristan Wirfs & Graham Barton full', defStartersHealthy: 9, defHealthPct: 85, defKeyAbsenceNote: 'Vita Vea & Antoine Winfield Jr. active' },
   BAL: { team: 'BAL', qb1: 'Jacoby Brissett (for IR Lamar Jackson)', qbBackup: 'Joe Fagnano', rb1: 'Derrick Henry', rbBackup: 'Justice Hill', wr1: 'Zay Flowers', wr2: 'Rashod Bateman (Illness Q)', te1: 'Mark Andrews', olStartersHealthy: 5, olHealthPct: 92, olSwingReserve: 'Patrick Mekari', olKeyAbsenceNote: 'QB Lamar Jackson (IR thumb) + Tyler Huntley (IR); Jacoby Brissett starts', defStartersHealthy: 9, defHealthPct: 83, defKeyAbsenceNote: 'EDGE Trey Hendrickson (elbow DNP) monitored' },
-  TEN: { team: 'TEN', qb1: 'Cam Ward', qbBackup: 'Will Levis', rb1: 'Tony Pollard', rbBackup: 'Tyjae Spears', wr1: 'Carnell Tate', wr2: 'Elic Ayomanor / Xavier Restrepo', te1: 'Chig Okonkwo', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Nicholas Petit-Frere', olKeyAbsenceNote: 'Kevin Zeitler + Peter Skoronski active', defStartersHealthy: 9, defHealthPct: 80, defKeyAbsenceNote: 'Jeffery Simmons leading interior vs depleted DET LT' },
-  DET: { team: 'DET', qb1: 'Jared Goff', qbBackup: 'Hendon Hooker', rb1: 'Jahmyr Gibbs (Q ankle)', rbBackup: 'David Reynolds', wr1: 'Amon-Ra St. Brown', wr2: 'Jameson Williams', te1: 'Sam LaPorta', olStartersHealthy: 4, olHealthPct: 79, olSwingReserve: 'Dan Skipper', olKeyAbsenceNote: 'LT Penei Sewell OUT (MCL sprain); RB Jahmyr Gibbs day-to-day (low ankle)', defStartersHealthy: 9, defHealthPct: 84, defKeyAbsenceNote: 'Aidan Hutchinson & Brian Branch active' },
+  TEN: { team: 'TEN', qb1: 'Cam Ward', qbBackup: 'Will Levis', rb1: 'Tony Pollard', rbBackup: 'Tyjae Spears', wr1: 'Carnell Tate', wr2: "Wan'Dale Robinson / Elic Ayomanor", te1: 'Chig Okonkwo', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Nicholas Petit-Frere', olKeyAbsenceNote: 'Kevin Zeitler + Peter Skoronski active', defStartersHealthy: 9, defHealthPct: 80, defKeyAbsenceNote: 'Jeffery Simmons leading interior vs depleted DET LT' },
+  DET: { team: 'DET', qb1: 'Jared Goff', qbBackup: 'Hendon Hooker', rb1: 'Jahmyr Gibbs (Q ankle)', rbBackup: 'Isiah Pacheco', wr1: 'Amon-Ra St. Brown', wr2: 'Jameson Williams', te1: 'Sam LaPorta', olStartersHealthy: 4, olHealthPct: 79, olSwingReserve: 'Dan Skipper', olKeyAbsenceNote: 'LT Penei Sewell OUT (MCL sprain); RB Jahmyr Gibbs day-to-day (low ankle)', defStartersHealthy: 9, defHealthPct: 84, defKeyAbsenceNote: 'Aidan Hutchinson & Brian Branch active' },
   LAC: { team: 'LAC', qb1: 'Justin Herbert', qbBackup: 'Taylor Heinicke', rb1: 'Omarion Hampton', rbBackup: 'Najee Harris', wr1: 'Ladd McConkey', wr2: 'Quentin Johnston', te1: 'Will Dissly', olStartersHealthy: 5, olHealthPct: 89, olSwingReserve: 'Trey Pipkins', olKeyAbsenceNote: 'TE David Njoku DNP (shoulder); Rashawn Slater & Joe Alt full', defStartersHealthy: 10, defHealthPct: 89, defKeyAbsenceNote: 'Derwin James & Khalil Mack active' },
-  LV: { team: 'LV', qb1: 'Fernando Mendoza', qbBackup: "Aidan O'Connell", rb1: 'Ashton Jeanty', rbBackup: 'Sincere McCormick', wr1: 'Jakobi Meyers', wr2: 'Tre Tucker', te1: 'Brock Bowers (off bye)', olStartersHealthy: 5, olHealthPct: 88, olSwingReserve: 'Thayer Munford', olKeyAbsenceNote: 'TE Brock Bowers ankle expected active off bye', defStartersHealthy: 10, defHealthPct: 86, defKeyAbsenceNote: 'Maxx Crosby & Christian Wilkins active' },
+  LV: { team: 'LV', qb1: 'Fernando Mendoza', qbBackup: "Aidan O'Connell", rb1: 'Ashton Jeanty', rbBackup: 'Sincere McCormick', wr1: 'Tre Tucker', wr2: "Jack Bech / Dont'e Thornton", te1: 'Brock Bowers (off bye)', olStartersHealthy: 5, olHealthPct: 88, olSwingReserve: 'Thayer Munford', olKeyAbsenceNote: 'TE Brock Bowers ankle expected active off bye', defStartersHealthy: 10, defHealthPct: 86, defKeyAbsenceNote: 'Maxx Crosby & Christian Wilkins active' },
   LAR: { team: 'LAR', qb1: 'Matthew Stafford', qbBackup: 'Stetson Bennett IV', rb1: 'Blake Corum', rbBackup: 'Kyren Williams (Q toe)', wr1: 'Konata Mumpfield', wr2: 'Tutu Atwell', te1: 'Tyler Higbee', olStartersHealthy: 5, olHealthPct: 88, olSwingReserve: 'Joe Noteboom', olKeyAbsenceNote: 'WR Puka Nacua (IR MCL), WR Davante Adams (OUT hamstring) & WR Jordan Whittington (IR back)', defStartersHealthy: 9, defHealthPct: 82, defKeyAbsenceNote: 'DE Myles Garrett week-to-week (hamstring)' },
   SF: { team: 'SF', qb1: 'Brock Purdy', qbBackup: 'Mac Jones', rb1: 'Christian McCaffrey', rbBackup: 'Kaelon Black', wr1: 'Deebo Samuel (Q shoulder)', wr2: 'Mike Evans / Brandin Cooks', te1: 'George Kittle', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Jaylon Moore', olKeyAbsenceNote: 'WR Deebo Samuel (shoulder Q) + Mike Evans (Achilles LP)', defStartersHealthy: 9, defHealthPct: 85, defKeyAbsenceNote: 'Nick Bosa & Fred Warner full' },
-  NYG: { team: 'NYG', qb1: 'J.J. McCarthy', qbBackup: 'Jameis Winston', rb1: 'Cam Skattebo', rbBackup: 'Tyrone Tracy Jr. (Q hamstring)', wr1: 'Malik Nabers', wr2: 'WanDale Robinson', te1: 'Theo Johnson', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Joshua Ezeudu', olKeyAbsenceNote: 'RB Tyrone Tracy Jr. Q (hamstring); Cam Skattebo leads backfield', defStartersHealthy: 9, defHealthPct: 82, defKeyAbsenceNote: 'Brian Burns & Dexter Lawrence active' },
-  SEA: { team: 'SEA', qb1: 'Sam Darnold', qbBackup: 'Jalen Milroe', rb1: 'Kenneth Walker III', rbBackup: 'Zach Charbonnet', wr1: 'Jaxon Smith-Njigba', wr2: 'Cooper Kupp', te1: 'AJ Barner', olStartersHealthy: 5, olHealthPct: 90, olSwingReserve: 'Stone Forsythe', olKeyAbsenceNote: 'Charles Cross & Abraham Lucas active (Joe Mixon on SEA practice squad depth — not active roster)', defStartersHealthy: 10, defHealthPct: 90, defKeyAbsenceNote: 'Devon Witherspoon & Leonard Williams full' },
+  NYG: { team: 'NYG', qb1: 'J.J. McCarthy', qbBackup: 'Jameis Winston', rb1: 'Cam Skattebo', rbBackup: 'Tyrone Tracy Jr. (Q hamstring)', wr1: 'Malik Nabers', wr2: 'Malachi Fields', te1: 'Isaiah Likely', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Joshua Ezeudu', olKeyAbsenceNote: 'RB Tyrone Tracy Jr. Q (hamstring); Darnell Mooney rotational WR3/4 (knee)', defStartersHealthy: 9, defHealthPct: 82, defKeyAbsenceNote: 'Brian Burns & Dexter Lawrence active' },
+  SEA: { team: 'SEA', qb1: 'Sam Darnold', qbBackup: 'Jalen Milroe', rb1: 'Zach Charbonnet', rbBackup: 'George Holani', wr1: 'Jaxon Smith-Njigba', wr2: 'Cooper Kupp', te1: 'AJ Barner', olStartersHealthy: 5, olHealthPct: 90, olSwingReserve: 'Stone Forsythe', olKeyAbsenceNote: 'Charles Cross & Abraham Lucas active (Joe Mixon on SEA practice squad depth — not active roster)', defStartersHealthy: 10, defHealthPct: 90, defKeyAbsenceNote: 'Devon Witherspoon & Leonard Williams full' },
   BUF: { team: 'BUF', qb1: 'Josh Allen', qbBackup: 'Mitchell Trubisky', rb1: 'James Cook', rbBackup: 'Ray Davis', wr1: 'Khalil Shakir', wr2: 'Keon Coleman', te1: 'Dalton Kincaid', olStartersHealthy: 5, olHealthPct: 92, olSwingReserve: 'Ryan Van Demark', olKeyAbsenceNote: 'Dion Dawkins + Spencer Brown clean', defStartersHealthy: 9, defHealthPct: 85, defKeyAbsenceNote: 'EDGE Greg Rousseau (knee LP) & DT TJ Sanders (shoulder FP)' },
-  GB: { team: 'GB', qb1: 'Jordan Love', qbBackup: 'Sean Clifford', rb1: 'Josh Jacobs', rbBackup: 'Emanuel Wilson', wr1: 'Jayden Reed', wr2: 'Romeo Doubs', te1: 'Tucker Kraft', olStartersHealthy: 5, olHealthPct: 91, olSwingReserve: 'Jordan Morgan', olKeyAbsenceNote: 'Elgton Jenkins & Zach Tom full', defStartersHealthy: 10, defHealthPct: 88, defKeyAbsenceNote: 'Xavier McKinney & Rashan Gary full' },
-  PIT: { team: 'PIT', qb1: 'Mason Rudolph', qbBackup: 'Skylar Thompson', rb1: 'Jaylen Warren', rbBackup: 'Kaleb Johnson', wr1: 'DK Metcalf', wr2: 'Michael Pittman Jr. / Calvin Austin', te1: 'Pat Freiermuth', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Spencer Anderson', olKeyAbsenceNote: '5-man interior stable for MNF', defStartersHealthy: 10, defHealthPct: 91, defKeyAbsenceNote: 'T.J. Watt & Minkah Fitzpatrick full' },
-  JAX: { team: 'JAX', qb1: 'Trevor Lawrence', qbBackup: 'Nick Mullens', rb1: 'Travis Etienne Jr.', rbBackup: 'Bhayshul Tuten', wr1: 'Brian Thomas Jr.', wr2: 'Travis Hunter', te1: 'Brenton Strange', olStartersHealthy: 5, olHealthPct: 89, olSwingReserve: 'Walker Little', olKeyAbsenceNote: 'Walker Little + Ezra Cleveland active', defStartersHealthy: 10, defHealthPct: 88, defKeyAbsenceNote: 'Josh Hines-Allen & Travon Walker clean' },
+  GB: { team: 'GB', qb1: 'Jordan Love', qbBackup: 'Sean Clifford', rb1: 'Josh Jacobs', rbBackup: 'Emanuel Wilson', wr1: 'Christian Watson', wr2: 'Matthew Golden', te1: 'Tucker Kraft', olStartersHealthy: 5, olHealthPct: 91, olSwingReserve: 'Jordan Morgan', olKeyAbsenceNote: 'Jayden Reed (IR); Elgton Jenkins & Zach Tom full; Romeo Doubs signed with NE in 2026', defStartersHealthy: 10, defHealthPct: 88, defKeyAbsenceNote: 'Xavier McKinney & Rashan Gary full' },
+  PIT: { team: 'PIT', qb1: 'Mason Rudolph', qbBackup: 'Skylar Thompson', rb1: 'Jaylen Warren', rbBackup: 'Kaleb Johnson', wr1: 'DK Metcalf', wr2: 'Michael Pittman Jr.', te1: 'Pat Freiermuth', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Spencer Anderson', olKeyAbsenceNote: '5-man interior stable for MNF', defStartersHealthy: 10, defHealthPct: 91, defKeyAbsenceNote: 'T.J. Watt & Minkah Fitzpatrick full' },
+  JAX: { team: 'JAX', qb1: 'Trevor Lawrence', qbBackup: 'Nick Mullens', rb1: 'Travis Etienne Jr.', rbBackup: 'Bhayshul Tuten', wr1: 'Parker Washington', wr2: 'Jakobi Meyers', te1: 'Brenton Strange', olStartersHealthy: 5, olHealthPct: 89, olSwingReserve: 'Walker Little', olKeyAbsenceNote: 'Brian Thomas Jr. Q (hamstring); Travis Hunter Q (thumb); Walker Little + Ezra Cleveland active', defStartersHealthy: 10, defHealthPct: 88, defKeyAbsenceNote: 'Josh Hines-Allen & Travon Walker clean' },
+  DAL: { team: 'DAL', qb1: 'Dak Prescott', qbBackup: 'Sam Howell', rb1: 'Javonte Williams', rbBackup: 'Jaydon Blue / Malik Davis', wr1: 'CeeDee Lamb', wr2: 'George Pickens', te1: 'Jake Ferguson', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Brock Hoffman', olKeyAbsenceNote: 'Dak Prescott & George Pickens full; monitor CeeDee Lamb designation', defStartersHealthy: 9, defHealthPct: 78, defKeyAbsenceNote: 'DC Christian Parker / play-caller Mike Pettine (#31 EPA)' },
+  ARI: { team: 'ARI', qb1: 'Carson Beck', qbBackup: 'Kedon Slovis', rb1: 'Tyler Allgeier', rbBackup: 'Trey Benson', wr1: 'Marvin Harrison Jr.', wr2: 'Reggie Virgil / Simi Fehoko', te1: 'Trey McBride', olStartersHealthy: 4, olHealthPct: 82, olSwingReserve: 'Kelvin Beachum', olKeyAbsenceNote: 'Rookie QB Carson Beck starting; Marvin Harrison Jr. & Trey McBride healthy', defStartersHealthy: 9, defHealthPct: 76, defKeyAbsenceNote: 'Interim DC Teryl Austin (#32 EPA after Nick Rallis dismissal)' },
+};
+
+/**
+ * Verified Week 17 (Dec 30, 2026) 32-team starting lineup registry.
+ * Overrides late-season QB injuries & role changes without mutating historical Week 14 replays.
+ */
+export const CURRENT_WEEK_TEAM_LINEUPS: Record<string, TeamLineupSummary> = {
+  ...WEEK14_TEAM_LINEUPS,
+  NYG: {
+    ...WEEK14_TEAM_LINEUPS.NYG,
+    qb1: 'Jameis Winston (for OUT J.J. McCarthy)',
+    qbBackup: 'Jaxson Dart / NYG QB2',
+    wr1: 'Malik Nabers',
+    wr2: 'Malachi Fields',
+    te1: 'Isaiah Likely',
+    olKeyAbsenceNote: 'J.J. McCarthy OUT (broken thumb surgery); Darnell Mooney knee (rotational WR3/4 — non-factor with Nabers & Malachi Fields healthy)',
+  },
+  PIT: {
+    ...WEEK14_TEAM_LINEUPS.PIT,
+    qb1: 'Drew Allar (1st career start; Mason Rudolph Q hamstring)',
+    qbBackup: 'Mason Rudolph',
+    olKeyAbsenceNote: 'Rookie Drew Allar making 1st career NFL start; Mason Rudolph Q (hamstring)',
+  },
+  PHI: {
+    ...WEEK14_TEAM_LINEUPS.PHI,
+    qb1: 'Tanner McKee (for IR Jalen Hurts & IR Joe Milton III)',
+    qbBackup: 'Cole Payton',
+    olKeyAbsenceNote: 'Jalen Hurts IR (blood clots) & Joe Milton III IR (Week 15 ankle); Tanner McKee starts QB1',
+  },
+  MIA: {
+    ...WEEK14_TEAM_LINEUPS.MIA,
+    qb1: 'Kyle McCord (for IR Malik Willis)',
+    qbBackup: 'Tua Tagovailoa (injury/depth)',
+    olKeyAbsenceNote: 'Malik Willis OUT (season-ending core surgery after W16); Kyle McCord starts QB1',
+  },
+  TEN: {
+    ...WEEK14_TEAM_LINEUPS.TEN,
+    qb1: 'Cam Ward',
+    wr1: 'Carnell Tate (ankle DNP — missed W16)',
+    wr2: "Wan'Dale Robinson / Elic Ayomanor",
+  },
+  DAL: {
+    ...WEEK14_TEAM_LINEUPS.DAL,
+    qb1: 'Dak Prescott',
+    wr1: 'CeeDee Lamb (Q concussion protocol)',
+    wr2: 'George Pickens',
+    te1: 'Luke Schoonmaker (Jake Ferguson IR)',
+    rb1: 'Javonte Williams',
+    olKeyAbsenceNote: 'TE Jake Ferguson IR; CeeDee Lamb Q (concussion); Dak Prescott & George Pickens full',
+  },
+  TB: {
+    ...WEEK14_TEAM_LINEUPS.TB,
+    rb1: 'Sean Tucker (Bucky Irving DNP ankle/personal)',
+    olStartersHealthy: 4,
+    olHealthPct: 76,
+    olKeyAbsenceNote: 'LT Tristan Wirfs IR (knee); RB Bucky Irving DNP',
+    defStartersHealthy: 6,
+    defHealthPct: 62,
+    defKeyAbsenceNote: 'NT Vita Vea IR (knee), LB Josiah Trotter IR (ACL), S Antoine Winfield Jr. IR, OLB Al-Quadin Muhammad DNP, CB Jacob Parrish DNP',
+  },
+  ARI: {
+    ...WEEK14_TEAM_LINEUPS.ARI,
+    qb1: 'Carson Beck',
+    qbBackup: 'Kedon Slovis (Q abdomen)',
+    rb1: 'Tyler Allgeier',
+    wr1: 'Marvin Harrison Jr.',
+    wr2: 'Reggie Virgil / Simi Fehoko',
+    te1: 'Trey McBride',
+  },
+  BAL: {
+    ...WEEK14_TEAM_LINEUPS.BAL,
+    qb1: 'Jacoby Brissett (Lamar Jackson shut down for final 2 games)',
+    defStartersHealthy: 6,
+    defHealthPct: 64,
+    defKeyAbsenceNote: 'S Kyle Hamilton OUT (groin), CB Marlon Humphrey OUT (stinger), CB Chidobe Awuzie OUT (neck); OT Ronnie Stanley OUT (ankle)',
+  },
 };
 
 export function getConfirmedTeamLineup(team: string): TeamLineupSummary | null {
   return WEEK14_TEAM_LINEUPS[team.toUpperCase()] || null;
+}
+
+export function getCurrentWeekTeamLineup(team: string): TeamLineupSummary | null {
+  return CURRENT_WEEK_TEAM_LINEUPS[team.toUpperCase()] || null;
+}
+
+export interface RosterIntegrityAuditReport {
+  passed: boolean;
+  teamCount: number;
+  missingTeams: string[];
+  missingDcTeams: string[];
+  duplicatePlayers: Array<{ player: string; teams: string[] }>;
+  truthMismatches: Array<{ team: string; slot: string; player: string; reason: string }>;
+}
+
+/**
+ * Automated Roster-Truth Integrity Gate verifying:
+ * 1) 32/32 NFL teams exist in lineups (and optional DC profile keys)
+ * 2) Zero primary starters (qb1/rb1/wr1/wr2/te1) appear on more than one NFL team
+ * 3) Zero wrong-team, IR, Practice Squad, Free Agent, or Suspended players sit unflagged as starters
+ */
+export function auditRosterRegistryIntegrity(
+  lineups: Record<string, TeamLineupSummary> = CURRENT_WEEK_TEAM_LINEUPS,
+  dcTeams?: string[],
+  truthRegistry: Record<string, SleeperRosterRecord> = CURRENT_WEEK_ROSTER_TRUTH_OVERRIDES
+): RosterIntegrityAuditReport {
+  const missingTeams = ALL_NFL_TEAMS.filter((t) => !lineups[t]);
+  const missingDcTeams = dcTeams
+    ? ALL_NFL_TEAMS.filter((t) => !dcTeams.includes(t))
+    : [];
+
+  const starterSlots = ['qb1', 'rb1', 'wr1', 'wr2', 'te1'] as const;
+  const playerTeamMap = new Map<string, Set<string>>();
+  const truthMismatches: RosterIntegrityAuditReport['truthMismatches'] = [];
+
+  for (const [teamCode, lineup] of Object.entries(lineups)) {
+    for (const slot of starterSlots) {
+      const names = extractPrimaryPlayerNames(lineup[slot] || '');
+      for (const name of names) {
+        const key = name.toLowerCase();
+        if (!playerTeamMap.has(key)) playerTeamMap.set(key, new Set<string>());
+        playerTeamMap.get(key)!.add(teamCode);
+
+        const truth = truthRegistry[key];
+        if (!truth) continue;
+        if (
+          truth.rosterStatus === 'IR' ||
+          truth.rosterStatus === 'OUT' ||
+          truth.rosterStatus === 'PRACTICE_SQUAD' ||
+          truth.rosterStatus === 'FREE_AGENT' ||
+          truth.rosterStatus === 'SUSPENDED'
+        ) {
+          truthMismatches.push({
+            team: teamCode,
+            slot: slot.toUpperCase(),
+            player: name,
+            reason: `Canonical status is ${truth.rosterStatus}${truth.team ? ` (${truth.team})` : ''}`,
+          });
+        } else if (truth.team && truth.team !== teamCode) {
+          truthMismatches.push({
+            team: teamCode,
+            slot: slot.toUpperCase(),
+            player: name,
+            reason: `Wrong team: listed on ${teamCode}, canonical team is ${truth.team}`,
+          });
+        }
+      }
+    }
+  }
+
+  const duplicatePlayers: RosterIntegrityAuditReport['duplicatePlayers'] = [];
+  for (const [player, teamsSet] of playerTeamMap.entries()) {
+    if (teamsSet.size > 1) {
+      duplicatePlayers.push({
+        player,
+        teams: Array.from(teamsSet).sort(),
+      });
+    }
+  }
+
+  const passed =
+    missingTeams.length === 0 &&
+    missingDcTeams.length === 0 &&
+    duplicatePlayers.length === 0 &&
+    truthMismatches.length === 0;
+
+  return {
+    passed,
+    teamCount: Object.keys(lineups).length,
+    missingTeams,
+    missingDcTeams,
+    duplicatePlayers,
+    truthMismatches,
+  };
 }
 
 export function applyConfirmedLineupPatch(
@@ -304,7 +520,7 @@ const BASELINE_INJURY_SEEDS: BaselineInjurySeed[] = [
   { gameId: '2026_14_MIN_NE', team: 'MIN', opponent: 'NE', side: 'DEFENSE', playerName: 'Blake Cashman', position: 'MLB', roleTier: 'STARTER', status: 'QUESTIONABLE', injury: 'Back', practiceLog: 'LP Wed · T-90m Watch', reserveReplacement: 'Ivan Pace Jr.' },
 
   { gameId: '2026_14_ATL_CLE', team: 'ATL', opponent: 'CLE', side: 'OFFENSE', playerName: 'Michael Penix Jr.', position: 'QB', roleTier: 'STARTER', status: 'OUT', injury: 'Left Shoulder', practiceLog: 'Ruled OUT Week 14', reserveReplacement: 'Andy Dalton starts QB1' },
-  { gameId: '2026_14_ATL_CLE', team: 'CLE', opponent: 'ATL', side: 'OFFENSE', playerName: 'Deshaun Watson', position: 'QB', roleTier: 'STARTER', status: 'IR', injury: 'Knee / Leg', practiceLog: 'Out Season (IR)', reserveReplacement: 'Dillon Gabriel starts QB1' },
+  { gameId: '2026_14_ATL_CLE', team: 'CLE', opponent: 'ATL', side: 'OFFENSE', playerName: 'Deshaun Watson', position: 'QB', roleTier: 'STARTER', status: 'IR', injury: 'Knee / Leg', practiceLog: 'Out Season (IR)', reserveReplacement: 'Shedeur Sanders starts QB1' },
   { gameId: '2026_14_ATL_CLE', team: 'CLE', opponent: 'ATL', side: 'DEFENSE', playerName: 'Carson Schwesinger', position: 'MLB', roleTier: 'STARTER', status: 'IR', injury: 'Leg Fracture', practiceLog: 'Long-Term IR', reserveReplacement: 'Mohamoud Diabate' },
 
   { gameId: '2026_14_CHI_MIA', team: 'CHI', opponent: 'MIA', side: 'OFFENSE', playerName: 'Colston Loveland', position: 'TE', roleTier: 'STARTER', status: 'OUT', injury: 'Knee', practiceLog: 'DNP · Expected Multi-Week', reserveReplacement: 'Cole Kmet full-time TE1' },

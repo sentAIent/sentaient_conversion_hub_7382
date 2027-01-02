@@ -109,6 +109,16 @@ export const CURATED_FRESH_BANK = {
       title: 'In-person discovery beats passive scrolling',
       bodyText: 'People are craving genuine presence at local cafes, conferences, and community gatherings. Icebreaker bridges the last ten feet with effortless radar-free prompts that turn proximity into real conversation.',
     },
+    {
+      angle: 'ugc_problem_relief',
+      title: 'I met three collaborators without a business card',
+      bodyText: 'Networking events feel stiff until you share real context. Checking into Icebreaker surfaced founders, designers, and engineers right in the lobby who actually wanted to talk over espresso—zero awkward small talk.',
+    },
+    {
+      angle: 'bts_team_craft',
+      title: 'One tap makes you invisible in any room',
+      bodyText: 'Safety comes first inside real-world social apps. Icebreaker only shows your presence while you actively check into a venue, and a single tap hides you instantly whenever you want quiet focus.',
+    },
   ],
   fantasyquant: [
     {

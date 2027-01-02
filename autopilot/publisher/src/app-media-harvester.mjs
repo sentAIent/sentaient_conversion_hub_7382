@@ -10,6 +10,8 @@ import ffprobeStatic from 'ffprobe-static';
 import { REPO_ROOT } from './env.mjs';
 import { findChromeExecutable } from './avatar-3d-renderer.mjs';
 
+export const DEFAULT_DEMO_DURATION_SEC = 16.0;
+
 export const FOCUS_8_BRANDS = [
   'icebreaker',
   'mindwave',
@@ -267,6 +269,7 @@ function parseCliArgs(argv = process.argv.slice(2)) {
     force: false,
     useLocalDist: false,
     liveVideo: false,
+    durationSec: DEFAULT_DEMO_DURATION_SEC,
   };
   for (const arg of argv) {
     if (arg === '--all') out.all = true;
@@ -280,7 +283,10 @@ function parseCliArgs(argv = process.argv.slice(2)) {
     else if (arg === '--demos-only') out.demosOnly = true;
     else if (arg === '--force') out.force = true;
     else if (arg === '--local-dist') out.useLocalDist = true;
-    else if (arg.startsWith('--brand=')) {
+    else if (arg.startsWith('--duration=')) {
+      const parsed = Number(arg.slice('--duration='.length).trim());
+      if (Number.isFinite(parsed) && parsed >= 5 && parsed <= 45) out.durationSec = Math.round(parsed * 10) / 10;
+    } else if (arg.startsWith('--brand=')) {
       const val = arg.slice('--brand='.length).trim().toLowerCase();
       if (val) out.brands.push(...val.split(',').map((s) => s.trim()).filter(Boolean));
     } else if (arg.startsWith('--base-url=')) {
@@ -296,6 +302,7 @@ function parseCliArgs(argv = process.argv.slice(2)) {
 function resolveBrowserExecutable() {
   const home = process.env.HOME || '';
   const candidates = [
+    process.env.PLAYWRIGHT_CHROME_PATH,
     findChromeExecutable(),
     path.join(home, 'Library/Caches/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-x64/chrome-headless-shell'),
   ].filter((p) => p && fs.existsSync(p));
@@ -305,11 +312,26 @@ function resolveBrowserExecutable() {
 async function launchHarvesterBrowser() {
   const { chromium } = await import('playwright-core');
   const execPath = resolveBrowserExecutable();
+  const isMac = process.platform === 'darwin';
   const launchOpts = {
     headless: true,
-    // Never pass --use-angle=swiftshader on macOS (it hangs WebGL captures).
-    args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio'],
-    timeout: 45000,
+    ...(isMac
+      ? {
+          ignoreDefaultArgs: ['--enable-unsafe-swiftshader'],
+          args: [
+            '--no-sandbox',
+            '--disable-dev-shm-usage',
+            '--mute-audio',
+            '--use-gl=angle',
+            '--use-angle=metal',
+            '--enable-webgl',
+            '--ignore-gpu-blocklist',
+          ],
+        }
+      : {
+          args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio'],
+        }),
+    timeout: 60000,
   };
   if (execPath) launchOpts.executablePath = execPath;
   return chromium.launch(launchOpts);
@@ -482,6 +504,26 @@ async function handleAppModalsAndGates(page, app) {
         await page.keyboard.press('Escape').catch(() => {});
         await page.waitForTimeout(700);
       }
+    } else if (id === 'sphinx') {
+      await page.evaluate(() => {
+        document.querySelectorAll('button').forEach((b) => {
+          const clean = (b.textContent || '').trim().toLowerCase().replace(/^[✓✔✕×•\s]+/, '');
+          const title = (b.title || '').trim().toLowerCase();
+          if (clean === 'skip for now' || clean === 'got it' || clean === 'dismiss' || title === 'close setup guide') {
+            try { b.click(); } catch {}
+          }
+        });
+      }).catch(() => {});
+      await page.waitForTimeout(700);
+      await page.evaluate(() => {
+        document.querySelectorAll('button').forEach((b) => {
+          const clean = (b.textContent || '').trim().toLowerCase().replace(/^[✓✔✕×•\s]+/, '');
+          if (clean === 'accept all' || clean === 'essential only' || clean === 'accept') {
+            try { b.click(); } catch {}
+          }
+        });
+      }).catch(() => {});
+      await page.waitForTimeout(1200);
     } else if (id === 'interstellar') {
       await page.evaluate(() => {
         const btn = Array.from(document.querySelectorAll('button')).find((b) =>
@@ -493,9 +535,10 @@ async function handleAppModalsAndGates(page, app) {
     } else if (id === 'maya') {
       for (let step = 0; step < 5; step += 1) {
         const clicked = await page.evaluate(() => {
-          const btn = Array.from(document.querySelectorAll('button')).find((b) =>
-            /^(Next|Skip|Get Started|Enter|Continue|Start|Done)\b/i.test((b.textContent || '').trim())
-          );
+          const btn = Array.from(document.querySelectorAll('button')).find((b) => {
+            const clean = (b.textContent || '').trim().replace(/^[✓✔✕×•\s]+/, '');
+            return /^(Skip|Get Started|Enter|Done|Accept All|Accept & Continue|I Consent & Continue|Got it)$/i.test(clean);
+          });
           if (btn) {
             btn.click();
             return true;
@@ -503,9 +546,33 @@ async function handleAppModalsAndGates(page, app) {
           return false;
         });
         if (!clicked) break;
-        await page.waitForTimeout(750);
+        await page.waitForTimeout(600);
       }
-      await page.waitForTimeout(2400);
+      // Explicitly clear bottom Privacy & Consent bar if still present
+      await page.evaluate(() => {
+        document.querySelectorAll('button').forEach((b) => {
+          const clean = (b.textContent || '').trim().toLowerCase().replace(/^[✓✔✕×•\s]+/, '');
+          if (
+            clean === 'accept all' ||
+            clean === 'accept' ||
+            clean === 'got it' ||
+            clean.includes('accept & continue') ||
+            clean.includes('consent & continue')
+          ) {
+            try { b.click(); } catch {}
+          }
+        });
+      }).catch(() => {});
+      // Wait up to 22s for 3D VRM companion avatar canvas to mount & finish loading past spinner
+      for (let i = 0; i < 44; i += 1) {
+        const ready = await page.evaluate(() => ({
+          spinner: /Loading companion avatar/i.test(document.body?.innerText || ''),
+          hasCanvas: document.querySelectorAll('canvas').length > 0,
+        })).catch(() => ({ spinner: true, hasCanvas: false }));
+        if (!ready.spinner && ready.hasCanvas) break;
+        await page.waitForTimeout(500);
+      }
+      await page.waitForTimeout(1500);
     } else if (id === 'contangoquant') {
       await page.evaluate(() => {
         const btn = Array.from(document.querySelectorAll('button')).find((b) =>
@@ -550,6 +617,30 @@ async function openEcosystemSandboxView(page, baseUrl, sandboxKey) {
   await page.waitForTimeout(500);
 }
 
+export function computeLiveVideoTrimStartSec(setupElapsedMs = 0) {
+  const safeMs = Number.isFinite(Number(setupElapsedMs)) ? Math.max(0, Number(setupElapsedMs)) : 0;
+  return Math.round(Math.max(0.9, safeMs / 1000 + 0.35) * 100) / 100;
+}
+
+export function shouldDismissModalButton(text = '', aria = '') {
+  const rawText = String(text || '').trim().toLowerCase();
+  const rawAria = String(aria || '').trim().toLowerCase();
+  if (/close sandbox|close drawer|studio|menu|tab|mode/i.test(`${rawText} ${rawAria}`)) {
+    return false;
+  }
+  const clean = rawText.replace(/^[✓✔✕×•\s]+/, '').trim();
+  return (
+    clean === 'skip for now' ||
+    clean === 'accept' ||
+    clean === 'accept all' ||
+    clean === 'essential only' ||
+    clean === 'got it' ||
+    clean === 'dismiss' ||
+    clean.includes('accept & continue') ||
+    clean.includes('consent & continue')
+  );
+}
+
 async function dismissTransientModals(page) {
   await page
     .evaluate(() => {
@@ -565,13 +656,16 @@ async function dismissTransientModals(page) {
           const aria = (el.getAttribute('aria-label') || '').toLowerCase();
           // Never close the sandbox drawer we intentionally opened!
           if (/close sandbox|close drawer|studio|menu|tab|mode/i.test(`${text} ${aria}`)) return;
+          const clean = text.replace(/^[✓✔✕×•\s]+/, '').trim();
           if (
-            text === 'skip for now' ||
-            text === 'accept' ||
-            text === 'accept all' ||
-            text === 'got it' ||
-            text === 'dismiss' ||
-            text.includes('accept & continue')
+            clean === 'skip for now' ||
+            clean === 'accept' ||
+            clean === 'accept all' ||
+            clean === 'essential only' ||
+            clean === 'got it' ||
+            clean === 'dismiss' ||
+            clean.includes('accept & continue') ||
+            clean.includes('consent & continue')
           ) {
             try { el.click(); } catch {}
           }
@@ -587,7 +681,7 @@ export async function encodeDemoVideoFromFrames({
   width = 1080,
   height = 1920,
   fps = 24,
-  totalSec = 7.0,
+  totalSec = DEFAULT_DEMO_DURATION_SEC,
 }) {
   const valid = framePaths.filter((p) => p && fs.existsSync(p));
   if (valid.length === 0) {
@@ -742,7 +836,7 @@ export async function captureAllAppWorlds({
   return results;
 }
 
-export async function auditRecordedDemoVideo({ videoPath, minDurationSec = 5.0, minBytes = 80 * 1024 } = {}) {
+export async function auditRecordedDemoVideo({ videoPath, minDurationSec = 5.0, minBytes = 80 * 1024, minMotionDelta = 0 } = {}) {
   const issues = [];
   if (!videoPath || !fs.existsSync(videoPath)) {
     return { passed: false, issues: ['Missing demo video file.'], durationSec: 0, width: 0, height: 0, bytes: 0, motionDelta: 0 };
@@ -780,11 +874,8 @@ export async function auditRecordedDemoVideo({ videoPath, minDurationSec = 5.0, 
     const tmpAudit = path.join(path.dirname(videoPath), `_qa_${Date.now()}`);
     fs.mkdirSync(tmpAudit, { recursive: true });
     try {
-      const timestamps = [
-        Math.min(Math.max(0.5, durationSec * 0.16), durationSec - 0.3),
-        Math.min(Math.max(1.0, durationSec * 0.50), durationSec - 0.3),
-        Math.min(Math.max(1.5, durationSec * 0.82), durationSec - 0.3),
-      ];
+      const ratios = [0.12, 0.31, 0.50, 0.69, 0.88];
+      const timestamps = ratios.map((r) => Math.min(Math.max(0.3, durationSec * r), Math.max(0.3, durationSec - 0.25)));
       const frameMeans = [];
       const frameBufs = [];
       for (let i = 0; i < timestamps.length; i += 1) {
@@ -808,12 +899,20 @@ export async function auditRecordedDemoVideo({ videoPath, minDurationSec = 5.0, 
           issues.push(`Detected blank/dark frame in demo video (${JSON.stringify(frameMeans.map((m) => ({ mean: Math.round(m.mean), stdev: Math.round(m.stdev) })))}).`);
         }
         if (frameBufs.length >= 2) {
-          const a = frameBufs[0];
-          const b = frameBufs[frameBufs.length - 1];
-          let diffSum = 0;
-          const len = Math.min(a.length, b.length);
-          for (let i = 0; i < len; i += 1) diffSum += Math.abs(a[i] - b[i]);
-          motionDelta = Math.round((diffSum / (len || 1)) * 100) / 100;
+          let maxPairDiff = 0;
+          for (let i = 0; i < frameBufs.length - 1; i += 1) {
+            const a = frameBufs[i];
+            const b = frameBufs[i + 1];
+            let diffSum = 0;
+            const len = Math.min(a.length, b.length);
+            for (let k = 0; k < len; k += 1) diffSum += Math.abs(a[k] - b[k]);
+            const pairDiff = diffSum / (len || 1);
+            if (pairDiff > maxPairDiff) maxPairDiff = pairDiff;
+          }
+          motionDelta = Math.round(maxPairDiff * 100) / 100;
+          if (minMotionDelta > 0 && motionDelta < minMotionDelta) {
+            issues.push(`Video appears static/frozen (motionDelta ${motionDelta} < ${minMotionDelta}).`);
+          }
         }
       }
     } catch (err) {
@@ -848,19 +947,59 @@ async function smoothScrollPage(page, totalPx = 650, durationMs = 2400) {
   ).catch(() => {});
 }
 
+async function applyPreSeededConsentInitScript(target) {
+  await target.addInitScript(() => {
+    try {
+      localStorage.setItem('maya-consent', JSON.stringify({ accepted: true, timestamp: Date.now() }));
+      localStorage.setItem('sentaient-consent', 'accepted');
+      localStorage.setItem('maya_onboarding_seen', 'true');
+      localStorage.setItem('sphinx_setup_guide_welcomed_v1', 'true');
+      localStorage.setItem('sphinx_cookie_consent', 'all');
+    } catch {}
+  });
+}
+
+async function clickButtonMatching(page, matcher) {
+  return page.evaluate((src) => {
+    const re = new RegExp(src, 'i');
+    const buttons = Array.from(document.querySelectorAll('button'));
+    const target = buttons.find((b) => {
+      const r = b.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return false;
+      const hay = `${(b.textContent || '').trim()} ${b.title || ''} ${b.getAttribute('aria-label') || ''}`.replace(/\s+/g, ' ');
+      return re.test(hay);
+    });
+    if (target) {
+      try { target.click(); return true; } catch { return false; }
+    }
+    return false;
+  }, matcher.source).catch(() => false);
+}
+
+async function closeTopOverlay(page) {
+  const closed = await clickButtonMatching(
+    page,
+    /^(close|×|✕|x|done)$|close (?:modal|panel|sidebar|drawer|suite|guide|alert|route|preset|dialog)/i
+  );
+  if (!closed) await page.keyboard.press('Escape').catch(() => {});
+}
+
 export async function recordLiveAppDemoVideo({
   browser,
   app,
   targetUrl,
   fallbackUrl = null,
   outPath,
+  durationSec = DEFAULT_DEMO_DURATION_SEC,
 } = {}) {
+  const safeDuration = Math.max(5.0, Number(durationSec) || DEFAULT_DEMO_DURATION_SEC);
   const tmpVidDir = path.join(path.dirname(outPath), `_live_vid_${Date.now()}`);
   fs.mkdirSync(tmpVidDir, { recursive: true });
   let ctx = null;
   let page = null;
   let rawWebmPath = null;
   try {
+    const ctxCreatedAt = Date.now();
     ctx = await browser.newContext({
       viewport: { width: 540, height: 960 },
       deviceScaleFactor: 1,
@@ -868,15 +1007,18 @@ export async function recordLiveAppDemoVideo({
       hasTouch: true,
       recordVideo: { dir: tmpVidDir, size: { width: 540, height: 960 } },
     });
+    await applyPreSeededConsentInitScript(ctx);
     page = await ctx.newPage();
     const candidates = [targetUrl, fallbackUrl].filter((u, i, a) => u && a.indexOf(u) === i);
     let loaded = false;
     for (const url of candidates) {
       try {
-        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 28000 });
+        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
         await page.addStyleTag({ content: CLEAN_DEMO_CSS }).catch(() => {});
-        await page.waitForTimeout(1600);
+        await page.waitForTimeout(1800);
         await handleAppModalsAndGates(page, app);
+        await dismissTransientModals(page);
+        await page.waitForTimeout(700);
         await dismissTransientModals(page);
         loaded = true;
         break;
@@ -886,38 +1028,136 @@ export async function recordLiveAppDemoVideo({
     }
     if (!loaded) throw new Error(`Could not load live video target for ${app.brandId}`);
 
-    // Choreographed ~7.8s live app interaction sequence
-    if (app.brandId === 'mindwave') {
-      await smoothScrollPage(page, 280, 1800);
-      await page.evaluate(() => {
-        const btn = Array.from(document.querySelectorAll('button')).find((b) => /theta|alpha|delta|gamma|focus/i.test(b.textContent || ''));
-        if (btn) btn.click();
-      }).catch(() => {});
-      await page.waitForTimeout(1600);
-      await smoothScrollPage(page, 420, 2400);
-      await page.waitForTimeout(1500);
-    } else if (app.brandId === 'interstellar') {
-      await page.waitForTimeout(1400);
-      await page.evaluate(() => {
-        const btn = Array.from(document.querySelectorAll('button')).find((b) => /missions|starmap|base|fly/i.test(b.textContent || ''));
-        if (btn) btn.click();
-      }).catch(() => {});
+    // Pre-stage Sphinx's dramatic 3D Satellite tactical map BEFORE trimStart so frame 1 pops immediately
+    if (app.brandId === 'sphinx') {
+      await clickButtonMatching(page, /high-resolution|satellite/i);
+      await page.waitForTimeout(1800);
+      await clickButtonMatching(page, /3d ar|perspective view/i);
+      await page.waitForTimeout(1800);
+      await dismissTransientModals(page);
+    }
+
+    const trimStartSec = computeLiveVideoTrimStartSec(Date.now() - ctxCreatedAt);
+
+    // Choreographed multi-screen interactive product tours (~17.5s+ after trimStart, trimmed cleanly to safeDuration)
+    if (app.brandId === 'maya') {
+      // 0–3.2s: Live 3D Maya VRM avatar camera angles (PORTRAIT -> 3/4 SHOT -> FULL -> PORTRAIT)
+      await page.waitForTimeout(1000);
+      await clickButtonMatching(page, /^3\/4 shot$/i);
+      await page.waitForTimeout(1100);
+      await clickButtonMatching(page, /^full$/i);
+      await page.waitForTimeout(1100);
+      // 3.2–6.4s: Open Customize / Avatar Studio panel
+      await clickButtonMatching(page, /^customize$/i);
       await page.waitForTimeout(2400);
-      await smoothScrollPage(page, 320, 2200);
-      await page.waitForTimeout(1400);
+      await closeTopOverlay(page);
+      await page.waitForTimeout(700);
+      // 6.4–10.0s: Send real prompt & switch Chat -> Memory
+      await clickButtonMatching(page, /^portrait$/i);
+      const msgBox = page.locator('textarea, input[placeholder*="Message Maya" i]').first();
+      if (await msgBox.count().catch(() => 0)) {
+        await msgBox.click({ timeout: 3000 }).catch(() => {});
+        await msgBox.fill('Plan my Q1 launch and draft 3 viral hooks', { timeout: 3000 }).catch(() => {});
+        await page.waitForTimeout(600);
+        const sent = await clickButtonMatching(page, /^send message$/i);
+        if (!sent) await page.keyboard.press('Enter').catch(() => {});
+        await page.waitForTimeout(1800);
+      } else {
+        await page.waitForTimeout(2400);
+      }
+      await clickButtonMatching(page, /^memory$/i);
+      await page.waitForTimeout(1300);
+      // 10.0–13.8s: Showcase Tools / Habits / Studio surfaces
+      const openedTools = await clickButtonMatching(page, /^tools$/i);
+      await page.waitForTimeout(1800);
+      if (openedTools) await closeTopOverlay(page);
+      const openedApps = await clickButtonMatching(page, /^apps$/i);
+      await page.waitForTimeout(1900);
+      if (openedApps) await closeTopOverlay(page);
+      // 13.8–17.8s: Return to live 3D Maya stage with active chat
+      await clickButtonMatching(page, /^chat$/i);
+      await page.waitForTimeout(1000);
+      await clickButtonMatching(page, /^3\/4 shot$/i);
+      await page.waitForTimeout(2400);
+    } else if (app.brandId === 'sphinx') {
+      // 0–3.6s: Live 3D AR Satellite map zoom, pan & rotate
+      await clickButtonMatching(page, /^zoom in$/i);
+      await page.waitForTimeout(700);
+      await page.mouse.move(270, 480);
+      await page.mouse.down();
+      await page.mouse.move(190, 410, { steps: 14 });
+      await page.mouse.up();
+      await page.waitForTimeout(800);
+      await clickButtonMatching(page, /rotate map clockwise/i);
+      await page.waitForTimeout(1100);
+      // 3.6–7.4s: Open Tactical Layers Sidebar & scroll live OSINT Data Points
+      await clickButtonMatching(page, /open tactical layers/i);
+      await page.waitForTimeout(1100);
+      await page.evaluate(() => {
+        const scrollable = Array.from(document.querySelectorAll('div, aside, section')).find(
+          (el) => el.scrollHeight > el.clientHeight + 120 && el.getBoundingClientRect().height > 300
+        );
+        if (scrollable) scrollable.scrollTo({ top: 380, behavior: 'smooth' });
+      }).catch(() => {});
+      await page.waitForTimeout(2100);
+      await clickButtonMatching(page, /close tactical layers|hide layers|open tactical layers/i);
+      await page.waitForTimeout(600);
+      // 7.4–10.8s: Open Tactical Defense / Mission Presets suite
+      const openedSuite = await clickButtonMatching(page, /tactical mission presets/i);
+      await page.waitForTimeout(2600);
+      if (openedSuite) await closeTopOverlay(page);
+      await page.waitForTimeout(500);
+      // 10.8–14.2s: Open Multi-Channel Tactical Alert Command Center (or Route Planning)
+      const openedAlert = await clickButtonMatching(page, /multi-channel tactical alert command/i);
+      await page.waitForTimeout(2700);
+      if (openedAlert) await closeTopOverlay(page);
+      await page.waitForTimeout(500);
+      // 14.2–17.8s: Tactical Dark -> Satellite switch & sweeping pan finale
+      await clickButtonMatching(page, /dark gray|tactical dark/i);
+      await page.waitForTimeout(1300);
+      await clickButtonMatching(page, /high-resolution|satellite/i);
+      await page.mouse.move(220, 440);
+      await page.mouse.down();
+      await page.mouse.move(320, 520, { steps: 14 });
+      await page.mouse.up();
+      await page.waitForTimeout(1800);
+    } else if (app.brandId === 'mindwave') {
+      await smoothScrollPage(page, 280, 2200);
+      await clickButtonMatching(page, /theta|alpha|delta|gamma|focus/i);
+      await page.waitForTimeout(2800);
+      await smoothScrollPage(page, 460, 3200);
+      await page.waitForTimeout(2400);
+      await smoothScrollPage(page, 420, 3200);
+      await page.waitForTimeout(2200);
+      await smoothScrollPage(page, -380, 2200);
+    } else if (app.brandId === 'interstellar') {
+      await page.waitForTimeout(2200);
+      await clickButtonMatching(page, /missions|starmap|base|fly/i);
+      await page.waitForTimeout(3400);
+      await smoothScrollPage(page, 360, 2800);
+      await page.waitForTimeout(2800);
+      await clickButtonMatching(page, /fleet|ship|hangar|radar/i);
+      await page.waitForTimeout(3400);
+      await page.waitForTimeout(2800);
     } else if (app.brandId === 'autopilot' && app.secondaryAppUrl) {
-      await smoothScrollPage(page, 340, 2000);
+      await smoothScrollPage(page, 380, 2800);
+      await page.waitForTimeout(1800);
       const baseOrigin = new URL(page.url()).origin;
       await page.goto(`${baseOrigin}${app.secondaryAppUrl}`, { waitUntil: 'domcontentloaded', timeout: 22000 }).catch(() => {});
       await page.addStyleTag({ content: CLEAN_DEMO_CSS }).catch(() => {});
+      await page.waitForTimeout(2800);
+      await smoothScrollPage(page, 480, 3400);
+      await page.waitForTimeout(2400);
+      await smoothScrollPage(page, 420, 3200);
       await page.waitForTimeout(1800);
-      await smoothScrollPage(page, 380, 2000);
     } else {
-      await smoothScrollPage(page, 460, 2400);
-      await page.waitForTimeout(900);
-      await smoothScrollPage(page, 460, 2400);
-      await page.waitForTimeout(900);
-      await smoothScrollPage(page, -240, 1400);
+      await smoothScrollPage(page, 460, 3200);
+      await page.waitForTimeout(1800);
+      await smoothScrollPage(page, 520, 3400);
+      await page.waitForTimeout(1800);
+      await smoothScrollPage(page, 460, 3200);
+      await page.waitForTimeout(1800);
+      await smoothScrollPage(page, -360, 2400);
     }
 
     const vid = page.video();
@@ -935,22 +1175,26 @@ export async function recordLiveAppDemoVideo({
       ffmpegStatic,
       [
         '-y',
-        '-ss', '0.9',
+        '-ss', String(trimStartSec),
         '-i', rawWebmPath,
-        '-t', '7.5',
+        '-t', String(safeDuration),
         '-vf', 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,format=yuv420p',
         '-c:v', 'libx264',
         '-preset', 'veryfast',
-        '-crf', '21',
+        '-crf', '22',
         '-pix_fmt', 'yuv420p',
         '-movflags', '+faststart',
         '-an',
         outPath,
       ],
-      { timeout: 120000 }
+      { timeout: 150000 }
     );
 
-    const qa = await auditRecordedDemoVideo({ videoPath: outPath, minDurationSec: 5.0 });
+    const qa = await auditRecordedDemoVideo({
+      videoPath: outPath,
+      minDurationSec: Math.max(12.0, safeDuration - 2.0),
+      minMotionDelta: 3.0,
+    });
     return { ok: qa.passed, captureMode: 'playwright_live_video', ...qa };
   } catch (err) {
     return { ok: false, captureMode: 'playwright_live_video', issues: [err?.message || String(err)], durationSec: 0, width: 0, height: 0, bytes: 0, motionDelta: 0 };
@@ -968,6 +1212,7 @@ export async function captureAppDemoMedia({
   force = false,
   fallbackBaseUrl = null,
   liveVideo = false,
+  durationSec = DEFAULT_DEMO_DURATION_SEC,
 } = {}) {
   const dir = path.join(APP_MEDIA_ROOT, app.brandId);
   const demo1Path = path.join(dir, 'demo_01.jpg');
@@ -987,7 +1232,7 @@ export async function captureAppDemoMedia({
       skipped: true,
       demo01: { path: `public/app-media/${app.brandId}/demo_01.jpg`, bytes: fs.statSync(demo1Path).size, entropy: await measureEntropy(demo1Path), width: 1200, height: 1500 },
       demo02: { path: `public/app-media/${app.brandId}/demo_02.jpg`, bytes: fs.statSync(demo2Path).size, entropy: await measureEntropy(demo2Path), width: 1200, height: 1500 },
-      video: { path: `public/app-media/${app.brandId}/demo.mp4`, bytes: fs.statSync(videoPath).size, width: 1080, height: 1920, durationSec: 7.0 },
+      video: { path: `public/app-media/${app.brandId}/demo.mp4`, bytes: fs.statSync(videoPath).size, width: 1080, height: 1920, durationSec },
     };
   }
 
@@ -999,6 +1244,7 @@ export async function captureAppDemoMedia({
     viewport: { width: 960, height: 1200 },
     deviceScaleFactor: 1.5,
   });
+  await applyPreSeededConsentInitScript(page);
   const orderedBases = app.preferLocalDist
     ? [fallbackBaseUrl, baseUrl]
     : [baseUrl, fallbackBaseUrl];
@@ -1100,7 +1346,7 @@ export async function captureAppDemoMedia({
         width: 1080,
         height: 1920,
         fps: 24,
-        totalSec: 7.0,
+        totalSec: durationSec,
       });
       console.log(
         `[Demo] ${app.brandId} (ui_mockups): demo_01=${Math.round(d1Meta.bytes / 1024)}KB (e=${d1Meta.entropy}), demo_02=${Math.round(d2Meta.bytes / 1024)}KB (e=${d2Meta.entropy}), demo.mp4=${Math.round(videoMeta.bytes / 1024)}KB`
@@ -1187,6 +1433,7 @@ export async function captureAppDemoMedia({
         targetUrl: liveTarget,
         fallbackUrl: liveFallback,
         outPath: videoPath,
+        durationSec,
       });
       if (liveRes.ok) {
         videoMeta = { bytes: liveRes.bytes, width: liveRes.width, height: liveRes.height, durationSec: liveRes.durationSec, captureMode: 'playwright_live_video', motionDelta: liveRes.motionDelta };
@@ -1202,9 +1449,9 @@ export async function captureAppDemoMedia({
         width: 1080,
         height: 1920,
         fps: 24,
-        totalSec: 7.0,
+        totalSec: durationSec,
       });
-      videoMeta = { ...enc, durationSec: 7.0, captureMode: 'frame_pan_fallback' };
+      videoMeta = { ...enc, durationSec, captureMode: 'frame_pan_fallback' };
     }
 
     console.log(
@@ -1224,7 +1471,7 @@ export async function captureAppDemoMedia({
   }
 }
 
-export function buildRegistryFromDisk({ baseUrl = 'https://sentaient.com', dnaConfig = null } = {}) {
+export async function buildRegistryFromDisk({ baseUrl = 'https://sentaient.com', dnaConfig = null } = {}) {
   let dnaBrands = dnaConfig?.brands || null;
   if (!dnaBrands) {
     try {
@@ -1293,6 +1540,17 @@ export function buildRegistryFromDisk({ baseUrl = 'https://sentaient.com', dnaCo
     const vidRel = `public/app-media/${app.brandId}/demo.mp4`;
     const vidAbs = path.join(REPO_ROOT, vidRel);
     if (fs.existsSync(vidAbs)) {
+      let probedDurationSec = DEFAULT_DEMO_DURATION_SEC;
+      try {
+        const probeRaw = await execFileAsync(ffprobeStatic.path, [
+          '-v', 'error',
+          '-show_entries', 'format=duration',
+          '-of', 'default=noprint_wrappers=1:nokey=1',
+          vidAbs,
+        ]);
+        const d = Number(String(probeRaw.stdout || '').trim());
+        if (Number.isFinite(d) && d > 0) probedDurationSec = Math.round(d * 100) / 100;
+      } catch {}
       assets.push({
         path: vidRel,
         type: 'app_demo_video',
@@ -1301,7 +1559,7 @@ export function buildRegistryFromDisk({ baseUrl = 'https://sentaient.com', dnaCo
         tags: [...app.demoTags, 'video', 'reel'],
         width: 1080,
         height: 1920,
-        durationSec: 7.5,
+        durationSec: probedDurationSec,
         captureMode: 'playwright_live_video',
         bytes: fs.statSync(vidAbs).size,
       });
@@ -1380,6 +1638,7 @@ async function runCli() {
             app,
             force: args.force,
             liveVideo: args.liveVideo,
+            durationSec: args.durationSec,
           });
         } catch (err) {
           console.warn(`[Demo] ${app.brandId} FAILED: ${err?.message || err}`);
@@ -1387,7 +1646,7 @@ async function runCli() {
       }
     }
 
-    const registry = buildRegistryFromDisk({ baseUrl: args.baseUrl });
+    const registry = await buildRegistryFromDisk({ baseUrl: args.baseUrl });
     const written = writeAppMediaRegistry(registry);
     const complete = Object.values(registry.brands).filter((b) => b.hasWorld3d && b.hasDemoImages && b.hasDemoVideo).length;
     console.log(`[Registry] Wrote ${written.configPath} & ${written.publicPath} (${complete}/${registry.totalApps} apps complete).`);

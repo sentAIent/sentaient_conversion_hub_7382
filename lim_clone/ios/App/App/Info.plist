@@ -78,5 +78,7 @@
 	<string>Contango Quant accesses the photo library only when you choose to upload KYC verification documents or chart snapshots.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>Contango Quant does not track users across third-party apps or websites without explicit opt-in consent.</string>
 </dict>
 </plist>

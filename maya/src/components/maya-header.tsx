@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { Settings, Sparkles, LogOut, Bot, Headphones, BarChart3, ShieldCheck, Brain, Flame, Megaphone, CalendarClock, Plug, ChevronDown, LayoutGrid, Minimize2, Globe } from "lucide-react";
+import { Settings, Sparkles, LogOut, Bot, Headphones, BarChart3, ShieldCheck, Brain, Flame, Megaphone, CalendarClock, Plug, ChevronDown, LayoutGrid, Minimize2, Globe, Tv } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -16,6 +16,14 @@ type MayaHeaderProps = {
   activeHabitsCount?: number;
   openConnections?: () => void;
   connectedAppsCount?: number;
+  openFlow?: () => void;
+  pendingApprovalsCount?: number;
+  flowPaused?: boolean;
+  openWorlds?: () => void;
+  worldsPeopleCount?: number;
+  activeWorldCallName?: string | null;
+  openSportsNetwork?: () => void;
+  sportsAlertsCount?: number;
   toggleSoundscape?: () => void;
   openAnalytics?: () => void;
   openAdmin?: () => void;
@@ -27,7 +35,7 @@ type MayaHeaderProps = {
   onOpenWebConcierge?: () => void;
 };
 
-const MayaHeader = ({ isSpeaking, openSettings, openContentStudio, promisingContentCount = 0, openHabits, activeHabitsCount = 0, openConnections, connectedAppsCount = 0, toggleSoundscape, openAnalytics, openAdmin, blindSpotMode, toggleBlindSpotMode, debateMode, toggleDebateMode, onMinimizeToLotus, onOpenWebConcierge }: MayaHeaderProps) => {
+const MayaHeader = ({ isSpeaking, openSettings, openContentStudio, promisingContentCount = 0, openHabits, activeHabitsCount = 0, openConnections, connectedAppsCount = 0, openFlow, pendingApprovalsCount = 0, flowPaused = false, openWorlds, worldsPeopleCount = 0, activeWorldCallName = null, openSportsNetwork, sportsAlertsCount = 0, toggleSoundscape, openAnalytics, openAdmin, blindSpotMode, toggleBlindSpotMode, debateMode, toggleDebateMode, onMinimizeToLotus, onOpenWebConcierge }: MayaHeaderProps) => {
   const auth = useAuth();
   const router = useRouter();
   const [showWorkspaceMenu, setShowWorkspaceMenu] = useState(false);
@@ -62,6 +70,77 @@ const MayaHeader = ({ isSpeaking, openSettings, openContentStudio, promisingCont
           </div>
         )}
 
+        {openSportsNetwork && (
+          <button
+            type="button"
+            onClick={openSportsNetwork}
+            data-testid="maya-studio-sports-network-btn"
+            title="Maya Sports Broadcast Network — Scheduled Week Summaries, Upcoming Analytics & Live Injury Wire"
+            className="relative px-2.5 py-1.5 bg-sky-500/15 hover:bg-sky-500/25 rounded-lg transition-colors border border-sky-400/35 text-sky-200 flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+          >
+            <Tv className="w-3.5 h-3.5 text-sky-300" />
+            <span className="hidden sm:inline">Sports TV</span>
+            {sportsAlertsCount > 0 && (
+              <span
+                data-testid="maya-studio-sports-network-badge"
+                className="px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold"
+              >
+                {sportsAlertsCount}
+              </span>
+            )}
+          </button>
+        )}
+
+        {openWorlds && (
+          <button
+            type="button"
+            onClick={openWorlds}
+            data-testid="maya-studio-worlds-btn"
+            title="Maya Worlds — Call specialists, mentors, friends & UGC talent anytime"
+            className={`relative px-2.5 py-1.5 rounded-lg transition-colors border flex items-center gap-1.5 text-xs font-semibold cursor-pointer ${
+              activeWorldCallName
+                ? "bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/50 text-emerald-200"
+                : "bg-cyan-500/15 hover:bg-cyan-500/25 border-cyan-400/35 text-cyan-200"
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{activeWorldCallName ? "On Call" : "Worlds"}</span>
+            {worldsPeopleCount > 0 && !activeWorldCallName && (
+              <span
+                data-testid="maya-studio-worlds-badge"
+                className="px-1.5 rounded-full bg-cyan-400 text-slate-950 text-[10px] font-bold"
+              >
+                {worldsPeopleCount}
+              </span>
+            )}
+          </button>
+        )}
+
+        {openFlow && (
+          <button
+            type="button"
+            onClick={openFlow}
+            data-testid="maya-studio-flow-btn"
+            title="Maya Flow Command Center"
+            className={`relative px-2.5 py-1.5 rounded-lg transition-colors border flex items-center gap-1.5 text-xs font-semibold cursor-pointer ${
+              flowPaused
+                ? "bg-rose-500/15 hover:bg-rose-500/25 border-rose-400/40 text-rose-200"
+                : "bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/35 text-amber-200"
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{flowPaused ? "Paused" : "Flow"}</span>
+            {pendingApprovalsCount > 0 && (
+              <span
+                data-testid="maya-studio-flow-badge"
+                className="px-1.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold"
+              >
+                {pendingApprovalsCount}
+              </span>
+            )}
+          </button>
+        )}
+
         {openConnections && (
           <button
             type="button"
@@ -88,7 +167,7 @@ const MayaHeader = ({ isSpeaking, openSettings, openContentStudio, promisingCont
             type="button"
             onClick={openHabits}
             data-testid="maya-studio-habits-btn"
-            title="Maya Habits: Scheduled Proactive Rituals & Muse Automations"
+            title="Maya Habits: Scheduled Proactive Rituals & Flow Automations"
             className="relative px-2.5 py-1.5 bg-violet-500/15 hover:bg-violet-500/25 rounded-lg transition-colors border border-violet-400/35 text-violet-200 flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
           >
             <CalendarClock className="w-3.5 h-3.5 text-violet-300" />

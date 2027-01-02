@@ -6,6 +6,8 @@ import {
   getWeeklyDiagnosticReports,
   runWeeklyAutopilotCycle,
 } from '@/lib/quant/quantLedgerStore';
+import { getFootballAnalyticsPayload } from '@/lib/quant/footballAnalyticsEngine';
+import { refreshScheduledMayaBroadcastFeed } from '@/lib/maya/scheduledBroadcastFeedStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,9 +56,16 @@ export async function GET(request: Request) {
       liveSync: searchParams.get('liveSync') !== 'false',
       dryRun: searchParams.get('dryRun') === 'true',
     });
+    const broadcastResult = await refreshScheduledMayaBroadcastFeed({
+      triggerMode: mode,
+      store: (await import('@/lib/quant/quantLedgerStore')).getQuantLedgerStore(),
+      analytics: getFootballAnalyticsPayload(),
+      persistToSupabase: searchParams.get('dryRun') !== 'true',
+    });
     return NextResponse.json({
       ok: true,
       ...result,
+      broadcastFeedSummary: broadcastResult.summary,
     });
   }
 
@@ -110,10 +119,17 @@ export async function POST(request: Request) {
     liveSync: body.liveSync !== false,
     dryRun: Boolean(body.dryRun),
   });
+  const broadcastResult = await refreshScheduledMayaBroadcastFeed({
+    triggerMode: mode,
+    store: (await import('@/lib/quant/quantLedgerStore')).getQuantLedgerStore(),
+    analytics: getFootballAnalyticsPayload(),
+    persistToSupabase: !body.dryRun,
+  });
 
   return NextResponse.json({
     ok: true,
     ...result,
+    broadcastFeedSummary: broadcastResult.summary,
     diagnostics: getWeeklyDiagnosticReports(),
   });
 }

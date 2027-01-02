@@ -24,6 +24,8 @@ import {
 import {
   DEFAULT_LAUNCHER_CONFIG,
   LAUNCHER_POSITIONS,
+  LEGACY_LAUNCHER_SUBTITLE_RE,
+  formatBrandAvatarsSubtitle,
   normalizeLauncherConfig,
 } from './mayaLauncherConfig';
 
@@ -441,13 +443,20 @@ export function resolveWidgetConfig(overrideConfig = null, { isExternalClient } 
     ? base.quickPrompts
     : [];
   const safeAppId = raw.appId ? sanitizePromptInput(String(raw.appId), 40).toLowerCase() : base.appId || 'sentaient';
+  const safeSiteName = sanitizePromptInput(raw.siteName || base.siteName, 80) || base.siteName;
+  const launcherFallback = external
+    ? {
+        ...(base.launcher || DEFAULT_LAUNCHER_CONFIG),
+        subtitle: formatBrandAvatarsSubtitle(raw.brandName || safeSiteName),
+      }
+    : base.launcher || DEFAULT_LAUNCHER_CONFIG;
   const resolvedLauncher = normalizeLauncherConfig(
     {
       ...(raw.position ? { position: raw.position } : {}),
       ...(raw.bottomOffset !== undefined ? { offsetY: raw.bottomOffset } : {}),
       ...(raw.launcher && typeof raw.launcher === 'object' ? raw.launcher : {}),
     },
-    base.launcher || DEFAULT_LAUNCHER_CONFIG
+    launcherFallback
   );
 
   return {
@@ -456,7 +465,7 @@ export function resolveWidgetConfig(overrideConfig = null, { isExternalClient } 
     appId: safeAppId,
     isExternalClient: external,
     isFirstPartyApp: !external && Boolean(raw.isFirstPartyApp || !raw.isExternalClient),
-    siteName: sanitizePromptInput(raw.siteName || base.siteName, 80) || base.siteName,
+    siteName: safeSiteName,
     avatarUrl: safeAvatarUrl,
     framing: resolvedFraming,
     councilAvatars: resolvedCouncilAvatars,
@@ -487,7 +496,12 @@ export function loadSentaientSiteConfig() {
     const raw = window.localStorage.getItem(MAYA_SITE_CONFIG_STORAGE_KEY);
     if (!raw) return resolveWidgetConfig(null, { isExternalClient: false });
     const parsed = JSON.parse(raw);
-    return resolveWidgetConfig(parsed, { isExternalClient: false });
+    const resolved = resolveWidgetConfig(parsed, { isExternalClient: false });
+    const rawSub = typeof parsed?.launcher?.subtitle === 'string' ? parsed.launcher.subtitle.trim() : '';
+    if (rawSub && LEGACY_LAUNCHER_SUBTITLE_RE.test(rawSub)) {
+      window.localStorage.setItem(MAYA_SITE_CONFIG_STORAGE_KEY, JSON.stringify(resolved));
+    }
+    return resolved;
   } catch {
     return resolveWidgetConfig(null, { isExternalClient: false });
   }

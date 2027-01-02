@@ -93,7 +93,7 @@ const SKIP_WALK_DIRS = new Set([
   'osiris', 'ruview', 'moneyprinterturbo', 'open-seo', 'openmontage', 'short-video-generator-AI',
   'general-legal-mcp', 'contract-risk-auditor', 'tmp_awesome_llm_apps', 'allama-repo',
   'archive', 'scratch', 'react_backup', 'backups_perfect', 'public_html_backup',
-  'playwright-report', 'test-results', 'tmp_npm', 'images', 'avatars', 'audio', 'sounds',
+  'playwright-report', 'test-results', 'tmp_npm', 'images', 'avatars', 'audio', 'sounds', 'vendor',
 ]);
 
 function walkFiles(dir, exts = ['.js', '.jsx', '.ts', '.tsx'], maxFiles = 400, results = []) {

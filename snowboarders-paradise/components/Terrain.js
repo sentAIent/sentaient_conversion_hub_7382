@@ -1,7 +1,13 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useEffect } from 'react';
 import { RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import { createNoise2D } from 'simplex-noise';
+import { getZoneConfig } from './ZoneData';
+import {
+  getCinemaPreset,
+  createSnowNormalTexture,
+  createSnowRoughnessTexture,
+} from '../services/alpineVisuals';
 
 // Seeded for determinism so terrain and raycast match
 function seededRandom() {
@@ -57,59 +63,183 @@ export function getTerrainNormal(x, z) {
   return normal;
 }
 
-export function Terrain() {
-  const geometry = useMemo(() => {
-    // Drastically reduced segment count to prevent Rapier BVH lockup
-    const geo = new THREE.PlaneGeometry(500, 2000, 64, 256);
-    geo.rotateX(-Math.PI / 2); // Lay flat
-    
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const z = pos.getZ(i);
-      
-      const y = getTerrainHeight(x, z);
-      pos.setY(i, y);
-    }
-    geo.computeVertexNormals();
-    // Compute natural alpine slope colors (rock outcroppings vs pure powder snow)
-    const colors = new Float32Array(pos.count * 3);
-    const rockColor = new THREE.Color('#334155');
-    const snowColor = new THREE.Color('#f8fafc');
-    const shadowSnow = new THREE.Color('#cbd5e1');
-    const normalAttr = geo.attributes.normal;
-    
-    for (let i = 0; i < pos.count; i++) {
-      const ny = normalAttr.getY(i);
-      // Steeper cliffs (low normal Y) show exposed granite/slate rock
-      let color;
-      if (ny < 0.72) {
-        color = rockColor;
-      } else if (ny < 0.88) {
-        const t = (ny - 0.72) / 0.16;
-        color = rockColor.clone().lerp(shadowSnow, t);
-      } else {
-        const t = (ny - 0.88) / 0.12;
-        color = shadowSnow.clone().lerp(snowColor, t);
+function buildTerrainGeometry(segX, segZ, zoneCfg) {
+  const geo = new THREE.PlaneGeometry(500, 2000, segX, segZ);
+  geo.rotateX(-Math.PI / 2);
+
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    pos.setY(i, getTerrainHeight(x, z));
+  }
+  geo.computeVertexNormals();
+
+  // Rich Travis Rice / Shredders alpine vertex coloring:
+  // granite cliff striations, glacial blue-ice shelves, cool shaded snow, and sunlit blower crests
+  const colors = new Float32Array(pos.count * 3);
+  const rockDark = new THREE.Color(zoneCfg?.rockDark || '#0f172a');
+  const rockMid = new THREE.Color(zoneCfg?.rockMid || '#334155');
+  const iceTint = new THREE.Color(zoneCfg?.iceTint || '#0284c7');
+  const snowShadow = new THREE.Color(zoneCfg?.snowShadow || '#94a3b8');
+  const snowMid = new THREE.Color(zoneCfg?.snowMid || '#dbeafe');
+  const snowSunlit = new THREE.Color(zoneCfg?.snowSunlit || '#f8fafc');
+  const normalAttr = geo.attributes.normal;
+  const color = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ny = normalAttr.getY(i);
+    const strata = 0.5 + 0.5 * Math.sin(y * 0.22 + noise2D(x * 0.02, z * 0.02) * 3.0);
+    const icePatch = noise2D(x * 0.014, z * 0.014);
+
+    if (ny < 0.62) {
+      // Exposed dark jagged alpine granite rock walls
+      color.copy(rockDark).lerp(rockMid, strata * 0.72);
+    } else if (ny < 0.76) {
+      // Mixed granite strata, wind-scoured blue glacier ice, and snow clinging to ledges
+      const t = (ny - 0.62) / 0.14;
+      color.copy(rockMid).lerp(snowShadow, t);
+      if (icePatch > 0.35) {
+        color.lerp(iceTint, 0.28 * (1 - t));
       }
-      colors[i * 3] = color.r;
-      colors[i * 3 + 1] = color.g;
-      colors[i * 3 + 2] = color.b;
+    } else if (ny < 0.89) {
+      const t = (ny - 0.76) / 0.13;
+      color.copy(snowShadow).lerp(snowMid, t);
+      if (icePatch > 0.55) {
+        color.lerp(iceTint, 0.18);
+      }
+    } else {
+      const t = Math.min(1, (ny - 0.89) / 0.11);
+      color.copy(snowMid).lerp(snowSunlit, t);
     }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    
-    return geo;
-  }, []);
+
+    colors[i * 3] = color.r;
+    colors[i * 3 + 1] = color.g;
+    colors[i * 3 + 2] = color.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+export function Terrain({ zoneId = 'alaska', skyMode = 'RED_BULL_CINEMA' }) {
+  const zoneCfg = useMemo(() => getZoneConfig(zoneId), [zoneId]);
+  const cinemaPreset = useMemo(() => getCinemaPreset(skyMode, zoneCfg), [skyMode, zoneCfg]);
+
+  // High-detail visual terrain mesh (separate from lightweight physics trimesh)
+  const visualGeometry = useMemo(() => buildTerrainGeometry(96, 320, zoneCfg), [zoneCfg]);
+  const colliderGeometry = useMemo(() => buildTerrainGeometry(48, 160, zoneCfg), [zoneCfg]);
+
+  // Procedural PBR snow normal + roughness maps (cached, zero external requests)
+  const snowNormalMap = useMemo(() => createSnowNormalTexture(512), []);
+  const snowRoughnessMap = useMemo(() => createSnowRoughnessTexture(512), []);
+
+  // Shader uniform refs updated when sky/zone changes (prevents recompiling material)
+  const shaderUniformsRef = useRef({
+    uSparkleIntensity: { value: cinemaPreset.sparkleIntensity },
+    uSunDir: { value: new THREE.Vector3(...cinemaPreset.sunPosition).normalize() },
+    uBackscatterColor: { value: new THREE.Color(cinemaPreset.backscatterColor) },
+  });
+
+  useEffect(() => {
+    const u = shaderUniformsRef.current;
+    u.uSparkleIntensity.value = cinemaPreset.sparkleIntensity;
+    u.uSunDir.value.set(...cinemaPreset.sunPosition).normalize();
+    u.uBackscatterColor.value.set(cinemaPreset.backscatterColor);
+  }, [cinemaPreset]);
+
+  const terrainMaterial = useMemo(() => {
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      normalMap: snowNormalMap || undefined,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: snowRoughnessMap || undefined,
+      roughness: 0.78,
+      metalness: 0.04,
+      envMapIntensity: 0.7,
+    });
+
+    // Inject diamond-dust snow crystal sparkles & subsurface glacier backscatter (Art of Flight / Shredders feel)
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uSparkleIntensity = shaderUniformsRef.current.uSparkleIntensity;
+      shader.uniforms.uSunDir = shaderUniformsRef.current.uSunDir;
+      shader.uniforms.uBackscatterColor = shaderUniformsRef.current.uBackscatterColor;
+
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           varying vec3 vAlpineWorldPos;
+           varying vec3 vAlpineWorldNormal;`
+        )
+        .replace(
+          '#include <worldpos_vertex>',
+          `#include <worldpos_vertex>
+           vAlpineWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+           vAlpineWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           varying vec3 vAlpineWorldPos;
+           varying vec3 vAlpineWorldNormal;
+           uniform float uSparkleIntensity;
+           uniform vec3 uSunDir;
+           uniform vec3 uBackscatterColor;
+
+           float alpineCrystalHash(vec2 p) {
+             return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+           }`
+        )
+        .replace(
+          '#include <dithering_fragment>',
+          `
+           vec3 aViewDir = normalize(cameraPosition - vAlpineWorldPos);
+           float snowMask = smoothstep(0.68, 0.90, vAlpineWorldNormal.y);
+
+           // View-dependent diamond-dust snow crystal sparkle
+           vec2 cell = floor(vAlpineWorldPos.xz * 6.5);
+           float hCell = alpineCrystalHash(cell);
+           vec3 randTilt = normalize(vec3(hCell - 0.5, 0.85, alpineCrystalHash(cell + 19.3) - 0.5));
+           vec3 halfVec = normalize(uSunDir + aViewDir);
+           float glint = pow(max(0.0, dot(randTilt, halfVec)), 48.0);
+           float distFade = clamp(1.0 - length(cameraPosition - vAlpineWorldPos) / 190.0, 0.0, 1.0);
+           gl_FragColor.rgb += vec3(1.0, 0.98, 0.95) * glint * snowMask * uSparkleIntensity * distFade * 1.45;
+
+           // Subsurface glacier-blue shadow wrap & backlit ridge rim (The Fourth Phase look)
+           float ndl = dot(vAlpineWorldNormal, uSunDir);
+           float backRim = pow(clamp(dot(aViewDir, -uSunDir), 0.0, 1.0), 3.0) * (1.0 - smoothstep(0.2, 0.85, abs(ndl)));
+           float shadowWrap = smoothstep(0.25, -0.45, ndl) * 0.14;
+           gl_FragColor.rgb += uBackscatterColor * snowMask * (shadowWrap + backRim * 0.28);
+
+           #include <dithering_fragment>`
+        );
+    };
+
+    return mat;
+  }, [snowNormalMap, snowRoughnessMap]);
+
+  useEffect(() => {
+    return () => {
+      terrainMaterial.dispose();
+    };
+  }, [terrainMaterial]);
 
   return (
-    <RigidBody type="fixed" colliders="trimesh" friction={0.1} restitution={0.0}>
-      <mesh geometry={geometry} receiveShadow>
-        <meshStandardMaterial 
-          vertexColors={true}
-          roughness={0.7} 
-          metalness={0.04} 
-        />
-      </mesh>
-    </RigidBody>
+    <group>
+      {/* Lightweight Physics Trimesh (fast Rapier BVH) */}
+      <RigidBody type="fixed" colliders="trimesh" friction={0.1} restitution={0.0}>
+        <mesh geometry={colliderGeometry} visible={false}>
+          <meshBasicMaterial />
+        </mesh>
+      </RigidBody>
+
+      {/* High-Detail PBR Alpine Visual Terrain */}
+      <mesh geometry={visualGeometry} material={terrainMaterial} receiveShadow />
+    </group>
   );
 }

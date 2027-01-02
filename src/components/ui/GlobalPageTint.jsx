@@ -13,6 +13,7 @@ import {
   setSafePerformanceModeOverride,
 } from '../../utils/devicePerformance';
 import {
+  ACCOUNT_TINT_STORAGE_PREFIX,
   DEFAULT_PAGE_TINT,
   HUB_BACKGROUND_MODES,
   HUB_BG_AUTO_DEFAULT_SECONDS,
@@ -20,20 +21,27 @@ import {
   HUB_BG_AUTO_MIN_SECONDS,
   HUB_BG_AUTO_PRESETS,
   PAGE_TINT_EVENT,
+  PAGE_TINT_EXPLICIT_STORAGE_KEY,
+  PAGE_TINT_SESSION_STORAGE_KEY,
   PAGE_TINT_SWATCHES,
   RAINBOW_SWATCH_BG,
   USER_PREFS_EVENT,
+  USER_PREFS_STORAGE_KEY,
   VALID_HUB_BACKGROUND_MODES,
   VALID_TINT_AUTO_DISENGAGE_MODES,
   loadAccountPageTint,
+  loadExplicitPageTintOverride,
   loadSessionPageTint,
   loadUserPreferences,
   resolveAccountTintKey,
   sanitizePageTintPrefs,
   saveAccountPageTint,
+  saveExplicitPageTintOverride,
   saveSessionPageTint,
   saveUserPreferences,
 } from '../../services/userPreferences';
+import WidgetTintControls from './WidgetTintControls';
+import { WIDGET_TINT_IDS, WIDGET_TINT_META, saveWidgetTints } from '../../services/widgetTint';
 
 const HUB_BG_DESIGN_META = {
   vortex: {
@@ -138,15 +146,15 @@ const silhouetteWaiters = new Map();
 let taglineFontState = 'idle'; // 'idle' | 'loading' | 'loaded' | 'error'
 
 /**
- * Loads /fonts/Roboto.woff once into document.fonts so canvas text cutouts match Troika Text.
+ * Loads /fonts/Luminari.ttf once into document.fonts so canvas text cutouts match Troika Text.
  */
 function ensureTaglineFontLoaded() {
   if (typeof window === 'undefined' || typeof FontFace === 'undefined') return;
   if (taglineFontState !== 'idle') return;
   taglineFontState = 'loading';
   try {
-    const face = new FontFace('SentaientTaglineRoboto', 'url(/fonts/Roboto.woff)', {
-      weight: '700',
+    const face = new FontFace('SentaientTaglineLuminari', 'url(/fonts/Luminari.ttf)', {
+      weight: '400',
       style: 'normal',
     });
     face
@@ -427,17 +435,36 @@ function punchRoundedPillCutout(ctx, rect, canvasScale = 1) {
  * Resolves the initial page tint from account/Firestore/local preferences or guest session.
  */
 function readEffectivePageTint(currentUser, accountKey) {
+  const explicit = loadExplicitPageTintOverride();
+  const explicitTs = Number(explicit?.updatedAt) || 0;
   if (accountKey) {
-    if (currentUser?.preferences?.pageTint) {
-      return sanitizePageTintPrefs(currentUser.preferences.pageTint);
-    }
+    const remote = currentUser?.preferences?.pageTint
+      ? sanitizePageTintPrefs(currentUser.preferences.pageTint)
+      : null;
+    const remoteTs = Number(remote?.updatedAt) || 0;
     const storedAccount = loadAccountPageTint(accountKey);
+    const storedAccountTs = Number(storedAccount?.updatedAt) || 0;
+
+    if (explicit?.userExplicit && explicitTs >= remoteTs && explicitTs >= storedAccountTs) {
+      return explicit;
+    }
+    if (storedAccount?.userExplicit && storedAccountTs >= remoteTs) {
+      return storedAccount;
+    }
+    if (remote) {
+      return remote;
+    }
     if (storedAccount) return storedAccount;
     const generalPref = loadUserPreferences().pageTint;
     if (generalPref?.enabled) return sanitizePageTintPrefs(generalPref);
     return loadSessionPageTint();
   }
-  return loadSessionPageTint();
+  const sessionTint = loadSessionPageTint();
+  const sessionTs = Number(sessionTint?.updatedAt) || 0;
+  if (explicit?.userExplicit && explicitTs >= sessionTs) {
+    return explicit;
+  }
+  return sessionTint;
 }
 
 const EMPTY_SHARED_TINT_STATE = {
@@ -518,6 +545,7 @@ export default function GlobalPageTint() {
   const [avoidCanvasMixBlend] = useState(() => shouldAvoidCanvasMixBlend());
   const [safeMode, setSafeMode] = useState(() => isSafePerformanceMode());
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [activeTintTab, setActiveTintTab] = useState('page');
   const ringDirRef = useRef(ringDir);
   ringDirRef.current = ringDir;
   const safeModeRef = useRef(safeMode);
@@ -528,6 +556,7 @@ export default function GlobalPageTint() {
   const tintCanvasRef = useRef(null);
   const tintRef = useRef(tint);
   tintRef.current = tint;
+  const userToggledTintThisSessionRef = useRef(false);
   const tintAutoDisengageRef = useRef(tintAutoDisengage);
   tintAutoDisengageRef.current = tintAutoDisengage;
   const tintSuspendedRef = useRef(tintSuspendedForExplore);
@@ -578,10 +607,15 @@ export default function GlobalPageTint() {
   }, []);
 
   useEffect(() => {
-    setTint(readEffectivePageTint(currentUser, accountKey));
+    if (!userToggledTintThisSessionRef.current) {
+      setTint(readEffectivePageTint(currentUser, accountKey));
+    }
     const remoteMode = currentUser?.preferences?.tintAutoDisengage;
     if (VALID_TINT_AUTO_DISENGAGE_MODES.has(remoteMode)) {
       setTintAutoDisengage(remoteMode);
+    }
+    if (currentUser?.preferences?.widgetTints && typeof currentUser.preferences.widgetTints === 'object') {
+      saveWidgetTints(currentUser.preferences.widgetTints);
     }
   }, [accountKey, currentUser]);
 
@@ -622,26 +656,43 @@ export default function GlobalPageTint() {
         setTintAutoDisengage(ev.detail.tintAutoDisengage);
       }
       if (!isLoggedIn) return;
+      if (ev?.detail?._bgCycleOnly) return;
+      if (Array.isArray(ev?.detail?._changedKeys) && !ev.detail._changedKeys.includes('pageTint')) {
+        return;
+      }
       if (ev?.detail?.pageTint) {
         setTint(sanitizePageTintPrefs(ev.detail.pageTint));
       }
     };
-    const onStorage = () => {
-      setTint(readEffectivePageTint(currentUser, accountKey));
-      const storedPrefs = loadUserPreferences();
-      const nextDir = normalizeRingDir(storedPrefs.ringRotationDirection);
-      if (nextDir === 'cw' || nextDir === 'ccw') {
-        lastActiveRingDirRef.current = nextDir;
+    const onStorage = (ev) => {
+      const key = ev?.key ?? null;
+      const isPrefsKey = key === null || key === USER_PREFS_STORAGE_KEY;
+      const isTintKey =
+        key === null ||
+        key === PAGE_TINT_EXPLICIT_STORAGE_KEY ||
+        key === PAGE_TINT_SESSION_STORAGE_KEY ||
+        key === USER_PREFS_STORAGE_KEY ||
+        Boolean(accountKey && key === `${ACCOUNT_TINT_STORAGE_PREFIX}${accountKey}`);
+      if (!isPrefsKey && !isTintKey) return;
+      if (isTintKey) {
+        setTint(readEffectivePageTint(currentUser, accountKey));
       }
-      setRingDir(nextDir);
-      setBgMode(resolveHubBgModeFromPrefs(storedPrefs));
-      setBgAutoScroll(Boolean(storedPrefs.hubBackgroundAutoScroll));
-      setBgAutoSeconds(storedPrefs.hubBackgroundAutoSeconds || HUB_BG_AUTO_DEFAULT_SECONDS);
-      setTintAutoDisengage(
-        VALID_TINT_AUTO_DISENGAGE_MODES.has(storedPrefs.tintAutoDisengage)
-          ? storedPrefs.tintAutoDisengage
-          : 'ask'
-      );
+      if (isPrefsKey) {
+        const storedPrefs = loadUserPreferences();
+        const nextDir = normalizeRingDir(storedPrefs.ringRotationDirection);
+        if (nextDir === 'cw' || nextDir === 'ccw') {
+          lastActiveRingDirRef.current = nextDir;
+        }
+        setRingDir(nextDir);
+        setBgMode(resolveHubBgModeFromPrefs(storedPrefs));
+        setBgAutoScroll(Boolean(storedPrefs.hubBackgroundAutoScroll));
+        setBgAutoSeconds(storedPrefs.hubBackgroundAutoSeconds || HUB_BG_AUTO_DEFAULT_SECONDS);
+        setTintAutoDisengage(
+          VALID_TINT_AUTO_DISENGAGE_MODES.has(storedPrefs.tintAutoDisengage)
+            ? storedPrefs.tintAutoDisengage
+            : 'ask'
+        );
+      }
     };
 
     window.addEventListener(PAGE_TINT_EVENT, onTintEvent);
@@ -722,11 +773,16 @@ export default function GlobalPageTint() {
           document.documentElement.dataset.hubBackgroundVortex = nextMode === 'void' ? 'false' : 'true';
           const livePrefs = {
             ...(window.__sentaientPrefs || loadUserPreferences()),
+            pageTint: tintRef.current,
             hubBackgroundMode: nextMode,
             hubBackgroundVortex: nextMode !== 'void',
           };
           window.__sentaientPrefs = livePrefs;
-          window.dispatchEvent(new CustomEvent(USER_PREFS_EVENT, { detail: livePrefs }));
+          window.dispatchEvent(
+            new CustomEvent(USER_PREFS_EVENT, {
+              detail: { ...livePrefs, _bgCycleOnly: true },
+            })
+          );
         } catch {
           // ignore DOM restrictions
         }
@@ -1230,22 +1286,22 @@ export default function GlobalPageTint() {
         if (tag?.visible && tag.width > 10 && tag.height > 4) {
           const fontFamily =
             taglineFontState === 'loaded'
-              ? "'SentaientTaglineRoboto', Roboto, sans-serif"
-              : 'Roboto, sans-serif';
+              ? "'SentaientTaglineLuminari', Luminari, serif"
+              : 'Luminari, serif';
           const fontSize = Math.max(8, tag.height * 0.92);
           setScaledTransform(1, 0, 0, 1, tag.cx, tag.cy);
-          ctx.font = `700 ${fontSize.toFixed(2)}px ${fontFamily}`;
+          ctx.font = `400 ${fontSize.toFixed(2)}px ${fontFamily}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          const measuredW = ctx.measureText('Autonomous AI App Ecosystem').width || tag.width;
+          const measuredW = ctx.measureText('Intelligent Digital Ecosystems').width || tag.width;
           const scaleX = Math.max(0.5, Math.min(2.0, tag.width / measuredW));
           ctx.scale(scaleX, 1);
           ctx.strokeStyle = '#000';
           ctx.lineWidth = Math.max(2.5, fontSize * 0.16);
           ctx.lineJoin = 'round';
-          ctx.strokeText('Autonomous AI App Ecosystem', 0, 0);
+          ctx.strokeText('Intelligent Digital Ecosystems', 0, 0);
           ctx.fillStyle = '#000';
-          ctx.fillText('Autonomous AI App Ecosystem', 0, 0);
+          ctx.fillText('Intelligent Digital Ecosystems', 0, 0);
         }
       } else if (isHomeHub) {
         const wMasks = sharedState.worldLogoMasks;
@@ -1395,10 +1451,24 @@ export default function GlobalPageTint() {
 
   const applyTintPatch = (patch) => {
     const prevKey = tint.enabled ? (tint.rainbow ? 'rainbow' : tint.color) : 'off';
-    const next = sanitizePageTintPrefs({ ...tint, ...patch });
+    const next = sanitizePageTintPrefs({
+      ...tint,
+      ...patch,
+      userExplicit: true,
+      updatedAt: Date.now(),
+    });
     const nextKey = next.enabled ? (next.rainbow ? 'rainbow' : next.color) : 'off';
     if (prevKey !== nextKey) {
       analytics.trackExperimentOverride('tint', prevKey, nextKey);
+    }
+    userToggledTintThisSessionRef.current = true;
+    saveExplicitPageTintOverride(next);
+    if (typeof window !== 'undefined' && window.__sentaientPrefs && typeof window.__sentaientPrefs === 'object') {
+      window.__sentaientPrefs = { ...window.__sentaientPrefs, pageTint: next };
+    }
+    if (typeof document !== 'undefined' && document.documentElement?.dataset) {
+      document.documentElement.dataset.pageTintEnabled = next.enabled ? 'true' : 'false';
+      document.documentElement.dataset.pageTintColor = next.color;
     }
     setTint(next);
     setTintSuspendedForExplore(false);
@@ -1552,10 +1622,13 @@ export default function GlobalPageTint() {
                   }}
                 />
                 <span className="text-xs font-bold tracking-wide text-white truncate">
-                  Page Color Tint
+                  {activeTintTab === 'page'
+                    ? 'Page Color Tint'
+                    : `${WIDGET_TINT_META[activeTintTab]?.label || activeTintTab} Tint`}
                 </span>
               </div>
               <div className="flex items-center gap-2">
+                {activeTintTab === 'page' && (
                 <button
                   type="button"
                   role="switch"
@@ -1574,6 +1647,7 @@ export default function GlobalPageTint() {
                     }`}
                   />
                 </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setPickerOpen(false)}
@@ -1584,6 +1658,60 @@ export default function GlobalPageTint() {
                 </button>
               </div>
             </div>
+
+            {/* Per-Widget Tint Tabs */}
+            <div
+              role="tablist"
+              aria-label="Tint target selector"
+              className="grid grid-cols-5 gap-1 bg-white/[0.04] p-0.5 rounded-xl border border-white/10"
+            >
+              {['page', ...WIDGET_TINT_IDS].map((tabId) => {
+                const active = activeTintTab === tabId;
+                const label =
+                  tabId === 'page'
+                    ? 'Page'
+                    : tabId === 'mindwave'
+                      ? 'MW'
+                      : tabId === 'icebreaker'
+                        ? 'Ice'
+                        : WIDGET_TINT_META[tabId]?.label || tabId;
+                return (
+                  <button
+                    key={tabId}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    data-testid={`tint-tab-${tabId}`}
+                    onClick={() => setActiveTintTab(tabId)}
+                    className={`px-1 py-1 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer truncate ${
+                      active
+                        ? 'bg-[#60A9FF]/25 border border-[#60A9FF]/70 text-white'
+                        : 'border border-transparent text-slate-300 hover:text-white hover:bg-white/5'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeTintTab !== 'page' ? (
+              <WidgetTintControls
+                key={activeTintTab}
+                widgetId={activeTintTab}
+                initialSurface="both"
+                onPersistAccount={(nextWidgetTints) => {
+                  if (isLoggedIn && currentUser?.uid && db) {
+                    setDoc(
+                      doc(db, 'users', currentUser.uid),
+                      { preferences: { widgetTints: nextWidgetTints } },
+                      { merge: true }
+                    ).catch(() => {});
+                  }
+                }}
+              />
+            ) : (
+            <>
 
             {/* Color Picker + Swatches */}
             <div className="space-y-2">
@@ -1743,6 +1871,8 @@ export default function GlobalPageTint() {
                 </button>
               )}
             </div>
+            </>
+            )}
           </div>
         )}
 

@@ -7,6 +7,7 @@ import { getServiceSupabase } from '@/lib/supabase/serviceClient';
 import { DEFENSIVE_SYSTEM_PROFILES } from '@/lib/quant/adminComparisonLedgerEngine';
 import {
   getAdminAnalysisLedgerState,
+  getAllAutonomousWeekSlates,
   getDiscrepancyReports,
   getWeek15MultiModelState,
   getWeeklyAutopilotStatus,
@@ -87,6 +88,7 @@ export default async function AdminAnalysisLedgerPage() {
   const week15State = getWeek15MultiModelState();
   const autopilotStatus = getWeeklyAutopilotStatus();
   const weeklyDiagnostics = getWeeklyDiagnosticReports();
+  const autonomousSlates = getAllAutonomousWeekSlates();
 
   return (
     <AdminAnalysisLedgerConsole
@@ -96,6 +98,7 @@ export default async function AdminAnalysisLedgerPage() {
       initialWeek15State={week15State}
       initialAutopilotStatus={autopilotStatus}
       initialWeeklyDiagnostics={weeklyDiagnostics}
+      initialAutonomousSlates={autonomousSlates}
     />
   );
 }

@@ -55,5 +55,7 @@
 	<string>Sentaient uses Face ID to securely authenticate and protect your private conversations and settings.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>Maya does not track users across third-party apps or websites without explicit opt-in consent.</string>
 </dict>
 </plist>

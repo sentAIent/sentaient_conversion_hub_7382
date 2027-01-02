@@ -7,6 +7,7 @@ import { resolveStoreMessaging } from './store-status.mjs';
 import { buildMayaHandoffUrl, buildTrackingUrl } from './utm.mjs';
 import { BRAND_COMMENT_KEYWORDS } from './platform-growth-rules.mjs';
 import { loadRemoteJsonState, saveRemoteJsonState } from './library-publisher.mjs';
+import { runMayaDmInboxAgent, notifyDmEscalationOrHotLead } from './maya-dm-agent.mjs';
 
 const REPLIED_CACHE_PATH = path.join(PUBLISHER_ROOT, 'logs', 'replied_comments.json');
 const REMOTE_REPLIED_COMMENTS_OBJECT = 'replied-comments.json';
@@ -269,7 +270,7 @@ export function buildCommentReply({
   return null;
 }
 
-function detectBrandFromText(text, brands, fallbackBrandId = 'sentaient') {
+export function detectBrandFromText(text, brands, fallbackBrandId = 'sentaient') {
   const kwMatch = detectTriggeredBrandKeyword(text);
   if (kwMatch) {
     const byKw = brands.find((b) => b.id === kwMatch.brandId);
@@ -284,7 +285,7 @@ function detectBrandFromText(text, brands, fallbackBrandId = 'sentaient') {
   return brands.find((b) => b.id === fallbackBrandId) || brands.find((b) => b.id === 'sentaient') || brands[0];
 }
 
-function loadBrandAccountsMap() {
+export function loadBrandAccountsMap() {
   try {
     if (!fs.existsSync(BRAND_ACCOUNTS_PATH)) return { igAccounts: [], fbPageId: DEFAULT_FB_PAGE_ID };
     const parsed = JSON.parse(fs.readFileSync(BRAND_ACCOUNTS_PATH, 'utf-8'));
@@ -866,7 +867,14 @@ export async function runCommentResponder({
     const linkedin = liToken && liToken.length >= 8
       ? await runDirectLinkedinCommentResponder({ dryRun, limit: Math.min(limit, 4), env, fetchImpl })
       : null;
-    const combinedActions = [...(meta?.actions || []), ...(linkedin?.actions || [])];
+    const dmInbox = metaToken && metaToken.length >= 8
+      ? await runMayaDmInboxAgent({ dryRun, limit: Math.min(limit, 10), env, fetchImpl })
+      : null;
+    const combinedActions = [
+      ...(meta?.actions || []),
+      ...(linkedin?.actions || []),
+      ...(dmInbox?.actions || []),
+    ];
     if (!dryRun) {
       const liveEvents = combinedActions
         .filter((a) => a.replySent || a.dmSent)
@@ -876,16 +884,23 @@ export async function runCommentResponder({
           accountId: a.accountId || a.pageId || null,
           brandId: a.brandId,
           intent: a.intent,
+          stage: a.stage || (a.platform === 'instagram_dm' ? 'dm_reply' : 'comment'),
           commentId: a.commentId,
-          commentText: a.commentText || '',
+          commentText: a.commentText || a.incomingText || '',
           dmSent: Boolean(a.dmSent),
           replySent: Boolean(a.replySent),
+          escalated: Boolean(a.escalateToFounder),
+          promoCode: a.promoCode || null,
           handoffUrl: a.handoffUrl || null,
         }));
       if (liveEvents.length > 0) {
         await saveCommentConversionEvents(liveEvents, env);
         for (const ev of liveEvents) {
-          await notifyHighIntentLeadTelegram(ev, env, fetchImpl);
+          if (ev.stage === 'dm_reply') {
+            await notifyDmEscalationOrHotLead(ev, env, fetchImpl);
+          } else {
+            await notifyHighIntentLeadTelegram(ev, env, fetchImpl);
+          }
         }
       }
     }
@@ -894,13 +909,17 @@ export async function runCommentResponder({
       status: dryRun ? 'dry_run' : 'completed',
       meta,
       linkedin,
+      dmInbox,
       scannedPosts: (meta?.scannedPosts || 0) + (linkedin?.scannedPosts || 0),
       scannedComments: (meta?.scannedComments || 0) + (linkedin?.scannedComments || 0),
       repliedCount: (meta?.repliedCount || 0) + (linkedin?.repliedCount || 0),
       dmSentCount: meta?.dmSentCount || 0,
       linkedinRepliedCount: linkedin?.repliedCount || 0,
+      dmThreadsScanned: dmInbox?.threadsScanned || 0,
+      dmRepliesSent: dmInbox?.repliesSent || 0,
+      dmEscalations: dmInbox?.escalations || 0,
       actions: combinedActions,
-      errors: [...(meta?.errors || []), ...(linkedin?.errors || [])],
+      errors: [...(meta?.errors || []), ...(linkedin?.errors || []), ...(dmInbox?.errors || [])],
     };
   }
 

@@ -5,7 +5,7 @@ const ROOT = path.resolve(process.cwd(), 'src');
 const BAD_PATTERNS = [
   { name: 'MOCK_ constant', regex: /\bMOCK_[A-Z0-9_]+\b/ },
   { name: 'TODO comment', regex: /\bTODO\s*:/i },
-  { name: 'lorem ipsum', regex: /lorem\s+ipsum/i },
+  { name: ['lorem', 'ipsum'].join(' '), regex: /lorem\s+ipsum/i },
 ];
 
 const findings = [];

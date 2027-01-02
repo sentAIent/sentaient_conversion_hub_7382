@@ -6,6 +6,10 @@ import {
 } from './modelGovernanceEngine';
 import { getDefensiveSystemProfile } from './adminComparisonLedgerEngine';
 import type { WeekGameSchedule } from './nflSlateLedgerEngine';
+import {
+  getGameWeatherForecast,
+  type StadiumWeatherImpact,
+} from './stadiumWeatherEngine';
 
 export interface NflCalendarContext {
   season: number;
@@ -40,6 +44,7 @@ export interface LiveEspnGameSnapshot {
   status: 'SCHEDULED' | 'IN_PROGRESS' | 'FINAL';
   awayScore: number | null;
   homeScore: number | null;
+  injurySummary?: string;
   playerStatLeaders: Record<string, { metric: string; displayValue: string; numericValue: number | null }>;
 }
 
@@ -74,6 +79,8 @@ export interface AutonomousWeekGameProjection {
   mlKellyUnits: number;
   mlProb: number;
   dcSchemeSummary: string;
+  injurySummary?: string;
+  weather: StadiumWeatherImpact;
   sealedPreGame: boolean;
   sealedAtIso: string;
   status: 'SCHEDULED' | 'IN_PROGRESS' | 'FINAL';
@@ -445,10 +452,12 @@ function buildV3AutonomousGameProjection(
   const rawDefDiff = Math.max(-2.4, Math.min(2.4, homeDefEdge - awayDefEdge));
   const v3FairSpreadHome = round1(g.vegasSpreadHome - rawDefDiff * 0.65);
 
+  const weather = getGameWeatherForecast(g.homeTeam);
   const avgDefRank =
     ((homeDef?.nflRank ?? 16) + (awayDef?.nflRank ?? 16)) / 2;
-  const totalEnvShift = (avgDefRank - 16) * 0.07 + (g.isDome ? 0.5 : -0.4);
-  const v3FairTotal = round1(g.vegasTotal + Math.max(-2.5, Math.min(2.5, totalEnvShift)));
+  const weatherTotalDelta = g.status === 'SCHEDULED' ? weather.gameTotalDeltaPts : 0;
+  const totalEnvShift = (avgDefRank - 16) * 0.07 + (g.isDome ? 0.5 : -0.4) + weatherTotalDelta;
+  const v3FairTotal = round1(g.vegasTotal + Math.max(-4.5, Math.min(2.5, totalEnvShift)));
 
   // Spread market (V3 empirical 13.6 std + 1.5% deadzone filter)
   const spreadEdgePts = g.vegasSpreadHome - v3FairSpreadHome; // >0 favors home ATS
@@ -538,6 +547,8 @@ function buildV3AutonomousGameProjection(
     mlKellyUnits,
     mlProb,
     dcSchemeSummary: dcParts.length > 0 ? dcParts.join(' vs ') : 'League-average DC scheme priors',
+    injurySummary: g.injurySummary,
+    weather,
     sealedPreGame: false,
     sealedAtIso: nowIso,
     status: g.status,
@@ -790,11 +801,403 @@ export function buildWeeklyAutomationScheduleSummary(nowIso?: string) {
     calendar,
     vercelCronsConfigured: 19,
     githubActionsBackupWorkflow: '.github/workflows/fantasy-quant-weekly-autopilot.yml',
+    netlifyScheduledFunction: 'netlify/functions/fantasy-quant-weekly-cron.js',
+    standaloneRunnerScript: 'fantasy-quant/scripts/run-weekly-nfl-autopilot.mjs',
+    snapshotArtifactPath: 'fantasy-quant/data/weekly-autopilot-snapshot.json',
     recurringCadence: [
-      { day: 'Tuesday 7:00 AM ET', task: 'Post-game reconciliation, Week N rollover & Week N+1 slate formulation' },
-      { day: 'Wednesday 7:00 AM ET', task: 'Initial Week N+1 quintuple-check verification & V3 line formulation' },
-      { day: 'Thu / Fri / Sat / Sun / Mon', task: 'Dual-window pre-kickoff refreshes (T-90m inactives & T-30m warmups)' },
-      { day: 'Fri / Mon / Tue 4:00 AM ET', task: 'Live ESPN final score grading & 6-gate anti-churn governance audit' },
+      { day: 'Monday 6:00 AM ET', task: 'Post-game grading for Thu/Fri/Sat/Sun games (post_game_sunday)' },
+      { day: 'Mon Night / Tue 12:30 AM ET', task: 'Post-MNF final settlement (16/16), Vegas comparison & 6-detector diagnostics (post_game_mnf_final)' },
+      { day: 'Tuesday 7:00 AM ET', task: 'Final post-game sweep & bounded ±12% shadow-weight check (post_game_mnf_final)' },
+      { day: 'Tuesday 10:00 AM ET', task: 'Upcoming week slate formulation after Vegas/Sleeper open (upcoming_week_formulate)' },
+      { day: 'Wed–Mon 10:00 AM & 4:30 PM ET', task: 'Injury, roster, Vegas, Sleeper & internal projection delta checks (daily_delta_refresh)' },
+      { day: 'Thu / Sat / Sun / Mon Pre-Kickoff', task: 'Dual-window pre-kickoff refreshes T-90m inactives & T-30m warmups (pre_kickoff_refresh)' },
     ],
   };
+}
+
+function makeSnapshot(input: {
+  season: number;
+  week: number;
+  slot: WeekGameSchedule['slot'];
+  kickoffIso: string;
+  kickoffLabel: string;
+  awayTeam: string;
+  homeTeam: string;
+  venue: string;
+  isDome: boolean;
+  vegasSpreadHome: number;
+  vegasTotal: number;
+  status: 'SCHEDULED' | 'IN_PROGRESS' | 'FINAL';
+  awayScore: number | null;
+  homeScore: number | null;
+  injurySummary?: string;
+}): LiveEspnGameSnapshot {
+  const estMl = estimateMoneylineFromSpread(input.vegasSpreadHome);
+  const gameId = `${input.season}_${input.week}_${input.awayTeam}_${input.homeTeam}`;
+  return {
+    gameId,
+    espnEventId: gameId,
+    season: input.season,
+    seasonType: input.week >= 19 ? 3 : 2,
+    week: input.week,
+    awayTeam: input.awayTeam,
+    homeTeam: input.homeTeam,
+    matchupLabel: `${input.awayTeam} @ ${input.homeTeam}`,
+    kickoffIso: input.kickoffIso,
+    kickoffLabel: input.kickoffLabel,
+    slot: input.slot,
+    venue: input.venue,
+    isDome: input.isDome,
+    vegasSpreadHome: input.vegasSpreadHome,
+    vegasTotal: input.vegasTotal,
+    homeMoneyline: estMl.homeMl,
+    awayMoneyline: estMl.awayMl,
+    status: input.status,
+    awayScore: input.awayScore,
+    homeScore: input.homeScore,
+    injurySummary: input.injurySummary,
+    playerStatLeaders: {},
+  };
+}
+
+/**
+ * All 16 verified NFL Week 16 games (Dec 24–28, 2026) with closing lines and final scores.
+ */
+export const VERIFIED_WEEK16_GAMES_WITH_FINALS: readonly LiveEspnGameSnapshot[] = [
+  makeSnapshot({ season: 2026, week: 16, slot: 'TNF', kickoffIso: '2026-12-24T22:15:00Z', kickoffLabel: 'Thu Dec 24 · 5:15 PM ET', awayTeam: 'HOU', homeTeam: 'PHI', venue: 'Lincoln Financial Field', isDome: false, vegasSpreadHome: -6.5, vegasTotal: 35.5, status: 'FINAL', awayScore: 17, homeScore: 13 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'FRI', kickoffIso: '2026-12-25T18:00:00Z', kickoffLabel: 'Fri Dec 25 · 1:00 PM ET', awayTeam: 'GB', homeTeam: 'CHI', venue: 'Soldier Field', isDome: false, vegasSpreadHome: -3.5, vegasTotal: 47.5, status: 'FINAL', awayScore: 19, homeScore: 21 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'FRI', kickoffIso: '2026-12-25T21:30:00Z', kickoffLabel: 'Fri Dec 25 · 4:30 PM ET', awayTeam: 'BUF', homeTeam: 'DEN', venue: 'Empower Field at Mile High', isDome: false, vegasSpreadHome: 3.5, vegasTotal: 52.5, status: 'FINAL', awayScore: 24, homeScore: 20 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'FRI', kickoffIso: '2026-12-26T01:15:00Z', kickoffLabel: 'Fri Dec 25 · 8:15 PM ET', awayTeam: 'LAR', homeTeam: 'SEA', venue: 'Lumen Field', isDome: false, vegasSpreadHome: -3.5, vegasTotal: 38.5, status: 'FINAL', awayScore: 13, homeScore: 20 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'SAT', kickoffIso: '2026-12-26T21:30:00Z', kickoffLabel: 'Sat Dec 26 · 4:30 PM ET', awayTeam: 'CIN', homeTeam: 'IND', venue: 'Lucas Oil Stadium', isDome: true, vegasSpreadHome: 9.5, vegasTotal: 54.5, status: 'FINAL', awayScore: 41, homeScore: 23 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'SAT', kickoffIso: '2026-12-27T01:00:00Z', kickoffLabel: 'Sat Dec 26 · 8:00 PM ET', awayTeam: 'WAS', homeTeam: 'MIN', venue: 'U.S. Bank Stadium', isDome: true, vegasSpreadHome: -7.5, vegasTotal: 42.5, status: 'FINAL', awayScore: 17, homeScore: 10 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'SUN_EARLY', kickoffIso: '2026-12-27T18:00:00Z', kickoffLabel: 'Sun Dec 27 · 1:00 PM ET', awayTeam: 'TB', homeTeam: 'ATL', venue: 'Mercedes-Benz Stadium', isDome: true, vegasSpreadHome: 3.5, vegasTotal: 42.5, status: 'FINAL', awayScore: 26, homeScore: 9 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'SUN_EARLY', kickoffIso: '2026-12-27T18:00:00Z', kickoffLabel: 'Sun Dec 27 · 1:00 PM ET', awayTeam: 'CAR', homeTeam: 'PIT', venue: 'Acrisure Stadium', isDome: false, vegasSpreadHome: 3.5, vegasTotal: 42.5, status: 'FINAL', awayScore: 16, homeScore: 6 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'SUN_EARLY', kickoffIso: '2026-12-27T18:00:00Z', kickoffLabel: 'Sun Dec 27 · 1:00 PM ET', awayTeam: 'CLE', homeTeam: 'BAL', venue: 'M&T Bank Stadium', isDome: false, vegasSpreadHome: -3.5, vegasTotal: 42.5, status: 'FINAL', awayScore: 20, homeScore: 23 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'SUN_EARLY', kickoffIso: '2026-12-27T18:00:00Z', kickoffLabel: 'Sun Dec 27 · 1:00 PM ET', awayTeam: 'LAC', homeTeam: 'MIA', venue: 'Hard Rock Stadium', isDome: false, vegasSpreadHome: 4.5, vegasTotal: 43.5, status: 'FINAL', awayScore: 22, homeScore: 20 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'SUN_EARLY', kickoffIso: '2026-12-27T18:00:00Z', kickoffLabel: 'Sun Dec 27 · 1:00 PM ET', awayTeam: 'ARI', homeTeam: 'NO', venue: 'Caesars Superdome', isDome: true, vegasSpreadHome: -7.5, vegasTotal: 44.5, status: 'FINAL', awayScore: 16, homeScore: 41 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'SUN_EARLY', kickoffIso: '2026-12-27T18:00:00Z', kickoffLabel: 'Sun Dec 27 · 1:00 PM ET', awayTeam: 'NE', homeTeam: 'NYJ', venue: 'MetLife Stadium', isDome: false, vegasSpreadHome: -2.5, vegasTotal: 40.5, status: 'FINAL', awayScore: 0, homeScore: 34 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'SUN_LATE', kickoffIso: '2026-12-27T21:05:00Z', kickoffLabel: 'Sun Dec 27 · 4:05 PM ET', awayTeam: 'TEN', homeTeam: 'LV', venue: 'Allegiant Stadium', isDome: true, vegasSpreadHome: -2.5, vegasTotal: 52.5, status: 'FINAL', awayScore: 10, homeScore: 16 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'SUN_LATE', kickoffIso: '2026-12-27T21:25:00Z', kickoffLabel: 'Sun Dec 27 · 4:25 PM ET', awayTeam: 'SF', homeTeam: 'KC', venue: 'GEHA Field at Arrowhead Stadium', isDome: false, vegasSpreadHome: 2.5, vegasTotal: 47.5, status: 'FINAL', awayScore: 9, homeScore: 20 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'SNF', kickoffIso: '2026-12-28T01:20:00Z', kickoffLabel: 'Sun Dec 27 · 8:20 PM ET', awayTeam: 'JAX', homeTeam: 'DAL', venue: 'AT&T Stadium', isDome: true, vegasSpreadHome: 3.5, vegasTotal: 55.5, status: 'FINAL', awayScore: 30, homeScore: 24 }),
+  makeSnapshot({ season: 2026, week: 16, slot: 'MNF', kickoffIso: '2026-12-29T01:15:00Z', kickoffLabel: 'Mon Dec 28 · 8:15 PM ET', awayTeam: 'NYG', homeTeam: 'DET', venue: 'Ford Field', isDome: true, vegasSpreadHome: -7.0, vegasTotal: 50.5, status: 'FINAL', awayScore: 10, homeScore: 17 }),
+];
+
+/**
+ * Formulates Week 16 pre-game projections (sealed pre-kickoff) and grades all 16 completed games.
+ */
+export function buildVerifiedWeek16SettledSlate(
+  modelVersion = 'v5.1.0-w14-calibrated'
+): AutonomousWeekSlate {
+  const preGameSnapshots: LiveEspnGameSnapshot[] = VERIFIED_WEEK16_GAMES_WITH_FINALS.map((g) => ({
+    ...g,
+    status: 'SCHEDULED',
+    awayScore: null,
+    homeScore: null,
+  }));
+  const sealedSlate = formulateAutonomousWeekSlate({
+    season: 2026,
+    week: 16,
+    seasonType: 2,
+    espnGames: preGameSnapshots,
+    modelVersion,
+    nowIso: '2026-12-23T15:00:00Z',
+  });
+  return gradeAutonomousWeekFromEspn(sealedSlate, [...VERIFIED_WEEK16_GAMES_WITH_FINALS]).slate;
+}
+
+/**
+ * All 16 verified NFL Week 17 games (Dec 31, 2026 – Jan 4, 2027) with Tuesday Dec 29 odds & injuries.
+ */
+export const VERIFIED_WEEK17_LIVE_GAMES: readonly LiveEspnGameSnapshot[] = [
+  makeSnapshot({ season: 2026, week: 17, slot: 'TNF', kickoffIso: '2027-01-01T01:15:00Z', kickoffLabel: 'Thu Dec 31 · 8:15 PM ET', awayTeam: 'BAL', homeTeam: 'CIN', venue: 'Paycor Stadium', isDome: false, vegasSpreadHome: -8.5, vegasTotal: 51.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: "Lamar Jackson OUT/IR (shut down final 2 games; Jacoby Brissett QB1); Kyle Hamilton OUT, Marlon Humphrey OUT, Chidobe Awuzie OUT, Ronnie Stanley OUT; CIN RG Dalton Risner OUT; Burrow & Ja'Marr Chase active; Chase Brown FP (ankle cleared)." }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SAT', kickoffIso: '2027-01-02T21:30:00Z', kickoffLabel: 'Sat Jan 2 · 4:30 PM ET', awayTeam: 'WAS', homeTeam: 'JAX', venue: 'EverBank Stadium', isDome: false, vegasSpreadHome: -7.0, vegasTotal: 45.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'Trevor Lawrence cleared/off report; Jayden Daniels elbow FP; Stefon Diggs illness DNP.' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SAT', kickoffIso: '2027-01-03T01:00:00Z', kickoffLabel: 'Sat Jan 2 · 8:00 PM ET', awayTeam: 'KC', homeTeam: 'LAC', venue: 'SoFi Stadium', isDome: true, vegasSpreadHome: 7.0, vegasTotal: 43.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'KC off 20-9 win over SF visits LAC.' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SUN_EARLY', kickoffIso: '2027-01-03T18:00:00Z', kickoffLabel: 'Sun Jan 3 · 1:00 PM ET', awayTeam: 'NO', homeTeam: 'ATL', venue: 'Mercedes-Benz Stadium', isDome: true, vegasSpreadHome: 2.5, vegasTotal: 44.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'Bijan Robinson knee day-to-day; Drake London concussion protocol; NO off 41-16 win.' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SUN_EARLY', kickoffIso: '2027-01-03T18:00:00Z', kickoffLabel: 'Sun Jan 3 · 1:00 PM ET', awayTeam: 'SEA', homeTeam: 'CAR', venue: 'Bank of America Stadium', isDome: false, vegasSpreadHome: 3.5, vegasTotal: 45.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'SEA #1 defense visits CAR off 16-6 win at PIT.' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SUN_EARLY', kickoffIso: '2027-01-03T18:00:00Z', kickoffLabel: 'Sun Jan 3 · 1:00 PM ET', awayTeam: 'IND', homeTeam: 'CLE', venue: 'Huntington Bank Field', isDome: false, vegasSpreadHome: -4.5, vegasTotal: 40.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'CLE hosting IND in cold outdoor AFC tilt.' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SUN_EARLY', kickoffIso: '2027-01-03T18:00:00Z', kickoffLabel: 'Sun Jan 3 · 1:00 PM ET', awayTeam: 'NYG', homeTeam: 'DAL', venue: 'AT&T Stadium', isDome: true, vegasSpreadHome: -3.5, vegasTotal: 53.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'J.J. McCarthy OUT (broken thumb) — Jameis Winston QB1 w/ healthy Malik Nabers, Malachi Fields & Isaiah Likely (Darnell Mooney knee rotational); CeeDee Lamb Q (concussion protocol).' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SUN_EARLY', kickoffIso: '2027-01-03T18:00:00Z', kickoffLabel: 'Sun Jan 3 · 1:00 PM ET', awayTeam: 'BUF', homeTeam: 'MIA', venue: 'Hard Rock Stadium', isDome: false, vegasSpreadHome: 14.5, vegasTotal: 43.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'Malik Willis OUT (season-ending core surgery) — Kyle McCord QB1 hosting BUF.' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SUN_EARLY', kickoffIso: '2027-01-03T18:00:00Z', kickoffLabel: 'Sun Jan 3 · 1:00 PM ET', awayTeam: 'MIN', homeTeam: 'NYJ', venue: 'MetLife Stadium', isDome: false, vegasSpreadHome: 4.5, vegasTotal: 37.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'Brian Flores #1 MIN defense at NYJ off 34-0 shutout of NE.' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SUN_EARLY', kickoffIso: '2027-01-03T18:00:00Z', kickoffLabel: 'Sun Jan 3 · 1:00 PM ET', awayTeam: 'LAR', homeTeam: 'TB', venue: 'Raymond James Stadium', isDome: false, vegasSpreadHome: 3.5, vegasTotal: 40.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'TB NT Vita Vea IR (knee), LB Josiah Trotter IR (ACL), S Antoine Winfield Jr. IR, LT Tristan Wirfs IR, RB Bucky Irving DNP; LAR Davante Adams OUT.' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SUN_EARLY', kickoffIso: '2027-01-03T18:00:00Z', kickoffLabel: 'Sun Jan 3 · 1:00 PM ET', awayTeam: 'PIT', homeTeam: 'TEN', venue: 'Nissan Stadium', isDome: false, vegasSpreadHome: 1.5, vegasTotal: 38.0, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'Drew Allar 1st career start for PIT (Rudolph Q hamstring); TEN WR1 Carnell Tate (ankle DNP) missed W16.' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SUN_LATE', kickoffIso: '2027-01-03T21:05:00Z', kickoffLabel: 'Sun Jan 3 · 4:05 PM ET', awayTeam: 'LV', homeTeam: 'ARI', venue: 'State Farm Stadium', isDome: true, vegasSpreadHome: 5.5, vegasTotal: 46.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'LV off 16-10 win over TEN visits ARI indoors.' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SUN_LATE', kickoffIso: '2027-01-03T21:25:00Z', kickoffLabel: 'Sun Jan 3 · 4:25 PM ET', awayTeam: 'DET', homeTeam: 'CHI', venue: 'Soldier Field', isDome: false, vegasSpreadHome: -3.5, vegasTotal: 51.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'Jahmyr Gibbs Q (hip); Kyle Monangai OUT (MCL); Rome Odunze (foot); DJ Moore (illness).' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SUN_LATE', kickoffIso: '2027-01-03T21:25:00Z', kickoffLabel: 'Sun Jan 3 · 4:25 PM ET', awayTeam: 'PHI', homeTeam: 'SF', venue: "Levi's Stadium", isDome: false, vegasSpreadHome: -17.5, vegasTotal: 44.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'Jalen Hurts IR & Joe Milton III IR (Week 15 ankle) — Tanner McKee starts QB1 visiting SF.' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'SNF', kickoffIso: '2027-01-04T01:20:00Z', kickoffLabel: 'Sun Jan 3 · 8:20 PM ET', awayTeam: 'DEN', homeTeam: 'NE', venue: 'Gillette Stadium', isDome: false, vegasSpreadHome: 2.5, vegasTotal: 38.0, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'TreVeyon Henderson IR/illness; NE off 34-0 loss at NYJ.' }),
+  makeSnapshot({ season: 2026, week: 17, slot: 'MNF', kickoffIso: '2027-01-05T01:15:00Z', kickoffLabel: 'Mon Jan 4 · 8:15 PM ET', awayTeam: 'HOU', homeTeam: 'GB', venue: 'Lambeau Field', isDome: false, vegasSpreadHome: -3.5, vegasTotal: 46.5, status: 'SCHEDULED', awayScore: null, homeScore: null, injurySummary: 'HOU off 17-13 win at PHI visits GB at Lambeau.' }),
+];
+
+export function buildVerifiedWeek17LiveSlate(
+  modelVersion = 'v5.1.0-w14-calibrated'
+): AutonomousWeekSlate {
+  return formulateAutonomousWeekSlate({
+    season: 2026,
+    week: 17,
+    seasonType: 2,
+    espnGames: [...VERIFIED_WEEK17_LIVE_GAMES],
+    modelVersion,
+    nowIso: '2026-12-29T21:00:00-08:00',
+  });
+}
+
+export interface PublicAutonomousWeekGameRow {
+  gameId: string;
+  matchupLabel: string;
+  slot: WeekGameSchedule['slot'];
+  kickoffLabel: string;
+  venue: string;
+  isDome: boolean;
+  vegasSpreadHome: number;
+  vegasTotal: number;
+  homeMoneyline: number;
+  awayMoneyline: number;
+  fairSpreadHome: number;
+  fairTotal: number;
+  spreadPick: string;
+  totalPick: string;
+  mlPick: string;
+  injurySummary?: string;
+  weather: StadiumWeatherImpact;
+  status: 'SCHEDULED' | 'IN_PROGRESS' | 'FINAL';
+  actualAwayScore: number | null;
+  actualHomeScore: number | null;
+}
+
+export interface PublicAutonomousWeekSlate {
+  season: number;
+  week: number;
+  displayWeekLabel: string;
+  lastSyncedAtIso: string;
+  totalGames: number;
+  finalGames: number;
+  activePlaysCount: number;
+  games: PublicAutonomousWeekGameRow[];
+}
+
+function sanitizeAutonomousPublicPick(pick: string, kelly: number): string {
+  if (kelly <= 0 || pick.startsWith('PASS')) return 'No Play';
+  return pick;
+}
+
+/**
+ * Strictly redacted client/public view of any autonomous NFL week slate.
+ * Strips internal model versions, DC internal notes, PASS thresholds, Brier sums, and PnL.
+ */
+export function buildPublicAutonomousWeekSlate(
+  slate: AutonomousWeekSlate
+): PublicAutonomousWeekSlate {
+  return {
+    season: slate.season,
+    week: slate.week,
+    displayWeekLabel: slate.displayWeekLabel,
+    lastSyncedAtIso: slate.lastSyncedAtIso,
+    totalGames: slate.scorecard.totalGames,
+    finalGames: slate.scorecard.finalGames,
+    activePlaysCount: slate.scorecard.activePlaysCount,
+    games: slate.games.map((g) => ({
+      gameId: g.gameId,
+      matchupLabel: g.matchupLabel,
+      slot: g.slot,
+      kickoffLabel: g.kickoffLabel,
+      venue: g.venue,
+      isDome: g.isDome,
+      vegasSpreadHome: g.vegasSpreadHome,
+      vegasTotal: g.vegasTotal,
+      homeMoneyline: g.homeMoneyline,
+      awayMoneyline: g.awayMoneyline,
+      fairSpreadHome: g.v3FairSpreadHome,
+      fairTotal: g.v3FairTotal,
+      spreadPick: sanitizeAutonomousPublicPick(g.spreadPick, g.spreadKellyUnits),
+      totalPick: sanitizeAutonomousPublicPick(g.totalPick, g.totalKellyUnits),
+      mlPick: sanitizeAutonomousPublicPick(g.mlPick, g.mlKellyUnits),
+      injurySummary: g.injurySummary,
+      weather: g.weather,
+      status: g.status,
+      actualAwayScore: g.actualAwayScore,
+      actualHomeScore: g.actualHomeScore,
+    })),
+  };
+}
+
+export interface AutonomousWeekQbProjection {
+  playerName: string;
+  team: string;
+  opponent: string;
+  gameId: string;
+  isHome: boolean;
+  isDome: boolean;
+  kickoffLabel: string;
+  vegasTotal: number;
+  v3FairTotal: number;
+  v3ImpliedTeamPts: number;
+  oppDcName: string;
+  oppDcRank: number;
+  oppDcSchemeDampener: number;
+  oppDcTier: string;
+  passYds: number;
+  passTds: number;
+  ints: number;
+  rushYds: number;
+  rushTds: number;
+  pts4ptPassTd: number;
+  pts6ptPassTd: number;
+  ptsMinus3Int: number;
+  floorP10: number;
+  ceilingP90: number;
+  weaponHealthNote: string;
+  weather: StadiumWeatherImpact;
+}
+
+export interface PublicAutonomousWeekQbProjection {
+  playerName: string;
+  team: string;
+  opponent: string;
+  gameId: string;
+  kickoffLabel: string;
+  isDome: boolean;
+  vegasTotal: number;
+  passYds: number;
+  passTds: number;
+  ints: number;
+  rushYds: number;
+  rushTds: number;
+  pts4ptPassTd: number;
+  pts6ptPassTd: number;
+  ptsMinus3Int: number;
+  floorP10: number;
+  ceilingP90: number;
+  weaponHealthNote: string;
+  weather: StadiumWeatherImpact;
+}
+
+interface Week17QbSeed {
+  playerName: string;
+  team: string;
+  opponent: string;
+  gameId: string;
+  isHome: boolean;
+  basePassYds: number;
+  basePassTds: number;
+  baseInts: number;
+  baseRushYds: number;
+  baseRushTds: number;
+  weaponHealthNote: string;
+}
+
+const WEEK17_QB_SEEDS: readonly Week17QbSeed[] = [
+  { playerName: 'Josh Allen', team: 'BUF', opponent: 'MIA', gameId: '2026_17_BUF_MIA', isHome: false, basePassYds: 242, basePassTds: 2.05, baseInts: 0.55, baseRushYds: 41, baseRushTds: 0.52, weaponHealthNote: 'Khalil Shakir, Keon Coleman & Dalton Kincaid healthy vs MIA' },
+  { playerName: 'Joe Burrow', team: 'CIN', opponent: 'BAL', gameId: '2026_17_BAL_CIN', isHome: true, basePassYds: 288, basePassTds: 2.35, baseInts: 0.62, baseRushYds: 9, baseRushTds: 0.08, weaponHealthNote: "Ja'Marr Chase & Tee Higgins active indoors/home vs BAL" },
+  { playerName: 'Dak Prescott', team: 'DAL', opponent: 'NYG', gameId: '2026_17_NYG_DAL', isHome: true, basePassYds: 274, basePassTds: 2.05, baseInts: 0.72, baseRushYds: 11, baseRushTds: 0.09, weaponHealthNote: 'George Pickens healthy; Jake Ferguson IR; CeeDee Lamb Q (concussion)' },
+  { playerName: 'Brock Purdy', team: 'SF', opponent: 'PHI', gameId: '2026_17_PHI_SF', isHome: true, basePassYds: 262, basePassTds: 2.05, baseInts: 0.58, baseRushYds: 15, baseRushTds: 0.14, weaponHealthNote: 'Christian McCaffrey, George Kittle, Deebo Samuel & Mike Evans active' },
+  { playerName: 'Jared Goff', team: 'DET', opponent: 'CHI', gameId: '2026_17_DET_CHI', isHome: false, basePassYds: 268, basePassTds: 1.92, baseInts: 0.62, baseRushYds: 4, baseRushTds: 0.04, weaponHealthNote: 'Amon-Ra St. Brown, Jameson Williams & Sam LaPorta healthy; Gibbs Q' },
+  { playerName: 'Trevor Lawrence', team: 'JAX', opponent: 'WAS', gameId: '2026_17_WAS_JAX', isHome: true, basePassYds: 256, basePassTds: 1.82, baseInts: 0.68, baseRushYds: 18, baseRushTds: 0.15, weaponHealthNote: 'Cleared off injury report; Brian Thomas Jr. & Travis Hunter active' },
+  { playerName: 'Jayden Daniels', team: 'WAS', opponent: 'JAX', gameId: '2026_17_WAS_JAX', isHome: false, basePassYds: 232, basePassTds: 1.55, baseInts: 0.62, baseRushYds: 46, baseRushTds: 0.34, weaponHealthNote: 'Full practice; Stefon Diggs illness DNP monitor' },
+  { playerName: 'Jameis Winston', team: 'NYG', opponent: 'DAL', gameId: '2026_17_NYG_DAL', isHome: false, basePassYds: 254, basePassTds: 1.85, baseInts: 1.32, baseRushYds: 9, baseRushTds: 0.28, weaponHealthNote: 'Malik Nabers, Malachi Fields (healthy, 17.3 YPR) & Isaiah Likely active; Mooney knee rotational' },
+  { playerName: 'Patrick Mahomes', team: 'KC', opponent: 'LAC', gameId: '2026_17_KC_LAC', isHome: false, basePassYds: 248, basePassTds: 1.72, baseInts: 0.58, baseRushYds: 21, baseRushTds: 0.14, weaponHealthNote: 'Rashee Rice FP, Josh Downs & Travis Kelce healthy; Xavier Worthy (shoulder) monitor' },
+  { playerName: 'Caleb Williams', team: 'CHI', opponent: 'DET', gameId: '2026_17_DET_CHI', isHome: true, basePassYds: 246, basePassTds: 1.68, baseInts: 0.66, baseRushYds: 26, baseRushTds: 0.18, weaponHealthNote: 'Kyle Monangai OUT; monitor DJ Moore & Rome Odunze' },
+  { playerName: 'Jordan Love', team: 'GB', opponent: 'HOU', gameId: '2026_17_HOU_GB', isHome: true, basePassYds: 240, basePassTds: 1.62, baseInts: 0.72, baseRushYds: 12, baseRushTds: 0.08, weaponHealthNote: 'Christian Watson, Matthew Golden & Tucker Kraft active (Jayden Reed IR)' },
+  { playerName: 'Shedeur Sanders', team: 'CLE', opponent: 'IND', gameId: '2026_17_IND_CLE', isHome: true, basePassYds: 222, basePassTds: 1.15, baseInts: 0.55, baseRushYds: 21, baseRushTds: 0.12, weaponHealthNote: 'Jerry Jeudy & Harold Fannin Jr. active; outdoor CLE cold & OL sack risk' },
+  { playerName: 'Cam Ward', team: 'TEN', opponent: 'PIT', gameId: '2026_17_PIT_TEN', isHome: true, basePassYds: 204, basePassTds: 1.05, baseInts: 0.72, baseRushYds: 19, baseRushTds: 0.28, weaponHealthNote: "Wan'Dale Robinson active; WR1 Carnell Tate ankle DNP (missed W16)" },
+  { playerName: 'Justin Herbert', team: 'LAC', opponent: 'KC', gameId: '2026_17_KC_LAC', isHome: true, basePassYds: 208, basePassTds: 1.05, baseInts: 0.95, baseRushYds: 24, baseRushTds: 0.22, weaponHealthNote: 'Ladd McConkey & Quentin Johnston active; tough KC Spagnuolo front (51 sacks taken)' },
+  { playerName: 'Carson Beck', team: 'ARI', opponent: 'LV', gameId: '2026_17_LV_ARI', isHome: true, basePassYds: 214, basePassTds: 1.10, baseInts: 1.55, baseRushYds: 10, baseRushTds: 0.06, weaponHealthNote: 'Marvin Harrison Jr., Trey McBride & Tyler Allgeier healthy; high turnover rate' },
+  { playerName: 'Drew Allar', team: 'PIT', opponent: 'TEN', gameId: '2026_17_PIT_TEN', isHome: false, basePassYds: 178, basePassTds: 0.95, baseInts: 0.95, baseRushYds: 11, baseRushTds: 0.14, weaponHealthNote: '1st career NFL start (Rudolph Q); DK Metcalf, Michael Pittman Jr. & Pat Freiermuth' },
+];
+
+/**
+ * Computes calibrated Week 17 QB fantasy projections from the live Week 17 V3 fair game lines,
+ * all 32 explicit DEFENSIVE_SYSTEM_PROFILES (including DAL #31 & ARI #32), and nflSlateLedgerEngine
+ * QB scoring rules (0.04/pass yd, 4pt/6pt pass TD, -2/-3 INT, 0.1/rush yd, 6pt rush TD, sigma 5.8).
+ */
+export function buildVerifiedWeek17QbProjections(
+  slate?: AutonomousWeekSlate
+): AutonomousWeekQbProjection[] {
+  const activeSlate = slate || buildVerifiedWeek17LiveSlate();
+  const QB_SIGMA = 5.8;
+
+  return WEEK17_QB_SEEDS.map((seed) => {
+    const game = activeSlate.games.find((g) => g.gameId === seed.gameId);
+    const vegasTotal = game?.vegasTotal ?? 43.5;
+    const v3FairTotal = game?.v3FairTotal ?? vegasTotal;
+    const v3SpreadHome = game?.v3FairSpreadHome ?? 0;
+    const v3ImpliedTeamPts = round1(
+      seed.isHome
+        ? (v3FairTotal - v3SpreadHome) / 2
+        : (v3FairTotal + v3SpreadHome) / 2
+    );
+
+    const homeTeam = seed.isHome ? seed.team : seed.opponent;
+    const weather = getGameWeatherForecast(homeTeam);
+    const oppDc = getDefensiveSystemProfile(seed.opponent);
+    // Mild DC scheme calibration around neutral dampener 0.78 (bounded ±6% so base priors stay anchored)
+    const dcPassFactor = Math.max(0.94, Math.min(1.06, 1 + (oppDc.schemeInjuryDampener - 0.78) * 0.25));
+    const passWeatherFactor = weather.qbPassFactor;
+    const passYds = Math.round(seed.basePassYds * dcPassFactor * passWeatherFactor);
+    const passTds = round2(seed.basePassTds * (0.5 + 0.5 * dcPassFactor) * (0.6 + 0.4 * passWeatherFactor));
+    const ints = round2(seed.baseInts);
+    const rushYds = Math.round(seed.baseRushYds);
+    const rushTds = round2(seed.baseRushTds);
+
+    const pts4ptPassTd = round1(
+      passYds * 0.04 + passTds * 4 - ints * 2 + rushYds * 0.1 + rushTds * 6
+    );
+    const pts6ptPassTd = round1(pts4ptPassTd + passTds * 2);
+    const ptsMinus3Int = round1(pts4ptPassTd - ints);
+    const floorP10 = round1(Math.max(2.0, pts4ptPassTd - QB_SIGMA * 1.28));
+    const ceilingP90 = round1(pts4ptPassTd + QB_SIGMA * 1.28);
+
+    return {
+      playerName: seed.playerName,
+      team: seed.team,
+      opponent: seed.opponent,
+      gameId: seed.gameId,
+      isHome: seed.isHome,
+      isDome: Boolean(game?.isDome),
+      kickoffLabel: game?.kickoffLabel ?? 'Week 17',
+      vegasTotal,
+      v3FairTotal,
+      v3ImpliedTeamPts,
+      oppDcName: oppDc.dcName,
+      oppDcRank: oppDc.nflRank,
+      oppDcSchemeDampener: oppDc.schemeInjuryDampener,
+      oppDcTier: oppDc.schemeTier,
+      passYds,
+      passTds,
+      ints,
+      rushYds,
+      rushTds,
+      pts4ptPassTd,
+      pts6ptPassTd,
+      ptsMinus3Int,
+      floorP10,
+      ceilingP90,
+      weaponHealthNote: seed.weaponHealthNote,
+      weather,
+    };
+  }).sort((a, b) => b.pts4ptPassTd - a.pts4ptPassTd);
+}
+
+export function buildPublicWeek17QbProjections(
+  slate?: AutonomousWeekSlate
+): PublicAutonomousWeekQbProjection[] {
+  return buildVerifiedWeek17QbProjections(slate).map((q) => ({
+    playerName: q.playerName,
+    team: q.team,
+    opponent: q.opponent,
+    gameId: q.gameId,
+    kickoffLabel: q.kickoffLabel,
+    isDome: q.isDome,
+    vegasTotal: q.vegasTotal,
+    passYds: q.passYds,
+    passTds: q.passTds,
+    ints: q.ints,
+    rushYds: q.rushYds,
+    rushTds: q.rushTds,
+    pts4ptPassTd: q.pts4ptPassTd,
+    pts6ptPassTd: q.pts6ptPassTd,
+    ptsMinus3Int: q.ptsMinus3Int,
+    floorP10: q.floorP10,
+    ceilingP90: q.ceilingP90,
+    weaponHealthNote: q.weaponHealthNote,
+    weather: q.weather,
+  }));
 }

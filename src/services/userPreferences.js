@@ -1,9 +1,11 @@
 import { getOrCreateAbAssignment, resolveExperimentPageTint } from './abExperiments';
+import { WIDGET_TINT_STORAGE_KEY, loadWidgetTints } from './widgetTint';
 
-const USER_PREFS_STORAGE_KEY = 'sentaient_user_prefs_v1';
+export const USER_PREFS_STORAGE_KEY = 'sentaient_user_prefs_v1';
 const USER_PREFS_DEFAULTS_VERSION = 3;
-const PAGE_TINT_SESSION_STORAGE_KEY = 'sentaient_page_tint_session_v2';
-const ACCOUNT_TINT_STORAGE_PREFIX = 'sentaient_account_tint_v2:';
+export const PAGE_TINT_SESSION_STORAGE_KEY = 'sentaient_page_tint_session_v2';
+export const ACCOUNT_TINT_STORAGE_PREFIX = 'sentaient_account_tint_v2:';
+export const PAGE_TINT_EXPLICIT_STORAGE_KEY = 'sentaient_page_tint_explicit_v2';
 const PAGE_TINT_SCHEMA_VERSION = 2;
 export const USER_PREFS_EVENT = 'sentaient:user-prefs-changed';
 export const PAGE_TINT_EVENT = 'sentaient:page-tint-changed';
@@ -119,7 +121,7 @@ export function sanitizePageTintPrefs(raw) {
     ? Math.max(0.05, Math.min(1.0, Math.round(rawIntensity * 100) / 100))
     : DEFAULT_PAGE_TINT.intensity;
   const mode = VALID_PAGE_TINT_MODES.has(src.mode) ? src.mode : DEFAULT_PAGE_TINT.mode;
-  return {
+  const out = {
     enabled: Boolean(src.enabled),
     color: sanitizeHexColor(src.color, DEFAULT_PAGE_TINT.color),
     rainbow: Boolean(src.rainbow),
@@ -127,6 +129,47 @@ export function sanitizePageTintPrefs(raw) {
     mode,
     version: PAGE_TINT_SCHEMA_VERSION,
   };
+  if (src.userExplicit === true) {
+    out.userExplicit = true;
+  }
+  const rawUpdatedAt = Number(src.updatedAt);
+  if (Number.isFinite(rawUpdatedAt) && rawUpdatedAt > 0) {
+    out.updatedAt = rawUpdatedAt;
+  }
+  return out;
+}
+
+export function loadExplicitPageTintOverride() {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(PAGE_TINT_EXPLICIT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || parsed.userExplicit !== true) {
+      return null;
+    }
+    return sanitizePageTintPrefs(parsed);
+  } catch {
+    return null;
+  }
+}
+
+export function saveExplicitPageTintOverride(tint) {
+  const next = sanitizePageTintPrefs({
+    ...(tint || {}),
+    userExplicit: true,
+    updatedAt: Number(tint?.updatedAt) > 0 ? Number(tint.updatedAt) : Date.now(),
+  });
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage?.setItem(PAGE_TINT_EXPLICIT_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota restrictions
+    }
+  }
+  return next;
 }
 
 export function resolveAccountTintKey(currentUser, passport) {
@@ -171,10 +214,23 @@ export function loadSessionPageTint() {
 
 export function saveSessionPageTint(patch = {}) {
   const current = loadSessionPageTint();
-  const next = sanitizePageTintPrefs({ ...current, ...patch });
+  const next = sanitizePageTintPrefs({
+    ...current,
+    ...patch,
+    userExplicit: true,
+    updatedAt: Date.now(),
+  });
   if (typeof window !== 'undefined') {
     try {
       window.sessionStorage?.setItem(PAGE_TINT_SESSION_STORAGE_KEY, JSON.stringify(next));
+      saveExplicitPageTintOverride(next);
+      if (typeof document !== 'undefined' && document.documentElement?.dataset) {
+        document.documentElement.dataset.pageTintEnabled = next.enabled ? 'true' : 'false';
+        document.documentElement.dataset.pageTintColor = next.color;
+      }
+      if (window.__sentaientPrefs && typeof window.__sentaientPrefs === 'object') {
+        window.__sentaientPrefs = { ...window.__sentaientPrefs, pageTint: next };
+      }
       window.dispatchEvent(new CustomEvent(PAGE_TINT_EVENT, { detail: { tint: next, scope: 'session' } }));
     } catch {
       // ignore storage quota restrictions
@@ -197,13 +253,26 @@ export function loadAccountPageTint(accountKey) {
 
 export function saveAccountPageTint(accountKey, patch = {}) {
   const existing = loadAccountPageTint(accountKey) || loadUserPreferences().pageTint || DEFAULT_PAGE_TINT;
-  const next = sanitizePageTintPrefs({ ...existing, ...patch });
+  const next = sanitizePageTintPrefs({
+    ...existing,
+    ...patch,
+    userExplicit: true,
+    updatedAt: Date.now(),
+  });
   if (typeof window !== 'undefined') {
     try {
       if (accountKey) {
         window.localStorage?.setItem(`${ACCOUNT_TINT_STORAGE_PREFIX}${accountKey}`, JSON.stringify(next));
       }
+      saveExplicitPageTintOverride(next);
       saveUserPreferences({ pageTint: next });
+      if (typeof document !== 'undefined' && document.documentElement?.dataset) {
+        document.documentElement.dataset.pageTintEnabled = next.enabled ? 'true' : 'false';
+        document.documentElement.dataset.pageTintColor = next.color;
+      }
+      if (window.__sentaientPrefs && typeof window.__sentaientPrefs === 'object') {
+        window.__sentaientPrefs = { ...window.__sentaientPrefs, pageTint: next };
+      }
       window.dispatchEvent(
         new CustomEvent(PAGE_TINT_EVENT, { detail: { tint: next, scope: 'account', accountKey } })
       );
@@ -358,7 +427,11 @@ export function saveUserPreferences(patch = {}) {
     try {
       window.localStorage.setItem(USER_PREFS_STORAGE_KEY, JSON.stringify(next));
       applyUserPreferencesToDocument(next);
-      window.dispatchEvent(new CustomEvent(USER_PREFS_EVENT, { detail: next }));
+      window.dispatchEvent(
+        new CustomEvent(USER_PREFS_EVENT, {
+          detail: { ...next, _changedKeys: Object.keys(patch || {}) },
+        })
+      );
     } catch {
       // ignore storage quota errors
     }
@@ -397,7 +470,7 @@ export function getLocalStorageSummary() {
       if (k.startsWith('sentaient_passport')) bucket = 'passport';
       else if (k.startsWith('sentaient_maya') || k.startsWith('maya_')) bucket = 'maya';
       else if (k.startsWith('sentaient_analytics') || k.startsWith('sentaient_feedback')) bucket = 'analytics';
-      else if (k === USER_PREFS_STORAGE_KEY || k === 'sentient_tour_seconds' || k.startsWith(ACCOUNT_TINT_STORAGE_PREFIX)) bucket = 'preferences';
+      else if (k === USER_PREFS_STORAGE_KEY || k === 'sentient_tour_seconds' || k.startsWith(ACCOUNT_TINT_STORAGE_PREFIX) || k === WIDGET_TINT_STORAGE_KEY) bucket = 'preferences';
 
       emptyBuckets[bucket].keys += 1;
       rawBytes[bucket] += bytes;
@@ -432,6 +505,7 @@ export function exportUserDataBundle() {
     exportedAt: new Date().toISOString(),
     app: 'sentAIent Ecosystem',
     preferences: loadUserPreferences(),
+    widgetTints: loadWidgetTints(),
     tourSeconds: parseSafe('sentient_tour_seconds'),
     passport: parseSafe('sentaient_passport_v1'),
     maya: {

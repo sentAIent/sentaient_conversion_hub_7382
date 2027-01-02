@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.sentaient.app',
-  appName: 'Sentaient',
+  appId: 'com.sentaient.maya',
+  appName: 'Maya',
   webDir: 'out',
   server: {
     androidScheme: 'https'

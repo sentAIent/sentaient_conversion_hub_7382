@@ -218,6 +218,62 @@ export function buildDailyAnalyticsReport({
     `);
   }
 
+  // 6b. Funnel Attribution (Comments -> DMs -> Maya Replies -> Sales)
+  const funnel = evalReport?.funnelAttribution || deep?.funnelAttribution || null;
+  if (funnel) {
+    const fRev = ((Number(funnel.revenueCents) || 0) / 100).toFixed(2);
+    tgLines.push(
+      `💬 FUNNEL: COMMENTS → DMs → SALES`,
+      `• Comments Replied: ${funnel.commentsReplied || 0} | DMs Sent: ${funnel.dmsSent || 0} | Maya DM Replies: ${funnel.dmRepliesHandled || 0}`,
+      `• Escalations: ${funnel.dmEscalations || 0} | Checkouts: ${funnel.checkouts || 0} (${funnel.dmToSaleRate || 0}% DM→Sale) | $${fRev}`,
+      ''
+    );
+    htmlSections.push(`
+      <h3 style="color:#34d399;margin:20px 0 6px;">Full-Funnel Attribution (Comments → DMs → Sales)</h3>
+      ${renderHtmlTable(
+        ['Comments Replied', 'DMs Sent', 'Maya DM Replies', 'Escalations', 'Checkouts', 'DM→Sale %', 'Revenue'],
+        [[funnel.commentsReplied || 0, funnel.dmsSent || 0, funnel.dmRepliesHandled || 0, funnel.dmEscalations || 0, funnel.checkouts || 0, `${funnel.dmToSaleRate || 0}%`, `$${fRev}`]]
+      )}
+    `);
+  }
+
+  // 6c. Trial Reel Winners & Sequel Queue
+  const trialEval = evalReport?.trialReelEvaluation || null;
+  if (trialEval && (trialEval.totalTrialReels > 0 || (trialEval.winners || []).length > 0)) {
+    const topWinners = (trialEval.winners || []).slice(0, 3);
+    tgLines.push(
+      `🎬 TRIAL REELS & SEQUEL QUEUE`,
+      `• Total: ${trialEval.totalTrialReels} | Winners: ${trialEval.winnersCount} | Testing: ${trialEval.testingCount} | Retired: ${trialEval.retiredCount}`,
+      ...topWinners.map((w) => `  - [${w.brandName}] "${String(w.winningTitle || '').slice(0, 44)}" (${w.views}v, ${w.engagementRate}% eng)`),
+      ''
+    );
+    htmlSections.push(`
+      <h3 style="color:#c084fc;margin:20px 0 6px;">Trial Reel Winners &amp; Sequel Queue</h3>
+      ${renderHtmlTable(
+        ['Brand', 'Winning Title', 'Views', 'Eng %', 'Recommended Sequel'],
+        topWinners.map((w) => [w.brandName, w.winningTitle, w.views, `${w.engagementRate}%`, w.sequelAngle])
+      )}
+    `);
+  }
+
+  // 6d. Autonomous Pricing & Promo Advisor
+  const pricingAdv = evalReport?.pricingRecommendations || null;
+  if (pricingAdv && Array.isArray(pricingAdv.recommendations) && pricingAdv.recommendations.length > 0) {
+    const topRecs = pricingAdv.recommendations.slice(0, 3);
+    tgLines.push(
+      `💵 PRICING & PROMO ADVISOR`,
+      ...topRecs.map((r) => `• [${String(r.severity || 'info').toUpperCase()}] ${r.title} — ${r.rationale}`),
+      ''
+    );
+    htmlSections.push(`
+      <h3 style="color:#fbbf24;margin:20px 0 6px;">Autonomous Pricing &amp; Promo Advisor</h3>
+      ${renderHtmlTable(
+        ['Priority', 'Brand', 'Recommendation', 'Rationale'],
+        topRecs.map((r) => [String(r.severity || '').toUpperCase(), r.brandId, r.title, r.rationale])
+      )}
+    `);
+  }
+
   // 7. Next-Day Recommendations
   if (sec.nextDayRecommendations) {
     const insights = [

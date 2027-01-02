@@ -20,3 +20,6 @@ Maya (Sentaient) is a 3D AI companion, interactive language tutor (24 bidirectio
 
 ## 5. Export Compliance
 - `ITSAppUsesNonExemptEncryption` is set to `false` in `ios/App/App/Info.plist` (standard HTTPS/TLS only).
+
+## 6. Age Rating & Age-Signal APIs (2026 Compliance)
+- Supports Apple `DeclaredAgeRange` and Google Play `PlayAgeSignals` via `src/lib/storeComplianceGuard.ts` (`13+` / `18+` AI Companion safeguards).

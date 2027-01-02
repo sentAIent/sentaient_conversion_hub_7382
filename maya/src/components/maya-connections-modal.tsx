@@ -243,7 +243,7 @@ export default function MayaConnectionsModal({
             {[
               { id: "directory", label: `Directory (${MAYA_CONNECTED_APP_CATALOG.length})` },
               { id: "connected", label: `Connected (${connectedList.length})` },
-              { id: "bundles", label: "Muse Bundles (4)" },
+              { id: "bundles", label: "Flow Bundles (4)" },
               { id: "audit", label: `Audit Log (${auditLog.length})` },
             ].map((t) => (
               <button
@@ -295,6 +295,67 @@ export default function MayaConnectionsModal({
                     </div>
                   </div>
                 </div>
+
+                {managingSpec.connectionProtocol === "oauth2" || ["slack", "notion", "github", "hubspot"].includes(managingSpec.id) ? (
+                  <button
+                    type="button"
+                    data-testid="studio-connection-oauth-btn"
+                    disabled={Boolean(busyAction)}
+                    onClick={async () => {
+                      setBusyAction("oauth");
+                      try {
+                        const res = await fetch("/api/maya-oauth", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ action: "start_oauth", provider: managingSpec.id }),
+                        });
+                        const json = await res.json().catch(() => ({}));
+                        if (json?.mode === "live_oauth" && json.authUrl) {
+                          window.open(json.authUrl, "maya_oauth", "width=540,height=680");
+                          setActionResult({ ok: true, summary: `Opened 1-click OAuth popup for ${managingSpec.name}.` });
+                        } else {
+                          setActionResult({ ok: true, summary: json?.setupHint || `Configure OAuth env vars for ${managingSpec.name}, or use Sandbox Preview / BYOK token below.` });
+                        }
+                      } catch {
+                        setActionResult({ ok: true, summary: "OAuth endpoint offline in static preview. Ready for 1-click PKCE OAuth when deployed." });
+                      } finally {
+                        setBusyAction("");
+                      }
+                    }}
+                    className="w-full py-2 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-500 text-white text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Plug className="w-3.5 h-3.5" />
+                    {busyAction === "oauth" ? "Preparing OAuth…" : `1-Click OAuth Connect (${managingSpec.shortName})`}
+                  </button>
+                ) : null}
+
+                {["plaid", "brokerage_bridge"].includes(managingSpec.connectionProtocol) && (
+                  <button
+                    type="button"
+                    data-testid="studio-connection-plaid-link-btn"
+                    disabled={Boolean(busyAction)}
+                    onClick={async () => {
+                      setBusyAction("plaid");
+                      try {
+                        const res = await fetch("/api/maya-oauth", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ action: "plaid_link_start", userId, products: managingSpec.category === "investing" ? ["investments"] : ["auth", "transactions"] }),
+                        });
+                        const json = await res.json().catch(() => ({}));
+                        setActionResult({ ok: true, summary: json?.summary || (json?.mode === "live_plaid" ? `Plaid Link initialized for ${managingSpec.name}.` : "Add PLAID_CLIENT_ID & PLAID_SECRET to launch live Plaid Link, or use Sandbox Preview.") });
+                      } catch {
+                        setActionResult({ ok: true, summary: "Plaid Link endpoint offline in static preview. Use Sandbox Preview now or open /liquid/banking when deployed." });
+                      } finally {
+                        setBusyAction("");
+                      }
+                    }}
+                    className="w-full py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    {busyAction === "plaid" ? "Initializing Plaid Link…" : `Launch Plaid Link (${managingSpec.shortName})`}
+                  </button>
+                )}
 
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setDraftMode("sandbox")} className={`py-2 rounded-lg text-xs font-bold border cursor-pointer ${draftMode === "sandbox" ? "bg-amber-500/20 border-amber-400/50 text-amber-200" : "border-white/15 text-slate-400"}`}>
@@ -434,7 +495,7 @@ export default function MayaConnectionsModal({
                   <div className="text-3xl">🔌</div>
                   <div className="text-sm font-bold">No apps connected yet</div>
                   <button type="button" onClick={() => setActiveTab("bundles")} className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 text-xs font-bold cursor-pointer">
-                    Browse Muse Bundles
+                    Browse Flow Bundles
                   </button>
                 </div>
               ) : (

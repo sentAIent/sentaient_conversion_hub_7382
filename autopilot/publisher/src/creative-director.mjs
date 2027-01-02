@@ -14,6 +14,11 @@ import {
   getBrandCommentKeyword,
   appendAutopilotCaptionDisclosure,
 } from './platform-growth-rules.mjs';
+import {
+  castAvatarForFormat,
+  buildFormatCreativePromptDirective,
+  isAvatarLedReelFormat,
+} from './content-format-matrix.mjs';
 
 export const HOOK_FRAMEWORKS = [
   'pattern_interrupt',
@@ -1087,10 +1092,21 @@ export async function directCreativePackage({
   optimizationPolicy = null,
   postFormat = null,
   archetypeId = null,
+  avatarCast = null,
   runId = null,
   env = process.env,
   skipLlm = false,
 } = {}) {
+  const activeCast =
+    avatarCast ||
+    (isAvatarLedReelFormat(postFormat)
+      ? castAvatarForFormat({ brandId: brandMeta?.id, postFormat })
+      : null);
+  const formatDirective = buildFormatCreativePromptDirective({
+    postFormat,
+    brandMeta,
+    cast: activeCast,
+  });
   const maxHashtags = Number.isFinite(Number(creativeControls?.maxHashtags))
     ? Math.max(0, Math.min(10, Math.round(Number(creativeControls.maxHashtags))))
     : 4;
@@ -1163,18 +1179,49 @@ export async function directCreativePackage({
       runId,
     })
   );
-  const attachTrace = (pkg, srcLabel) => ({
-    ...pkg,
-    productionTrace: buildProductionTrace({
-      pkg,
-      fallback,
-      candidate,
-      brandMeta,
-      source: srcLabel,
-      maxHashtags,
-      ctaStyle,
-    }),
-  });
+  const attachTrace = (pkg, srcLabel) => {
+    let adjusted = {
+      ...pkg,
+      formatPlaybookId: postFormat || null,
+      castMeta: activeCast
+        ? {
+            castType: activeCast.castType,
+            primaryAvatarId: activeCast.primary?.id || null,
+            primaryAvatarName: activeCast.primary?.shortName || activeCast.primary?.name || null,
+            voiceName: activeCast.primary?.voiceName || null,
+          }
+        : null,
+    };
+    if (srcLabel === 'deterministic_fallback' && activeCast && isAvatarLedReelFormat(postFormat)) {
+      const bName = brandMeta?.name || 'SentAIent';
+      const speaker = activeCast.primary?.shortName || 'Our team';
+      const domain = String(brandMeta?.webUrl || 'https://sentaient.com').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      if (postFormat === 'ugc_avatar_reel') {
+        adjusted.voiceoverScript = `I got tired of dealing with the same headache every week, so I tried ${bName} right in my browser. Zero download, instant results, and it saved me hours immediately. Check it out at ${domain}, because right now,`;
+      } else if (postFormat === 'founder_dispatch_reel') {
+        adjusted.voiceoverScript = `Founder update: most teams overcomplicate this, so we built ${bName} to run cleanly in one browser tab. We are shipping new upgrades weekly—what should we build next? Explore ${domain}, because right now,`;
+      } else if (postFormat === 'bts_team_reel') {
+        adjusted.voiceoverScript = `Behind the scenes with ${speaker}: when we engineered ${bName}, we cut out bloated steps so you get real results fast. Here is how it works live at ${domain}, because right now,`;
+      } else if (postFormat === 'council_debate_reel') {
+        adjusted.voiceoverScript = `Four perspectives on ${bName}: the Visionary sees speed, the Realist checks proof, the Contrarian challenges old habits, and the User Advocate demands simplicity. Which seat wins—1, 2, 3, or 4? See ${domain}, because right now,`;
+      } else if (postFormat === 'dual_avatar_skit_reel') {
+        const secondary = activeCast.secondary?.shortName || 'Jordan';
+        adjusted.voiceoverScript = `${speaker} asked if ${bName} actually works without downloading anything. ${secondary} opened it straight in a phone browser and proved it in ten seconds. Try it yourself at ${domain}, because right now,`;
+      }
+    }
+    return {
+      ...adjusted,
+      productionTrace: buildProductionTrace({
+        pkg: adjusted,
+        fallback,
+        candidate,
+        brandMeta,
+        source: srcLabel,
+        maxHashtags,
+        ctaStyle,
+      }),
+    };
+  };
   const apiKey = String(env.GEMINI_API_KEY || env.GOOGLE_AI_API_KEY || '').trim();
   if (skipLlm || aiDisabled || !apiKey) {
     return attachTrace(fallback, 'deterministic_fallback');
@@ -1214,6 +1261,9 @@ BRAND CREATIVE DNA:
 
 DIRECT-RESPONSE HOOK FRAMEWORK (${fallback.hookStyle}):
 - ${hookGuide}
+
+FORMAT & AVATAR CASTING DIRECTIVE:
+- ${formatDirective}
 
 LIVE AUTONOMOUS PERFORMANCE LEARNINGS (APPLY THESE STRICTLY):
 ${liveDirectives}

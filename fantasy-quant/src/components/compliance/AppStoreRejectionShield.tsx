@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { ShieldAlert, CheckCircle2, X, PhoneCall, Scale, HelpCircle } from 'lucide-react';
 
 export default function AppStoreRejectionShield() {
@@ -64,12 +65,21 @@ export default function AppStoreRejectionShield() {
               </div>
             </div>
 
-            <button
-              onClick={() => setIsOpen(false)}
-              className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold font-mono transition-colors"
-            >
-              Close & Acknowledge Compliance Notice
-            </button>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Link
+                href="/parental-controls"
+                onClick={() => setIsOpen(false)}
+                className="flex-1 py-2.5 text-center bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/40 rounded-xl text-xs font-bold font-mono transition-colors"
+              >
+                Parental Controls &amp; 18+ Gate
+              </Link>
+              <button
+                onClick={() => setIsOpen(false)}
+                className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold font-mono transition-colors"
+              >
+                Close & Acknowledge Compliance Notice
+              </button>
+            </div>
           </div>
         </div>
       )}
