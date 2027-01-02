@@ -187,6 +187,7 @@ export const LIVE_AUTOMATIC_ALERT_CATEGORIES: AlertCategory[] = [
   'air_quality',
   'weather_modification',
   'tap_water_quality',
+  'fda_recall_allergen',
   'cbrn_hazard',
   'severe_weather',
   'wildfire_vector',
@@ -1110,6 +1111,16 @@ export function createDefaultRules(): Record<AlertCategory, AlertRuleConfig> {
       true,
       'medium',
       40
+    ),
+    fda_recall_allergen: makeRule(
+      'fda_recall_allergen',
+      'hazards',
+      '🥫',
+      'FDA Recalls & High Pollen Alerts',
+      'U.S. FDA Class I food, water & drug recalls (pathogens, heavy metals, allergens) and extreme Copernicus CAMS pollen spikes.',
+      true,
+      'medium',
+      100
     ),
     severe_weather: makeRule(
       'severe_weather',
@@ -3417,6 +3428,44 @@ class AlertDispatchEngine {
         targetCoords: { lat: refLat, lng: refLon },
         actionText: 'Open Weather HUD → SRM & AIR tabs for live optical depth and PM2.5',
       });
+    }
+
+    if (this.prefs.rules.fda_recall_allergen?.enabled) {
+      import('../intelligence/recallsPollenEngine')
+        .then(async ({ fetchLiveFdaRecalls, fetchLivePollenForecast }) => {
+          const [recalls, pollen] = await Promise.all([
+            fetchLiveFdaRecalls({ limit: 15 }).catch(() => null),
+            fetchLivePollenForecast(refLat, refLon, false).catch(() => null),
+          ]);
+          if (recalls && recalls.classICount > 0) {
+            const top = recalls.recalls.find((r) => r.classification === 'Class I');
+            if (top) {
+              this.dispatchBackground({
+                id: `fda_recall_${getLocalDateIso()}_${top.recallNumber || 'class1'}`,
+                category: 'fda_recall_allergen',
+                title: `FDA Class I Recall: ${top.firm}`,
+                description: `${top.hazardTags.join(', ')} — ${top.reasonForRecall.slice(0, 140)}`,
+                severity: 'high',
+                distanceMeters: 0,
+                targetCoords: { lat: refLat, lng: refLon },
+                actionText: 'Open SPHINX → FDA Recalls & Pollen Tracker for affected products',
+              });
+            }
+          }
+          if (pollen && (pollen.overallLevel === 'high' || pollen.overallLevel === 'very_high')) {
+            this.dispatchBackground({
+              id: `pollen_spike_${getLocalDateIso()}_${pollen.dominantSpecies}`,
+              category: 'fda_recall_allergen',
+              title: `${pollen.overallLevel === 'very_high' ? 'Very High' : 'High'} ${pollen.dominantSpecies} Pollen (${pollen.overallPeak} gr/m³)`,
+              description: `Elevated airborne ${pollen.dominantSpecies.toLowerCase()} allergen load detected nearby.`,
+              severity: pollen.overallLevel === 'very_high' ? 'medium' : 'low',
+              distanceMeters: 0,
+              targetCoords: { lat: refLat, lng: refLon },
+              actionText: 'Open SPHINX → FDA Recalls & Pollen Tracker for 3-day outlook',
+            });
+          }
+        })
+        .catch(() => {});
     }
 
     if (this.prefs.rules.tap_water_quality?.enabled) {

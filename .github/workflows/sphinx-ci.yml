@@ -63,6 +63,8 @@ jobs:
           node --check netlify/functions/geocode.js
           node --check netlify/functions/weather-modification.js
           node --check netlify/functions/water-intel.js
+          node --check netlify/functions/radiation-intel.js
+          node --check netlify/functions/recalls-intel.js
           node --check netlify/functions/analytics-ingest.js
           node --check netlify/edge-functions/embed-headers.js
           node --check netlify/edge-functions/concierge-cors.js
@@ -99,6 +101,8 @@ jobs:
             src/lib/intelligence/tapWaterEngine.ts \
             src/lib/intelligence/cloudSeedingFlightEngine.ts \
             src/lib/intelligence/environmentalReportCardEngine.ts \
+            src/lib/intelligence/recallsPollenEngine.ts \
+            src/lib/intelligence/exposureHistoryEngine.ts \
             src/lib/embed/sphinxEmbedConfig.ts \
             src/lib/geo/geocodingEngine.ts \
             src/lib/maps/tileZoomGuard.ts \

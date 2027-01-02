@@ -93,6 +93,117 @@ export function buildReportCardShareUrl(
   return `${base}/sphinx/?${p.toString()}`;
 }
 
+export interface ReportCardPillarDelta {
+  id: ReportCardPillar['id'];
+  label: string;
+  weightPct: number;
+  scoreA: number | null;
+  scoreB: number | null;
+  gradeA: string;
+  gradeB: string;
+  delta: number | null; // A - B
+  winner: 'A' | 'B' | 'tie' | 'unavailable';
+}
+
+export interface ReportCardComparison {
+  cardA: EnvironmentalReportCard;
+  cardB: EnvironmentalReportCard;
+  overallDelta: number | null; // A - B
+  winner: 'A' | 'B' | 'tie' | 'unavailable';
+  winnerSummary: string;
+  pillarDeltas: ReportCardPillarDelta[];
+  compareUrl: string;
+}
+
+export function buildReportCardCompareUrl(
+  a: { lat: number; lon: number; label: string },
+  b: { lat: number; lon: number; label: string },
+  hostOrigin = 'https://sentaient.com'
+): string {
+  const base = String(hostOrigin || 'https://sentaient.com').replace(/\/+$/, '');
+  const p = new URLSearchParams({
+    report: '1',
+    compare: '1',
+    lat: a.lat.toFixed(4),
+    lon: a.lon.toFixed(4),
+    label: (a.label || '').trim().slice(0, 80),
+    lat2: b.lat.toFixed(4),
+    lon2: b.lon.toFixed(4),
+    label2: (b.label || '').trim().slice(0, 80),
+  });
+  return `${base}/sphinx/?${p.toString()}`;
+}
+
+export function compareEnvironmentalReportCards(
+  cardA: EnvironmentalReportCard,
+  cardB: EnvironmentalReportCard,
+  hostOrigin?: string
+): ReportCardComparison {
+  const pillarDeltas: ReportCardPillarDelta[] = cardA.pillars.map((pA) => {
+    const pB = cardB.pillars.find((p) => p.id === pA.id);
+    const sA = pA.score;
+    const sB = pB?.score ?? null;
+    if (sA === null || sB === null) {
+      return {
+        id: pA.id,
+        label: pA.label,
+        weightPct: pA.weightPct,
+        scoreA: sA,
+        scoreB: sB,
+        gradeA: pA.grade,
+        gradeB: pB?.grade ?? 'N/A',
+        delta: null,
+        winner: 'unavailable',
+      };
+    }
+    const delta = sA - sB;
+    return {
+      id: pA.id,
+      label: pA.label,
+      weightPct: pA.weightPct,
+      scoreA: sA,
+      scoreB: sB,
+      gradeA: pA.grade,
+      gradeB: pB?.grade ?? 'N/A',
+      delta,
+      winner: delta > 0 ? 'A' : delta < 0 ? 'B' : 'tie',
+    };
+  });
+
+  const oA = cardA.overallScore;
+  const oB = cardB.overallScore;
+  let overallDelta: number | null = null;
+  let winner: ReportCardComparison['winner'] = 'unavailable';
+  let winnerSummary = 'Insufficient live data to compare both locations.';
+  if (oA !== null && oB !== null) {
+    overallDelta = oA - oB;
+    if (overallDelta > 0) {
+      winner = 'A';
+      winnerSummary = `${cardA.locationLabel} scores +${overallDelta} pts higher (${cardA.overallGrade} vs ${cardB.overallGrade}).`;
+    } else if (overallDelta < 0) {
+      winner = 'B';
+      winnerSummary = `${cardB.locationLabel} scores +${Math.abs(overallDelta)} pts higher (${cardB.overallGrade} vs ${cardA.overallGrade}).`;
+    } else {
+      winner = 'tie';
+      winnerSummary = `Tie at ${oA}/100 (${cardA.overallGrade}) across scored pillars.`;
+    }
+  }
+
+  return {
+    cardA,
+    cardB,
+    overallDelta,
+    winner,
+    winnerSummary,
+    pillarDeltas,
+    compareUrl: buildReportCardCompareUrl(
+      { lat: cardA.lat, lon: cardA.lon, label: cardA.locationLabel },
+      { lat: cardB.lat, lon: cardB.lon, label: cardB.locationLabel },
+      hostOrigin || 'https://sentaient.com'
+    ),
+  };
+}
+
 export function computeEnvironmentalReportCard(inputs: ReportCardInputs): EnvironmentalReportCard {
   const recommendations: string[] = [];
 
@@ -216,11 +327,17 @@ export function computeEnvironmentalReportCard(inputs: ReportCardInputs): Enviro
     const details: string[] = [];
     if (hasRad) {
       const uSv = Number(inputs.radiation!.maxUSvHr);
+      const radnet = inputs.radiation?.radnetStation;
+      const netLabel = radnet ? 'EPA RadNet / Safecast' : 'Safecast';
       if (uSv > 0.5) {
         s -= 35;
-        recommendations.push(`Elevated Safecast ambient gamma (${uSv.toFixed(2)} µSv/h): cross-check nearby sensors and EPA RadNet.`);
+        recommendations.push(`Elevated ${netLabel} ambient gamma (${uSv.toFixed(2)} µSv/h): cross-check nearby EPA RadNet fixed monitors.`);
       } else if (uSv > 0.25) s -= 15;
-      details.push(`Peak ambient gamma ${uSv.toFixed(3)} µSv/h (${inputs.radiation!.readings.length} sensors)`);
+      details.push(
+        radnet
+          ? `EPA RadNet (${radnet.city}, ${radnet.state}): ${radnet.microSvPerHr.toFixed(3)} µSv/h • Peak ${uSv.toFixed(3)} µSv/h (${inputs.radiation!.readings.length} readings)`
+          : `Peak ambient gamma ${uSv.toFixed(3)} µSv/h (${inputs.radiation!.readings.length} sensors)`
+      );
     }
     if (hasKp) {
       const kp = inputs.spaceWeatherKp!;
@@ -229,6 +346,7 @@ export function computeEnvironmentalReportCard(inputs: ReportCardInputs): Enviro
       details.push(`NOAA SWPC Kp ${kp.toFixed(1)}`);
     }
     s = clampScore(s);
+    const hasRadNet = Boolean(inputs.radiation?.radnetStation);
     radPillar = {
       id: 'radiation',
       label: 'Radiation & Space Weather',
@@ -238,7 +356,9 @@ export function computeEnvironmentalReportCard(inputs: ReportCardInputs): Enviro
       status: statusFromScore(s),
       headline: hasRad ? `${inputs.radiation!.statusLevel.toUpperCase()} ambient gamma` : `Kp ${inputs.spaceWeatherKp!.toFixed(1)} geomagnetic`,
       details: details.join(' • '),
-      sourceLabel: 'Safecast Gamma Network + NOAA SWPC',
+      sourceLabel: hasRadNet
+        ? 'U.S. EPA RadNet + Safecast + NOAA SWPC'
+        : 'Safecast Gamma Network + NOAA SWPC',
     };
   } else {
     radPillar = {
@@ -249,8 +369,8 @@ export function computeEnvironmentalReportCard(inputs: ReportCardInputs): Enviro
       grade: 'N/A',
       status: 'unavailable',
       headline: 'Data Unavailable',
-      details: 'No live Safecast sensors or NOAA SWPC reading returned.',
-      sourceLabel: 'Safecast + NOAA SWPC',
+      details: 'No live EPA RadNet, Safecast sensors, or NOAA SWPC reading returned.',
+      sourceLabel: 'EPA RadNet + Safecast + NOAA SWPC',
     };
   }
 

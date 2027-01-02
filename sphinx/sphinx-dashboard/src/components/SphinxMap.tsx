@@ -115,6 +115,8 @@ import {
 } from '../lib/intelligence/cloudSeedingFlightEngine';
 const WeatherModificationModal = dynamic(() => import('./WeatherModificationModal').then(m => m.WeatherModificationModal), { ssr: false });
 const EnvironmentalReportCardModal = dynamic(() => import('./EnvironmentalReportCardModal').then(m => m.EnvironmentalReportCardModal), { ssr: false });
+const RecallsPollenModal = dynamic(() => import('./RecallsPollenModal').then(m => m.RecallsPollenModal), { ssr: false });
+const ExposureHistoryModal = dynamic(() => import('./ExposureHistoryModal').then(m => m.ExposureHistoryModal), { ssr: false });
 import { CriticalInfrastructureEngine } from '../lib/intelligence/criticalInfrastructureEngine';
 import { DefenseInfrastructureEngine } from '../lib/intelligence/defenseInfrastructureEngine';
 import { FloodHydrologyEngine } from '../lib/intelligence/floodHydrologyEngine';
@@ -1029,7 +1031,17 @@ export default function SphinxMap() {
   const [isAtmosphericRadarOpen, setIsAtmosphericRadarOpen] = useState(false);
   const [isWeatherModModalOpen, setIsWeatherModModalOpen] = useState(false);
   const [isReportCardOpen, setIsReportCardOpen] = useState(false);
-  const [reportCardInit, setReportCardInit] = useState<{ lat: number | null; lon: number | null; label: string }>({ lat: null, lon: null, label: '' });
+  const [isRecallsPollenOpen, setIsRecallsPollenOpen] = useState(false);
+  const [isExposureHistoryOpen, setIsExposureHistoryOpen] = useState(false);
+  const [reportCardInit, setReportCardInit] = useState<{
+    lat: number | null;
+    lon: number | null;
+    label: string;
+    compare?: boolean;
+    lat2?: number | null;
+    lon2?: number | null;
+    label2?: string;
+  }>({ lat: null, lon: null, label: '' });
   const [weatherModInitialSearch, setWeatherModInitialSearch] = useState('');
   const [weatherModInitialState, setWeatherModInitialState] = useState('');
   const [weatherModRecords, setWeatherModRecords] = useState<WeatherModRecord[]>([]);
@@ -2016,13 +2028,22 @@ export default function SphinxMap() {
         params.delete('wm_open');
       }
       if (shouldOpenReport) {
+        const shouldCompare = params.get('compare') === '1';
+        const dLat2 = Number(params.get('lat2'));
+        const dLon2 = Number(params.get('lon2'));
+        const dLabel2 = (params.get('label2') || '').trim();
         setReportCardInit({
           lat: Number.isFinite(dLat) && params.has('lat') ? dLat : null,
           lon: Number.isFinite(dLon) && (params.has('lon') || params.has('lng')) ? dLon : null,
           label: dLabel,
+          compare: shouldCompare,
+          lat2: Number.isFinite(dLat2) && params.has('lat2') ? dLat2 : null,
+          lon2: Number.isFinite(dLon2) && params.has('lon2') ? dLon2 : null,
+          label2: dLabel2,
         });
         setTimeout(() => setIsReportCardOpen(true), 550);
         params.delete('report');
+        params.delete('compare');
       }
       if ((params.has('lat') === false && shouldSaveHome) || shouldOpenAlerts) {
         const qStr = params.toString();
@@ -4512,6 +4533,26 @@ export default function SphinxMap() {
       description: 'Searchable 1999–2026 NOAA cloud-seeding filings, Form 17-4 seeding agents, state legislation, and CSV export',
       active: isWeatherModModalOpen,
       onSelect: () => setIsWeatherModModalOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-recalls-pollen',
+      label: 'FDA Recalls & Pollen',
+      icon: '🥫',
+      category: 'Weather & Hazards',
+      badge: 'FDA + POLLEN',
+      description: 'Live U.S. FDA openFDA Class I–III food, water & drug recalls plus 3-day Copernicus CAMS pollen forecast',
+      active: isRecallsPollenOpen,
+      onSelect: () => setIsRecallsPollenOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-exposure-history',
+      label: 'Exposure History (30/90D)',
+      icon: '📈',
+      category: 'Weather & Hazards',
+      badge: '30/90D',
+      description: 'Personal 30/90-day environmental exposure trends across Report Score, AQI, PM2.5, UV, AOD, Radiation & Pollen with CSV/JSON export',
+      active: isExposureHistoryOpen,
+      onSelect: () => setIsExposureHistoryOpen(true),
     },
     {
       id: 'hud-btn-threat-overview',
@@ -12426,6 +12467,11 @@ export default function SphinxMap() {
             });
           }
         }}
+        onOpenReportCard={(lat, lon) => {
+          setIsHomebuyerModalOpen(false);
+          setReportCardInit({ lat, lon, label: '', compare: false });
+          setIsReportCardOpen(true);
+        }}
       />
 
       <ChemicalSprayingModal
@@ -13738,6 +13784,24 @@ export default function SphinxMap() {
         initialLat={reportCardInit.lat ?? (isHomeLocationConfigured(settings) ? settings.home_location.lat : viewState.latitude)}
         initialLon={reportCardInit.lon ?? (isHomeLocationConfigured(settings) ? settings.home_location.lon : viewState.longitude)}
         initialLabel={reportCardInit.label || settings.home_location_name || ''}
+        initialCompare={Boolean(reportCardInit.compare)}
+        initialLat2={reportCardInit.lat2 ?? null}
+        initialLon2={reportCardInit.lon2 ?? null}
+        initialLabel2={reportCardInit.label2 || ''}
+      />
+      <RecallsPollenModal
+        isOpen={isRecallsPollenOpen}
+        onClose={() => setIsRecallsPollenOpen(false)}
+        lat={isHomeLocationConfigured(settings) ? settings.home_location.lat : viewState.latitude}
+        lon={isHomeLocationConfigured(settings) ? settings.home_location.lon : viewState.longitude}
+        locationLabel={settings.home_location_name || ''}
+      />
+      <ExposureHistoryModal
+        isOpen={isExposureHistoryOpen}
+        onClose={() => setIsExposureHistoryOpen(false)}
+        lat={isHomeLocationConfigured(settings) ? settings.home_location.lat : viewState.latitude}
+        lon={isHomeLocationConfigured(settings) ? settings.home_location.lon : viewState.longitude}
+        locationLabel={settings.home_location_name || ''}
       />
       <EntityLinkGraphModal
         isOpen={isEntityGraphOpen}

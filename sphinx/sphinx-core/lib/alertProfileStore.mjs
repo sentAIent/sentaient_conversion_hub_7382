@@ -106,11 +106,17 @@ export function pruneMonitorState(monitorState = {}, timezone = 'UTC', now = Dat
     ? monitorState.seenWeatherModIds.filter((x) => typeof x === 'string' && x).slice(-200)
     : [];
 
+  const lastTapWaterCheckedAt =
+    Number.isFinite(Number(monitorState?.lastTapWaterCheckedAt)) && Number(monitorState.lastTapWaterCheckedAt) > 0
+      ? Number(monitorState.lastTapWaterCheckedAt)
+      : null;
+
   return {
     cooldownMap: nextCooldown,
     sunMilestonesSent: nextSun,
     gaugeBaselines: nextBaselines,
     seenWeatherModIds,
+    lastTapWaterCheckedAt,
     lastEvaluatedAt: monitorState?.lastEvaluatedAt || null,
     lastSummary: monitorState?.lastSummary || null,
     recentBackgroundAlerts: recent,

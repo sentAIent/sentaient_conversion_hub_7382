@@ -1,20 +1,23 @@
 "use client";
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { HomeSafetyEvaluation, ToxicPlumeEngine } from '../lib/intelligence/toxicPlumeEngine';
-import { ToxicSite, GLOBAL_TOXIC_SITES } from '../lib/intelligence/toxicSitesData';
-import { 
-  ShieldCheck, 
-  AlertTriangle, 
-  ShieldAlert, 
-  Home, 
-  Droplets, 
-  Compass, 
-  Wind, 
-  X, 
-  CheckCircle2, 
+import { GLOBAL_TOXIC_SITES } from '../lib/intelligence/toxicSitesData';
+import { fetchTapWaterIntelligence, TapWaterIntelligence } from '../lib/intelligence/tapWaterEngine';
+import { fetchGlobalSoilIntelligence, GlobalSoilIntelligence } from '../lib/intelligence/soilContaminationEngine';
+import { fetchNearbyWeatherModification, WeatherModProximitySummary } from '../lib/intelligence/weatherModificationEngine';
+import {
+  ShieldCheck,
+  AlertTriangle,
+  ShieldAlert,
+  Droplets,
+  Compass,
+  Wind,
+  X,
   AlertOctagon,
-  Search,
-  ExternalLink
+  FileCheck2,
+  FlaskConical,
+  CloudRain,
+  Layers,
 } from 'lucide-react';
 
 interface HomebuyerSafetyModalProps {
@@ -23,6 +26,7 @@ interface HomebuyerSafetyModalProps {
   currentLat: number;
   currentLon: number;
   onJumpToSite?: (coords: [number, number], zoom?: number) => void;
+  onOpenReportCard?: (lat: number, lon: number) => void;
 }
 
 export const HomebuyerSafetyModal: React.FC<HomebuyerSafetyModalProps> = ({
@@ -30,10 +34,45 @@ export const HomebuyerSafetyModal: React.FC<HomebuyerSafetyModalProps> = ({
   onClose,
   currentLat,
   currentLon,
-  onJumpToSite
+  onJumpToSite,
+  onOpenReportCard,
 }) => {
   const [evalLat, setEvalLat] = useState<number>(currentLat);
   const [evalLon, setEvalLon] = useState<number>(currentLon);
+  const [liveWater, setLiveWater] = useState<TapWaterIntelligence | null>(null);
+  const [liveSoil, setLiveSoil] = useState<GlobalSoilIntelligence | null>(null);
+  const [liveWxMod, setLiveWxMod] = useState<WeatherModProximitySummary | null>(null);
+  const [loadingLive, setLoadingLive] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && Number.isFinite(currentLat) && Number.isFinite(currentLon)) {
+      setEvalLat(currentLat);
+      setEvalLon(currentLon);
+    }
+  }, [isOpen, currentLat, currentLon]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setLoadingLive(true);
+    Promise.all([
+      fetchTapWaterIntelligence(evalLat, evalLon, { radiusKm: 40 }).catch(() => null),
+      fetchGlobalSoilIntelligence(evalLat, evalLon, false).catch(() => null),
+      fetchNearbyWeatherModification(evalLat, evalLon, 160).catch(() => null),
+    ])
+      .then(([water, soil, wx]) => {
+        if (cancelled) return;
+        setLiveWater(water);
+        setLiveSoil(soil);
+        setLiveWxMod(wx);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingLive(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, evalLat, evalLon]);
 
   // Compute safety assessment for selected coordinates
   const evaluation: HomeSafetyEvaluation = React.useMemo(() => {
@@ -260,20 +299,101 @@ export const HomebuyerSafetyModal: React.FC<HomebuyerSafetyModalProps> = ({
               </div>
             </div>
           )}
+          {/* Live Agency Due Diligence (EPA Tap Water, SoilGrids/EPA FRS, NOAA Weather Mod) */}
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between text-[10px] text-cyan-300 font-bold uppercase tracking-wider">
+              <span className="flex items-center gap-1.5">
+                <Layers size={12} />
+                Live Federal &amp; Soil Due Diligence
+              </span>
+              {loadingLive && <span className="text-[9px] text-gray-400 animate-pulse">Refreshing live feeds...</span>}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px]">
+              <div className="bg-slate-900/80 border border-slate-800 p-2.5 rounded-xl space-y-1">
+                <div className="text-[9px] text-blue-300 font-bold uppercase flex items-center gap-1">
+                  <FlaskConical size={11} />
+                  EPA Tap Water / PFAS
+                </div>
+                {liveWater?.assessment && liveWater.assessment.score !== null ? (
+                  <>
+                    <div className="font-bold text-white">
+                      Grade {liveWater.assessment.grade} · {liveWater.assessment.score}/100
+                    </div>
+                    <div className="text-[9px] text-gray-400">
+                      {liveWater.systems.length} utilities • {liveWater.assessment.healthViolationCount} health viol. • {liveWater.assessment.pfasExceedanceCount} PFAS &gt; MCL
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-[9px] text-gray-400">{loadingLive ? 'Loading EPA SDWIS...' : 'No EPA utility match nearby.'}</div>
+                )}
+              </div>
+
+              <div className="bg-slate-900/80 border border-slate-800 p-2.5 rounded-xl space-y-1">
+                <div className="text-[9px] text-amber-300 font-bold uppercase flex items-center gap-1">
+                  <Layers size={11} />
+                  Soil &amp; EPA FRS
+                </div>
+                {liveSoil?.mobility ? (
+                  <>
+                    <div className="font-bold text-white truncate">{liveSoil.mobility.soilTextureClass}</div>
+                    <div className="text-[9px] text-gray-400">
+                      Metal: {liveSoil.mobility.heavyMetalMobility} • {liveSoil.epaFacilities?.length || 0} EPA sites
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-[9px] text-gray-400">{loadingLive ? 'Loading SoilGrids...' : 'Soil telemetry unavailable.'}</div>
+                )}
+              </div>
+
+              <div className="bg-slate-900/80 border border-slate-800 p-2.5 rounded-xl space-y-1">
+                <div className="text-[9px] text-sky-300 font-bold uppercase flex items-center gap-1">
+                  <CloudRain size={11} />
+                  NOAA Weather Mod
+                </div>
+                {liveWxMod ? (
+                  <>
+                    <div className="font-bold text-white">
+                      {liveWxMod.activeNearbyCount} Active / {liveWxMod.totalNearby} Total
+                    </div>
+                    <div className="text-[9px] text-gray-400">
+                      {liveWxMod.stateLegislation?.status === 'ban_enacted'
+                        ? `${liveWxMod.stateLegislation.name}: ban enacted`
+                        : `Within ${Math.round(liveWxMod.radiusKm * 0.621)} mi`}
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-[9px] text-gray-400">{loadingLive ? 'Loading NOAA...' : 'Registry unavailable.'}</div>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Footer */}
-        <div className="p-3.5 px-5 bg-slate-900/60 border-t border-slate-800 flex items-center justify-between text-[10px]">
+        <div className="p-3.5 px-5 bg-slate-900/60 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[10px]">
           <span className="text-gray-400">
             Coordinates: {evalLat.toFixed(4)}, {evalLon.toFixed(4)}
           </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-1.5 rounded-lg border border-slate-600 transition-colors"
-          >
-            Close Assessment
-          </button>
+          <div className="flex items-center gap-2">
+            {onOpenReportCard && (
+              <button
+                type="button"
+                data-testid="btn-homebuyer-open-report-card"
+                onClick={() => onOpenReportCard(evalLat, evalLon)}
+                className="flex items-center gap-1.5 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold px-3 py-1.5 rounded-lg transition-colors"
+              >
+                <FileCheck2 size={13} />
+                Open Full Report Card
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-1.5 rounded-lg border border-slate-600 transition-colors"
+            >
+              Close Assessment
+            </button>
+          </div>
         </div>
       </div>
     </div>

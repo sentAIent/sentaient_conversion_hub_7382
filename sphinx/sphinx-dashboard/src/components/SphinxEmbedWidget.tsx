@@ -95,6 +95,12 @@ import {
   TapWaterIntelligence,
 } from '../lib/intelligence/tapWaterEngine';
 import {
+  fetchLiveFdaRecalls,
+  fetchLivePollenForecast,
+  FdaRecallsPayload,
+  PollenForecastTelemetry,
+} from '../lib/intelligence/recallsPollenEngine';
+import {
   sphinxChatbotAnalytics,
   SphinxEmbedEventName,
 } from '../lib/analytics/sphinxChatbotAnalytics';
@@ -225,6 +231,8 @@ export function SphinxEmbedWidget() {
 
   const [soilIntel, setSoilIntel] = useState<GlobalSoilIntelligence | null>(null);
   const [weatherModNearby, setWeatherModNearby] = useState<WeatherModProximitySummary | null>(null);
+  const [pollenData, setPollenData] = useState<PollenForecastTelemetry | null>(null);
+  const [recallsData, setRecallsData] = useState<FdaRecallsPayload | null>(null);
   const [tapWater, setTapWater] = useState<TapWaterIntelligence | null>(null);
   const [usgsHydro, setUsgsHydro] = useState<UsgsHydrologyResult | null>(null);
 
@@ -574,6 +582,8 @@ export function SphinxEmbedWidget() {
         soil,
         wxMod,
         water,
+        pollenRes,
+        recallsRes,
         usgs,
         rad,
         iono,
@@ -602,6 +612,8 @@ export function SphinxEmbedWidget() {
         fetchGlobalSoilIntelligence(loc.lat, loc.lon, force).catch(() => null),
         fetchNearbyWeatherModification(loc.lat, loc.lon, 200).catch(() => null),
         fetchTapWaterIntelligence(loc.lat, loc.lon, { radiusKm: 40 }).catch(() => null),
+        fetchLivePollenForecast(loc.lat, loc.lon, force).catch(() => null),
+        fetchLiveFdaRecalls({ limit: 10 }).catch(() => null),
         fetchNearestUsgsStreamGauges(loc.lat, loc.lon, 0.75, force).catch(() => null),
         fetchLiveSafecastRadiation(loc.lat, loc.lon, 250, force).catch(() => null),
         fetchLiveIonosphericTelemetry(loc.lat, loc.lon, force).catch(() => null),
@@ -675,6 +687,8 @@ export function SphinxEmbedWidget() {
       if (soil) setSoilIntel(soil);
       setWeatherModNearby(wxMod || null);
       setTapWater(water || null);
+      setPollenData(pollenRes || null);
+      setRecallsData(recallsRes || null);
       if (usgs) setUsgsHydro(usgs);
       if (rad) setRadiation(rad);
       if (iono) setIonosphere(iono);
@@ -1620,6 +1634,26 @@ export function SphinxEmbedWidget() {
                     >
                       {layers.weatherMod ? 'Hide' : 'Map'}
                     </button>
+                  </div>
+                )}
+                {(pollenData || recallsData) && (
+                  <div className="p-2 rounded-lg bg-emerald-950/25 border border-emerald-500/30 flex items-center justify-between gap-2 text-[10px]">
+                    <div className="min-w-0">
+                      <div className="font-bold text-emerald-200">
+                        Pollen:{' '}
+                        <span className="text-white uppercase">
+                          {pollenData?.isLive ? `${pollenData.dominantSpecies} · ${pollenData.overallPeak} gr/m³` : 'Off-season / N/A'}
+                        </span>
+                      </div>
+                      <div className="text-[9px] text-gray-300 truncate">
+                        FDA Ongoing Recalls:{' '}
+                        <span className={recallsData && recallsData.classICount > 0 ? 'text-rose-300 font-bold' : 'text-gray-200'}>
+                          {recallsData?.isLive
+                            ? `${recallsData.classICount} Class I · ${recallsData.totalCount} total`
+                            : 'Unavailable'}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 )}
               </>

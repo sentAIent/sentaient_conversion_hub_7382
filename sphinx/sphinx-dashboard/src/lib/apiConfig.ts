@@ -127,3 +127,17 @@ export function getWaterIntelApiUrl(): string {
   if (isNativeCapacitorRuntime()) return 'https://sentaient.com/api/water-intel';
   return '/api/water-intel';
 }
+
+export function getRadiationIntelApiUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_RADIATION_INTEL_API_URL?.trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  if (isNativeCapacitorRuntime()) return 'https://sentaient.com/api/radiation-intel';
+  return '/api/radiation-intel';
+}
+
+export function getRecallsIntelApiUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_RECALLS_INTEL_API_URL?.trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  if (isNativeCapacitorRuntime()) return 'https://sentaient.com/api/recalls-intel';
+  return '/api/recalls-intel';
+}

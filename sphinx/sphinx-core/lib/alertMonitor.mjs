@@ -1,7 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { dispatchToServerChannels } from './alertDispatch.mjs';
 import { getLocalDateIsoForTimezone, pruneMonitorState } from './alertProfileStore.mjs';
+
+const requireCjs = createRequire(import.meta.url);
+function loadWaterIntelHandlerSafe() {
+  const candidates = [
+    path.resolve(process.cwd(), 'netlify/functions/water-intel.js'),
+    path.resolve(process.cwd(), '../../netlify/functions/water-intel.js'),
+    new URL('../../../netlify/functions/water-intel.js', import.meta.url).pathname,
+  ];
+  for (const p of candidates) {
+    try {
+      if (fs.existsSync(p)) return requireCjs(p)?.handler || null;
+    } catch {}
+  }
+  return null;
+}
 
 let _cachedWeatherModRecords = null;
 function loadWeatherModRecordsSafe() {
@@ -507,7 +523,7 @@ export async function evaluateProfileInBackground(
           : Promise.resolve(null),
       ]);
 
-  const feedsChecked = [
+  let feedsChecked = [
     weatherData,
     nwsData,
     usgsData,
@@ -1008,12 +1024,35 @@ export async function evaluateProfileInBackground(
     }
   }
 
-  // 3c. Municipal Tap Water & PFAS Alerts (EPA SDWIS / UCMR 5)
+  // 3c. Municipal Tap Water & PFAS Alerts (EPA SDWIS / UCMR 5) — 24h autonomous live sweep
   const waterRule = rules.tap_water_quality;
-  if (waterRule?.enabled !== false && mockFeeds?.tapWaterIntel?.assessment) {
-    const wa = mockFeeds.tapWaterIntel.assessment;
-    if ((wa.healthViolationCount || 0) > 0 || (wa.pfasExceedanceCount || 0) > 0) {
-      const topSys = Array.isArray(mockFeeds.tapWaterIntel.systems) ? mockFeeds.tapWaterIntel.systems[0] : null;
+  if (waterRule?.enabled !== false) {
+    let tapWaterPayload = mockFeeds?.tapWaterIntel || null;
+    const WATER_SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;
+    const lastChecked = Number(monitorState.lastTapWaterCheckedAt || 0);
+    if (!tapWaterPayload && !mockFeeds && (!lastChecked || nowMs - lastChecked >= WATER_SWEEP_INTERVAL_MS)) {
+      const waterHandler = loadWaterIntelHandlerSafe();
+      if (waterHandler) {
+        try {
+          const waterRes = await waterHandler({
+            httpMethod: 'GET',
+            queryStringParameters: {
+              lat: String(lat),
+              lon: String(lon),
+              radiusKm: String(waterRule?.radiusKm || 40),
+            },
+          });
+          monitorState.lastTapWaterCheckedAt = nowMs;
+          if (waterRes?.statusCode === 200 && waterRes.body) {
+            tapWaterPayload = JSON.parse(waterRes.body);
+            feedsChecked += 1;
+          }
+        } catch {}
+      }
+    }
+    const wa = tapWaterPayload?.assessment;
+    if (wa && ((wa.healthViolationCount || 0) > 0 || (wa.pfasExceedanceCount || 0) > 0 || (wa.lcrExceedanceCount || 0) > 0)) {
+      const topSys = Array.isArray(tapWaterPayload.systems) ? tapWaterPayload.systems[0] : null;
       candidates.push({
         dedupeKey: `water:${todayIso}:${topSys?.pwsid || 'local'}`,
         type: 'tap_water_quality',

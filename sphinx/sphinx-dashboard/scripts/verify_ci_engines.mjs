@@ -1710,4 +1710,123 @@ if (!globalThis.CustomEvent) {
   console.log('[PASS] EPA Tap Water/PFAS, Cloud-Seeding Flight Radar, Environmental Report Card & tap_water_quality alerts verified');
 }
 
+// ── 20. EPA RadNet + Safecast Proxy, 24h Tap Water Persistence, Compare Mode, FDA Recalls/Pollen & Exposure History ──
+{
+  // (a) radiation-intel.js parsing & fusion
+  const radIntel = require(path.join(repoRoot, 'netlify/functions/radiation-intel.js'));
+  const nearest = radIntel.findNearestRadNetStation(40.7608, -111.891, 450);
+  assert.ok(nearest && nearest.state === 'UT' && nearest.city === 'SALT LAKE CITY', 'Expected Salt Lake City RadNet station');
+  const csvSample = [
+    'LOCATION_NAME,SAMPLE COLLECTION TIME,DOSE EQUIVALENT RATE (nSv/h),GAMMA COUNT RATE R02 (CPM),GAMMA COUNT RATE R03 (CPM),STATUS',
+    'SALT LAKE CITY,12/30/2026 10:00:00,115,180,140,APPROVED',
+    'SALT LAKE CITY,12/30/2026 11:00:00,122,190,145,APPROVED',
+  ].join('\n');
+  const parsedRadNet = radIntel.parseRadNetCsvTail(csvSample, nearest, 10);
+  assert.ok(parsedRadNet && parsedRadNet.doseRateNSvHr === 122 && parsedRadNet.microSvPerHr === 0.122);
+  const sfRow = radIntel.normalizeSafecastRow({ id: 99, latitude: 40.77, longitude: -111.9, value: 33.4, unit: 'cpm', captured_at: '2026-12-30T11:00:00Z' }, 40.7608, -111.891);
+  assert.ok(sfRow && Math.abs(sfRow.microSvPerHr - 0.1) < 0.005);
+  const unified = radIntel.buildUnifiedRadiationPayload({ safecastReadings: [sfRow], radnetStation: parsedRadNet });
+  assert.equal(unified.isLive, true);
+  assert.ok(unified.sourceLabel.includes('U.S. EPA RadNet') && unified.sourceLabel.includes('Safecast'));
+  assert.equal(unified.readings[0].source, 'EPA RadNet');
+
+  // (b) 24h lastTapWaterCheckedAt preservation in pruneMonitorState
+  const { pruneMonitorState: pruneNetlify } = require(path.join(repoRoot, 'netlify/functions/lib/alertMonitorEngine.js'));
+  const { pruneMonitorState: pruneCore } = await import(pathToFileURL(path.join(repoRoot, 'sphinx/sphinx-core/lib/alertProfileStore.mjs')).href);
+  const tsSample = Date.UTC(2026, 11, 30, 12, 0, 0);
+  assert.equal(pruneNetlify({ lastTapWaterCheckedAt: tsSample }, 'UTC', tsSample + 1000).lastTapWaterCheckedAt, tsSample);
+  assert.equal(pruneCore({ lastTapWaterCheckedAt: tsSample }, 'UTC', tsSample + 1000).lastTapWaterCheckedAt, tsSample);
+
+  // (c) Compare Two Locations Report Card + RadNet citation
+  const {
+    computeEnvironmentalReportCard,
+    compareEnvironmentalReportCards,
+    buildReportCardCompareUrl,
+  } = require(path.join(compiledRoot, 'lib/intelligence/environmentalReportCardEngine.js'));
+  const cardA = computeEnvironmentalReportCard({
+    locationLabel: 'Salt Lake City, UT',
+    lat: 40.7608,
+    lon: -111.891,
+    airQuality: { current: { usAqi: 85, categoryLabel: 'Moderate', dominantPollutant: 'PM2.5', pm25: 25, pm10: 40, ozone: 60 } },
+    radiation: { isLive: true, maxUSvHr: 0.122, statusLevel: 'background', readings: [sfRow], radnetStation: parsedRadNet },
+  });
+  const cardB = computeEnvironmentalReportCard({
+    locationLabel: 'Denver, CO',
+    lat: 39.7392,
+    lon: -104.9903,
+    airQuality: { current: { usAqi: 38, categoryLabel: 'Good', dominantPollutant: 'PM2.5', pm25: 8, pm10: 14, ozone: 48 } },
+    radiation: { isLive: true, maxUSvHr: 0.14, statusLevel: 'background', readings: [] },
+  });
+  assert.ok(cardA.pillars.find((p) => p.id === 'radiation').sourceLabel.includes('EPA RadNet'));
+  const cmp = compareEnvironmentalReportCards(cardA, cardB, 'https://sentaient.com');
+  assert.equal(cmp.winner, 'B');
+  assert.ok(cmp.overallDelta < 0);
+  const cmpUrl = buildReportCardCompareUrl({ lat: 40.76, lon: -111.89, label: 'SLC' }, { lat: 39.74, lon: -104.99, label: 'DEN' });
+  assert.ok(cmpUrl.includes('compare=1') && cmpUrl.includes('lat2=39.7400'));
+
+  // (d) openFDA recalls parser & hazard tagger + pollen parser
+  const recallsIntel = require(path.join(repoRoot, 'netlify/functions/recalls-intel.js'));
+  assert.ok(recallsIntel.classifyHazardTags('Potential contamination with Lead and Listeria').includes('Heavy Metals'));
+  assert.ok(recallsIntel.classifyHazardTags('Potential contamination with Lead and Listeria').includes('Pathogen'));
+  const parsedRecalls = recallsIntel.parseOpenFdaRecalls({
+    results: [{
+      recall_number: 'F-0001-2026',
+      classification: 'Class I',
+      status: 'Ongoing',
+      recalling_firm: 'Test Foods LLC',
+      product_description: 'Spring Water 1L',
+      reason_for_recall: 'Elevated lead detected in bottled water',
+      distribution_pattern: 'Nationwide',
+      report_date: '20261228',
+    }],
+  }, 'food');
+  assert.equal(parsedRecalls.length, 1);
+  assert.equal(parsedRecalls[0].isNationwide, true);
+  assert.equal(parsedRecalls[0].reportDate, '2026-12-28');
+
+  const { parseOpenMeteoPollenPayload, classifyPollenLevel } = require(path.join(compiledRoot, 'lib/intelligence/recallsPollenEngine.js'));
+  assert.equal(classifyPollenLevel(0).level, 'none');
+  assert.equal(classifyPollenLevel(80).level, 'high');
+  const pol = parseOpenMeteoPollenPayload({
+    current: { grass_pollen: 12.5, birch_pollen: 65, ragweed_pollen: 0, alder_pollen: 0, mugwort_pollen: 0, olive_pollen: 0 },
+    hourly: {
+      time: ['2026-12-30T10:00', '2026-12-30T14:00', '2026-12-31T12:00'],
+      grass_pollen: [12.5, 22, 10],
+      birch_pollen: [65, 92, 40],
+      ragweed_pollen: [0, 0, 0],
+      alder_pollen: [0, 0, 0],
+      mugwort_pollen: [0, 0, 0],
+      olive_pollen: [0, 0, 0],
+    },
+  }, 40.76, -111.89);
+  assert.ok(pol && pol.isLive && pol.dominantSpecies === 'Birch' && pol.overallPeak === 92 && pol.dailyPeaks.length === 2);
+
+  // (e) Exposure history merge, trend stats, CSV & JSON export
+  const {
+    mergeExposureSnapshots,
+    upsertSnapshotList,
+    computeExposureTrendStats,
+    exportExposureHistoryCsv,
+    exportExposureHistoryJson,
+  } = require(path.join(compiledRoot, 'lib/intelligence/exposureHistoryEngine.js'));
+  let snaps = upsertSnapshotList([], { dateIso: '2026-12-01', locationLabel: 'SLC', aqi: 90, overallScore: 62 });
+  snaps = upsertSnapshotList(snaps, { dateIso: '2026-12-15', locationLabel: 'SLC', aqi: 55, overallScore: 78 });
+  const merged = mergeExposureSnapshots(
+    snaps,
+    [{ dateIso: '2026-12-10', locationName: 'SLC', usAqi: 72, pm25: 20.4 }],
+    [{ dateIso: '2026-12-10', locationName: 'SLC', avgAod: 0.21 }]
+  );
+  assert.equal(merged.length, 3);
+  assert.equal(merged.find((m) => m.dateIso === '2026-12-10').aqi, 72);
+  assert.equal(merged.find((m) => m.dateIso === '2026-12-10').aod, 0.21);
+  const aqiStats = computeExposureTrendStats(merged, 'aqi');
+  assert.equal(aqiStats.trend, 'improving');
+  const scoreStats = computeExposureTrendStats(merged, 'overallScore');
+  assert.equal(scoreStats.trend, 'improving');
+  assert.ok(exportExposureHistoryCsv(merged).includes('dateIso,locationLabel'));
+  assert.equal(JSON.parse(exportExposureHistoryJson(merged)).count, 3);
+
+  console.log('[PASS] EPA RadNet proxy, 24h tap water persistence, Compare Mode, FDA recalls/pollen & Exposure History verified');
+}
+
 console.log('ALL_SPHINX_CI_TESTS_PASSED');

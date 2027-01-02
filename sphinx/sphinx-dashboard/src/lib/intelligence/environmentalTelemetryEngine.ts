@@ -7,6 +7,7 @@
 //  5. Hydrology & Stream Gauges (USGS Water Services NWIS IV)
 
 import { haversineKm } from './stationTelemetryEngine';
+import { getRadiationIntelApiUrl } from '../apiConfig';
 
 export interface EnvironmentalReferencePortal {
   id: string;
@@ -55,9 +56,32 @@ export const EPA_RADNET_PORTALS: EnvironmentalReferencePortal[] = [
 ];
 
 // -------------------------------------------------------------
-// 1. Background Gamma Radiation (Safecast CC0 API)
+// 1. Background Gamma Radiation (EPA RadNet + Safecast CC0 API)
 // -------------------------------------------------------------
 export type RadiationSeverityLevel = 'background' | 'elevated' | 'high' | 'critical';
+
+export interface RadNetHistorySample {
+  observedAt: string;
+  doseRateNSvHr: number | null;
+  microSvPerHr: number;
+  cpmTotal: number | null;
+  status: string;
+}
+
+export interface RadNetStationSummary {
+  name: string;
+  state: string;
+  city: string;
+  lat: number;
+  lon: number;
+  distanceKm: number;
+  observedAt: string;
+  doseRateNSvHr: number | null;
+  microSvPerHr: number;
+  cpmTotal: number | null;
+  status: string;
+  history: RadNetHistorySample[];
+}
 
 export interface RadiationSensorReading {
   id: string;
@@ -71,7 +95,7 @@ export interface RadiationSensorReading {
   cpm: number | null;
   deviceId: string | null;
   severity: RadiationSeverityLevel;
-  source: 'Safecast';
+  source: 'Safecast' | 'EPA RadNet';
 }
 
 export interface SafecastRadiationTelemetry {
@@ -81,6 +105,8 @@ export interface SafecastRadiationTelemetry {
   maxUSvHr: number | null;
   avgUSvHr: number | null;
   statusLevel: RadiationSeverityLevel;
+  radnetStation?: RadNetStationSummary | null;
+  sourceLabel?: string;
   note?: string;
 }
 
@@ -326,13 +352,10 @@ export async function fetchLiveSafecastRadiation(
     return cachedRadiation.data;
   }
 
-  const distMeters = Math.round(Math.max(10, Math.min(500, distanceKm)) * 1000);
-  const url =
-    `https://api.safecast.org/measurements.json` +
-    `?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&distance=${distMeters}` +
-    `&order=captured_at+desc&per_page=40`;
+  const clampedKm = Math.round(Math.max(10, Math.min(500, distanceKm)));
+  const url = `${getRadiationIntelApiUrl()}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&distanceKm=${clampedKm}`;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(9000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
     if (!res.ok) {
       return {
         fetchedAtIso: new Date().toISOString(),
@@ -341,12 +364,70 @@ export async function fetchLiveSafecastRadiation(
         maxUSvHr: null,
         avgUSvHr: null,
         statusLevel: 'background',
-        note: `Safecast API returned HTTP ${res.status}.`,
+        radnetStation: null,
+        sourceLabel: 'Radiation proxy unavailable',
+        note: `Radiation intel API returned HTTP ${res.status}.`,
       };
     }
     const json = await res.json();
-    const parsed = parseSafecastMeasurementsPayload(json, lat, lon);
-    cachedRadiation = { lat, lon, ts: now, data: parsed };
+    const rawReadings = Array.isArray(json?.readings) ? json.readings : [];
+    const readings: RadiationSensorReading[] = rawReadings
+      .map((r: any) => {
+        const uSvHr = toNum(r?.microSvPerHr);
+        const rLat = toNum(r?.lat);
+        const rLon = toNum(r?.lon);
+        if (uSvHr === null || rLat === null || rLon === null) return null;
+        const unit = String(r?.unitRaw || r?.rawUnit || 'µSv/h');
+        const rawVal = toNum(r?.valueRaw ?? r?.rawValue) ?? uSvHr;
+        return {
+          id: String(r?.id || `${rLat.toFixed(3)}_${rLon.toFixed(3)}`),
+          lat: rLat,
+          lon: rLon,
+          distanceKm: toNum(r?.distanceKm) ?? Number(haversineKm(lat, lon, rLat, rLon).toFixed(1)),
+          capturedAtIso: String(r?.capturedAt || r?.capturedAtIso || ''),
+          rawValue: Number(rawVal.toFixed(2)),
+          rawUnit: unit,
+          microSvPerHr: uSvHr,
+          cpm: unit.toLowerCase() === 'cpm' ? Math.round(rawVal) : null,
+          deviceId: r?.deviceId != null ? String(r.deviceId) : null,
+          severity: classifyRadiationUSvHr(uSvHr),
+          source: r?.source === 'EPA RadNet' ? 'EPA RadNet' : 'Safecast',
+        } as RadiationSensorReading;
+      })
+      .filter((x: RadiationSensorReading | null): x is RadiationSensorReading => x !== null);
+
+    readings.sort((a, b) => {
+      if (a.source === 'EPA RadNet' && b.source !== 'EPA RadNet') return -1;
+      if (b.source === 'EPA RadNet' && a.source !== 'EPA RadNet') return 1;
+      return a.distanceKm - b.distanceKm;
+    });
+    const sliced = readings.slice(0, 35);
+    const maxUSvHr =
+      toNum(json?.maxUSvHr) ??
+      (sliced.length > 0 ? Math.max(...sliced.map((r) => r.microSvPerHr)) : null);
+    const avgUSvHr =
+      toNum(json?.avgUSvHr) ??
+      (sliced.length > 0
+        ? Number((sliced.reduce((acc, r) => acc + r.microSvPerHr, 0) / sliced.length).toFixed(4))
+        : null);
+    const radnetStation: RadNetStationSummary | null = json?.radnetStation && typeof json.radnetStation === 'object'
+      ? json.radnetStation
+      : null;
+
+    const parsed: SafecastRadiationTelemetry = {
+      fetchedAtIso: String(json?.fetchedAtIso || new Date().toISOString()),
+      isLive: Boolean(json?.isLive ?? sliced.length > 0),
+      readings: sliced,
+      maxUSvHr,
+      avgUSvHr,
+      statusLevel: maxUSvHr !== null ? classifyRadiationUSvHr(maxUSvHr) : 'background',
+      radnetStation,
+      sourceLabel: typeof json?.sourceLabel === 'string' ? json.sourceLabel : (radnetStation ? 'U.S. EPA RadNet + Safecast' : 'Safecast'),
+      note: typeof json?.note === 'string' ? json.note : undefined,
+    };
+    if (parsed.isLive) {
+      cachedRadiation = { lat, lon, ts: now, data: parsed };
+    }
     return parsed;
   } catch (err: any) {
     return {
@@ -356,7 +437,9 @@ export async function fetchLiveSafecastRadiation(
       maxUSvHr: null,
       avgUSvHr: null,
       statusLevel: 'background',
-      note: err?.name === 'AbortError' ? 'Safecast request timed out.' : 'Unable to reach Safecast API.',
+      radnetStation: null,
+      sourceLabel: 'Radiation proxy unreachable',
+      note: err?.name === 'AbortError' ? 'Radiation intel request timed out.' : 'Unable to reach radiation intel proxy.',
     };
   }
 }
