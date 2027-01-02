@@ -139,14 +139,45 @@ describe('Ask Maya button uses [brand name] Avatars subtitle', () => {
     }
   });
 
-  it('auto-migrates legacy 4D / AI Voice subtitles to [brand name] Avatars', () => {
-    for (const legacy of ['sentAIent 4D • Voice', 'sentAIent AI • Voice', '4D Voice', '4D • Voice']) {
+  it('auto-migrates legacy 4D / AI Voice subtitles to [brand name] Avatars while preserving brand Avatars labels', () => {
+    for (const legacy of [
+      'sentAIent 4D • Voice',
+      'sentAIent 4D Voice',
+      'sentAIent AI • Voice',
+      'sentAIent AI Voice',
+      'sentAIent • 4D Voice',
+      '4D Voice',
+      '4D • Voice',
+      'AI • Voice',
+      'sentAIent 4D',
+    ]) {
       expect(tsLauncher.normalizeLauncherConfig({ subtitle: legacy }).subtitle).toBe('sentAIent Avatars');
       expect(jsLauncher.normalizeLauncherConfig({ subtitle: legacy }).subtitle).toBe('sentAIent Avatars');
       expect(
         jsLauncher.normalizeLauncherConfig({ subtitle: legacy }, jsLauncher.getAppLauncherDefaults('sphinx')).subtitle
       ).toBe('Sphinx Avatars');
     }
+    expect(tsLauncher.normalizeLauncherConfig({ subtitle: 'Acme AI Avatars' }).subtitle).toBe('Acme AI Avatars');
+    expect(jsLauncher.normalizeLauncherConfig({ subtitle: 'Acme AI Avatars' }).subtitle).toBe('Acme AI Avatars');
+    expect(tsLauncher.normalizeLauncherConfig({ subtitle: 'sentAIent Avatars' }).subtitle).toBe('sentAIent Avatars');
+    expect(jsLauncher.normalizeLauncherConfig({ subtitle: 'sentAIent Avatars' }).subtitle).toBe('sentAIent Avatars');
+  });
+
+  it('updates ToroidalSentaientCore Ask Maya pill label from AI Guide to sentAIent Avatars', () => {
+    const coreSrc = read('src/pages/demo3d/components/ToroidalSentaientCore.jsx');
+    expect(coreSrc).toContain('sentAIent Avatars');
+    expect(coreSrc).not.toMatch(/>\s*AI Guide\s*</);
+  });
+
+  it('auto-purges legacy subtitles from persisted localStorage in site config & overrides loaders', () => {
+    expect(read('src/services/mayaLauncherConfig.js')).toContain('window.localStorage.setItem(MAYA_APP_LAUNCHER_OVERRIDES_KEY');
+    expect(read('maya/src/lib/maya-launcher-config.ts')).toContain('window.localStorage.setItem(MAYA_APP_LAUNCHER_OVERRIDES_KEY');
+    expect(read('src/services/mayaWidgetConfig.js')).toContain('LEGACY_LAUNCHER_SUBTITLE_RE.test(rawSub)');
+  });
+
+  it('refreshes launcher config inside MayaLauncherButton useEffect for HMR safety', () => {
+    const src = read('src/components/ecosystem/AskMayaConcierge.jsx');
+    expect(src).toMatch(/useEffect\(\(\) => \{\s*if \(scopeKey === 'sentaient'\)/);
   });
 
   it('formats external client brand subtitles automatically', () => {

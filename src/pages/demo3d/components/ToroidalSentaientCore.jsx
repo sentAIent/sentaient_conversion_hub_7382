@@ -1279,7 +1279,7 @@ export default function ToroidalSentaientCore({
                     color: '#D8B4FE',
                   }}
                 >
-                  AI Guide
+                  sentAIent Avatars
                 </span>
               </div>
             </div>

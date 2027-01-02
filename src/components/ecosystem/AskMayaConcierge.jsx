@@ -723,6 +723,10 @@ export function MayaLauncherButton({
   };
 
   useEffect(() => {
+    if (scopeKey === 'sentaient') {
+      setSiteLauncher(loadSentaientSiteConfig()?.launcher || null);
+    }
+    setAppOverride(getAppLauncherOverride(scopeKey));
     const syncTheme = (ev) => {
       setTheme(ev?.detail || loadMayaTheme());
     };

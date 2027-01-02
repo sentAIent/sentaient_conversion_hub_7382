@@ -326,6 +326,36 @@
   force = true
 
 [[redirects]]
+  from = "/api/maya-habits-cron"
+  to = "/.netlify/functions/maya-habits-cron"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/maya-oauth"
+  to = "/.netlify/functions/maya-oauth"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/maya-inbound"
+  to = "/.netlify/functions/maya-inbound"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/maya-worlds"
+  to = "/.netlify/functions/maya-worlds"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/maya-worlds-architect"
+  to = "/.netlify/functions/maya-worlds-architect"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/social-publish"
   to = "/.netlify/functions/social-publish"
   status = 200
@@ -472,6 +502,9 @@
 
 [functions."fantasy-quant-weekly-cron"]
   schedule = "*/30 * * * *"
+
+[functions."maya-habits-cron"]
+  schedule = "*/15 * * * *"
 
 [[edge_functions]]
   path = "/embed/*"

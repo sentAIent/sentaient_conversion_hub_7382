@@ -68,7 +68,7 @@ export const LAUNCHER_POSITIONS: LauncherPositionMeta[] = [
 const POSITION_MAP = new Map<string, LauncherPositionMeta>(LAUNCHER_POSITIONS.map((p) => [p.id, p]));
 
 export const LEGACY_LAUNCHER_SUBTITLE_RE =
-  /^(?:sentAIent\s+(?:4D|AI)\s*[•·-]\s*Voice|4D\s*(?:[•·-]\s*)?Voice)$/i;
+  /^(?:(?:sentAIent\s*)?[•·|\-–—]?\s*(?:4D(?:\s*[•·|\-–—]?\s*(?:AI|Voice|Chat))*|AI(?:\s*[•·|\-–—]?\s*(?:4D|Voice|Chat))+)|(?:4D|AI)\s*[•·|\-–—]?\s*Voice)$/i;
 
 export function formatBrandAvatarsSubtitle(brandName: unknown, fallback = 'sentAIent Avatars'): string {
   let clean = sanitizeText(brandName, 40, '');
@@ -436,7 +436,26 @@ export function loadAppLauncherOverrides(): Record<string, MayaLauncherConfig> {
     const raw = window.localStorage.getItem(MAYA_APP_LAUNCHER_OVERRIDES_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    if (!parsed || typeof parsed !== 'object') return {};
+    let mutated = false;
+    const cleaned: Record<string, MayaLauncherConfig> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v && typeof v === 'object') {
+        const sub = typeof (v as Partial<MayaLauncherConfig>).subtitle === 'string'
+          ? String((v as Partial<MayaLauncherConfig>).subtitle).trim()
+          : '';
+        if (sub && LEGACY_LAUNCHER_SUBTITLE_RE.test(sub)) {
+          cleaned[k] = { ...(v as MayaLauncherConfig), subtitle: getAppLauncherDefaults(k).subtitle };
+          mutated = true;
+        } else {
+          cleaned[k] = v as MayaLauncherConfig;
+        }
+      }
+    }
+    if (mutated) {
+      window.localStorage.setItem(MAYA_APP_LAUNCHER_OVERRIDES_KEY, JSON.stringify(cleaned));
+    }
+    return cleaned;
   } catch {
     return {};
   }
