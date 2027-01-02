@@ -146,15 +146,15 @@ const silhouetteWaiters = new Map();
 let taglineFontState = 'idle'; // 'idle' | 'loading' | 'loaded' | 'error'
 
 /**
- * Loads /fonts/Roboto.woff once into document.fonts so canvas text cutouts match Troika Text.
+ * Loads /fonts/Luminari.ttf once into document.fonts so canvas text cutouts match Troika Text.
  */
 function ensureTaglineFontLoaded() {
   if (typeof window === 'undefined' || typeof FontFace === 'undefined') return;
   if (taglineFontState !== 'idle') return;
   taglineFontState = 'loading';
   try {
-    const face = new FontFace('SentaientTaglineRoboto', 'url(/fonts/Roboto.woff)', {
-      weight: '700',
+    const face = new FontFace('SentaientTaglineLuminari', 'url(/fonts/Luminari.ttf)', {
+      weight: '400',
       style: 'normal',
     });
     face
@@ -1286,22 +1286,22 @@ export default function GlobalPageTint() {
         if (tag?.visible && tag.width > 10 && tag.height > 4) {
           const fontFamily =
             taglineFontState === 'loaded'
-              ? "'SentaientTaglineRoboto', Roboto, sans-serif"
-              : 'Roboto, sans-serif';
+              ? "'SentaientTaglineLuminari', Luminari, serif"
+              : 'Luminari, serif';
           const fontSize = Math.max(8, tag.height * 0.92);
           setScaledTransform(1, 0, 0, 1, tag.cx, tag.cy);
-          ctx.font = `700 ${fontSize.toFixed(2)}px ${fontFamily}`;
+          ctx.font = `400 ${fontSize.toFixed(2)}px ${fontFamily}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          const measuredW = ctx.measureText('Autonomous AI App Ecosystem').width || tag.width;
+          const measuredW = ctx.measureText('Intelligent Digital Ecosystems').width || tag.width;
           const scaleX = Math.max(0.5, Math.min(2.0, tag.width / measuredW));
           ctx.scale(scaleX, 1);
           ctx.strokeStyle = '#000';
           ctx.lineWidth = Math.max(2.5, fontSize * 0.16);
           ctx.lineJoin = 'round';
-          ctx.strokeText('Autonomous AI App Ecosystem', 0, 0);
+          ctx.strokeText('Intelligent Digital Ecosystems', 0, 0);
           ctx.fillStyle = '#000';
-          ctx.fillText('Autonomous AI App Ecosystem', 0, 0);
+          ctx.fillText('Intelligent Digital Ecosystems', 0, 0);
         }
       } else if (isHomeHub) {
         const wMasks = sharedState.worldLogoMasks;
